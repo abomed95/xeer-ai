@@ -71,6 +71,13 @@ EMBED_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # économique et disponible. Passe à `gpt-4o` pour une qualité supérieure.
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 MAX_HISTORY_MESSAGES = 6  # 3 échanges user/assistant
+# Délai maximal d'un appel OpenAI. Le défaut du SDK est de 10 minutes : un
+# appel lent immobiliserait un fil du serveur pendant tout ce temps.
+OPENAI_TIMEOUT_SECONDS = float(os.getenv("XEER_OPENAI_TIMEOUT", "30"))
+# Plafond de questions par utilisateur et par jour, TOUS plans confondus.
+# Le quota mensuel ne protège pas les comptes illimités : sans ce plafond, un
+# compte Premium (ou volé) peut générer des dizaines de milliers d'appels payants.
+DAILY_QUESTION_CAP = int(os.getenv("XEER_DAILY_QUESTION_CAP", "200"))
 
 # --- Compte administrateur initial ---
 ADMIN_EMAIL = os.getenv("XEER_ADMIN_EMAIL", "admin@xeer.ai")

@@ -5,13 +5,14 @@ from pydantic import BaseModel, EmailStr, Field
 # --- Auth ---
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8)
-    full_name: str = ""
+    # Plafond : PBKDF2 hache tout le mot de passe, un envoi géant coûte du CPU.
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str = Field(default="", max_length=80)
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(max_length=128)
 
 
 class UpdateProfileRequest(BaseModel):
@@ -19,8 +20,8 @@ class UpdateProfileRequest(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str = Field(min_length=8)
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class UserOut(BaseModel):
@@ -43,9 +44,11 @@ class AuthResponse(BaseModel):
 
 # --- Chat ---
 class AskRequest(BaseModel):
-    question: str
-    top_k: int = 5
-    conversation_id: str | None = None
+    # Bornes : la question part vers l'embedding puis vers OpenAI, facturés à
+    # la longueur. Sans limite, un seul message de plusieurs Mo suffit à nuire.
+    question: str = Field(max_length=2000)
+    top_k: int = Field(default=5, ge=1, le=10)
+    conversation_id: str | None = Field(default=None, max_length=64)
 
 
 class SourceItem(BaseModel):
@@ -73,30 +76,31 @@ class FeedbackRequest(BaseModel):
 
 # --- Facturation ---
 class CheckoutRequest(BaseModel):
-    provider: str                      # waafi | cacbank | card
-    method: str = ""                   # visa | mastercard | waafi | cacpay
-    phone: str = ""                    # requis pour waafi
-    plan: str = "premium"
+    provider: str = Field(max_length=20)             # waafi | cacbank | card
+    method: str = Field(default="", max_length=20)   # visa | mastercard | waafi | cacpay
+    phone: str = Field(default="", max_length=20, pattern=r"^[0-9+ ()-]*$")  # requis pour waafi
+    plan: str = Field(default="premium", max_length=20)
 
 
 class ConfirmPaymentRequest(BaseModel):
-    reference: str
+    reference: str = Field(max_length=40)
 
 
 class OrgLeadRequest(BaseModel):
-    name: str
+    # Formulaire public : chaque champ est borné (stockage, spam).
+    name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    organization: str
-    message: str = ""
+    organization: str = Field(min_length=1, max_length=160)
+    message: str = Field(default="", max_length=2000)
 
 
 # --- Admin ---
 class SetPlanRequest(BaseModel):
-    plan: str                          # free | premium | organization
-    days: int = 30
-    custom_quota: int | None = None
-    org_name: str | None = None
+    plan: str = Field(max_length=20)   # free | premium | organization
+    days: int = Field(default=30, ge=0, le=3650)
+    custom_quota: int | None = Field(default=None, ge=1, le=1_000_000)
+    org_name: str | None = Field(default=None, max_length=160)
 
 
 class LeadStatusRequest(BaseModel):
-    status: str                        # new | contacted | closed
+    status: str = Field(max_length=20)                        # new | contacted | closed

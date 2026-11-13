@@ -74,18 +74,58 @@ def questions_used_this_month(user_id: int) -> int:
     return row["n"]
 
 
-def log_question(user_id: int, question: str):
+def questions_used_today(user_id: int) -> int:
+    day_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     with get_db() as db:
-        db.execute(
+        row = db.execute(
+            "SELECT COUNT(*) AS n FROM questions_log "
+            "WHERE user_id = ? AND created_at LIKE ?",
+            (user_id, f"{day_prefix}%"),
+        ).fetchone()
+    return row["n"]
+
+
+def log_question(user_id: int, question: str) -> int:
+    """Enregistre une question et renvoie l'identifiant de la ligne."""
+    with get_db() as db:
+        cursor = db.execute(
             "INSERT INTO questions_log (user_id, question, created_at) VALUES (?, ?, ?)",
             (user_id, question[:500], utcnow()),
         )
+    return cursor.lastrowid
 
 
-def user_out(user: dict) -> dict:
-    """Projection publique d'un utilisateur, avec quota et usage."""
+def release_question(log_id: int) -> None:
+    """Annule une question réservée (quota dépassé ou réponse non produite)."""
+    with get_db() as db:
+        db.execute("DELETE FROM questions_log WHERE id = ?", (log_id,))
+
+
+def usage_by_user(user_ids: list[int]) -> dict[int, int]:
+    """Questions du mois pour plusieurs utilisateurs, en UNE requête."""
+    if not user_ids:
+        return {}
+    month_prefix = datetime.now(timezone.utc).strftime("%Y-%m")
+    placeholders = ", ".join("?" for _ in user_ids)
+    with get_db() as db:
+        rows = db.execute(
+            f"SELECT user_id, COUNT(*) AS n FROM questions_log "
+            f"WHERE user_id IN ({placeholders}) AND created_at LIKE ? "
+            f"GROUP BY user_id",
+            (*user_ids, f"{month_prefix}%"),
+        ).fetchall()
+    return {row["user_id"]: row["n"] for row in rows}
+
+
+def user_out(user: dict, used: int | None = None) -> dict:
+    """Projection publique d'un utilisateur, avec quota et usage.
+
+    `used` permet à un appelant qui liste plusieurs comptes de fournir l'usage
+    calculé en une seule requête (voir `usage_by_user`).
+    """
     quota = quota_for(user)
-    used = questions_used_this_month(user["id"])
+    if used is None:
+        used = questions_used_this_month(user["id"])
     return {
         "id": user["id"],
         "email": user["email"],
