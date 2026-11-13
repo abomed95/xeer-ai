@@ -1,5 +1,6 @@
 """Routes de facturation : plans, checkout, confirmation, offres organisation."""
 import json
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -14,6 +15,7 @@ from app.services.accounts import user_out
 from app.services.payments import PROVIDER_INFO, get_provider, webhooks
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
+log = logging.getLogger("xeer.billing")
 
 
 @router.get("/plans")
@@ -91,7 +93,21 @@ def checkout(payload: CheckoutRequest, user: dict = Depends(get_current_user)):
     try:
         result = provider.initiate(payment, phone=payload.phone, method=payload.method)
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        # Erreur de configuration (identifiants marchands absents) : le détail
+        # sert à l'exploitant, pas au client.
+        log.error("Paiement non initié (configuration) : %s", exc,
+                  extra={"provider": payload.provider})
+        raise HTTPException(
+            status_code=503,
+            detail="Ce moyen de paiement est momentanément indisponible.",
+        )
+    except Exception:  # noqa: BLE001 — réseau, délai dépassé, réponse inattendue
+        log.exception("Paiement non initié (fournisseur injoignable)",
+                      extra={"provider": payload.provider})
+        raise HTTPException(
+            status_code=502,
+            detail="Le fournisseur de paiement ne répond pas. Réessayez dans un instant.",
+        )
 
     with get_db() as db:
         db.execute(
@@ -118,19 +134,43 @@ def checkout(payload: CheckoutRequest, user: dict = Depends(get_current_user)):
     }
 
 
-def _activate_premium(user_id: int, reference: str):
-    expires = (datetime.now(timezone.utc)
-               + timedelta(days=config.SUBSCRIPTION_DAYS)).isoformat()
+def _activate_premium(user_id: int, reference: str) -> bool:
+    """Passe le paiement à « réussi » et prolonge l'abonnement.
+
+    Renvoie False si le paiement était déjà réussi : la clause
+    `status != 'completed'` rend l'opération idempotente, même si le callback
+    est rejoué ou reçu deux fois en même temps.
+    """
+    now = datetime.now(timezone.utc)
     with get_db() as db:
-        db.execute(
+        cursor = db.execute(
             "UPDATE payments SET status = 'completed', completed_at = ? "
-            "WHERE reference = ?",
+            "WHERE reference = ? AND status != 'completed'",
             (utcnow(), reference),
         )
+        if cursor.rowcount == 0:
+            return False
+
+        # Un renouvellement prolonge l'abonnement en cours : repartir de
+        # « maintenant » ferait perdre au client les jours déjà payés.
+        start = now
+        row = db.execute(
+            "SELECT plan, plan_expires_at FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        if row and row["plan"] == "premium" and row["plan_expires_at"]:
+            try:
+                current = datetime.fromisoformat(row["plan_expires_at"])
+                if current > now:
+                    start = current
+            except ValueError:
+                pass
+
+        expires = (start + timedelta(days=config.SUBSCRIPTION_DAYS)).isoformat()
         db.execute(
             "UPDATE users SET plan = 'premium', plan_expires_at = ? WHERE id = ?",
             (expires, user_id),
         )
+    return True
 
 
 @router.post("/confirm")
@@ -193,25 +233,52 @@ async def payment_webhook(provider_id: str, request: Request):
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="Corps JSON invalide.")
 
-    metadata = payload.get("metadata")
-    reference = (payload.get("reference")
-                 or payload.get("referenceId")
-                 or (metadata.get("reference") if isinstance(metadata, dict) else None))
-    if not reference:
+    event = webhooks.parse_event(provider_id, payload)
+    if not event.reference:
         raise HTTPException(status_code=400, detail="Référence manquante.")
 
     with get_db() as db:
         row = db.execute(
             "SELECT * FROM payments WHERE reference = ? AND provider = ?",
-            (reference, provider_id),
+            (event.reference, provider_id),
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Paiement introuvable.")
-
     payment = dict(row)
-    if payment["status"] != "completed":
-        _activate_premium(payment["user_id"], reference)
-    return {"ok": True}
+
+    # Les réponses « ignoré » restent en 200 : un code d'erreur ferait rejouer
+    # indéfiniment le callback par le fournisseur.
+    if event.status == webhooks.FAILED:
+        with get_db() as db:
+            db.execute(
+                "UPDATE payments SET status = 'failed' "
+                "WHERE reference = ? AND status = 'pending'",
+                (event.reference,),
+            )
+        return {"ok": True, "status": "failed"}
+
+    if event.status != webhooks.COMPLETED:
+        return {"ok": True, "status": "ignored"}
+
+    # Le montant encaissé doit couvrir le prix : sinon un paiement de 0,01 $
+    # correctement signé suffirait à activer l'abonnement.
+    if event.amount_usd is not None and event.amount_usd + 0.005 < payment["amount_usd"]:
+        log.error(
+            "Callback de paiement d'un montant insuffisant",
+            extra={"provider": provider_id, "reference": event.reference,
+                   "recu": event.amount_usd, "attendu": payment["amount_usd"]},
+        )
+        return {"ok": True, "status": "ignored"}
+    if event.currency and event.currency != "USD":
+        log.error(
+            "Callback de paiement dans une devise inattendue",
+            extra={"provider": provider_id, "reference": event.reference,
+                   "devise": event.currency},
+        )
+        return {"ok": True, "status": "ignored"}
+
+    _activate_premium(payment["user_id"], event.reference)
+    return {"ok": True, "status": "completed"}
 
 
 @router.get("/history")

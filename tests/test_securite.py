@@ -60,7 +60,7 @@ class TestSignaturesDeWebhook:
         monkeypatch.setattr(config, "WAAFI_WEBHOOK_SECRET", "secret-partage-waafi")
         reference = _checkout(client, user_token)
 
-        corps = json.dumps({"reference": reference}).encode()
+        corps = json.dumps({"reference": reference, "status": "approved"}).encode()
         entetes = webhooks.sign("waafi", corps)
         response = client.post("/api/billing/webhook/waafi", content=corps,
                                headers={**entetes, "content-type": "application/json"})
@@ -104,7 +104,11 @@ class TestSignaturesDeWebhook:
         assert response.status_code == 200, response.text
         reference = response.json()["reference"]
 
-        corps = json.dumps({"metadata": {"reference": reference}}).encode()
+        corps = json.dumps({
+            "type": "payment_intent.succeeded",
+            "data": {"object": {"amount_received": 1000, "currency": "usd",
+                                "metadata": {"reference": reference}}},
+        }).encode()
         entetes = webhooks.sign("card", corps)
         assert "stripe-signature" in entetes
         response = client.post("/api/billing/webhook/card", content=corps,
