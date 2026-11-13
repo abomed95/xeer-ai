@@ -242,5 +242,16 @@ question. Avec `gpt-4o`, compte environ quinze fois plus.
 
 ## 10. État des tests
 
-Voir la section correspondante du compte rendu de livraison : le résultat du build complet (torch + modèle +
-index) dépend de l'accès réseau du poste de build à PyPI, au dépôt PyTorch et à HuggingFace.
+Vérifié en local, sur l'image **complète** construite à partir de ce `Dockerfile` (seule différence : l'autorité
+de certification du proxy de mon bac à sable, injectée dans une copie temporaire du fichier) :
+
+- build réussi : torch CPU, dépendances figées, téléchargement du modèle, construction de l'index vectoriel ;
+- exécution en utilisateur non privilégié (uid 10001) contre PostgreSQL 16 ;
+- `/api/health` : `rag_ready`, `embed_model_cached` et `embed_model_loaded` à `true`, `database: postgresql` ;
+- le modèle se charge **sans accès réseau** (`HF_HUB_OFFLINE=1`), en 7 secondes environ ;
+- la recherche sémantique renvoie des passages du corpus ;
+- mémoire utilisée au repos : environ 700 Mio (d'où la recommandation de 2 Gio) ;
+- taille de l'image : **3,3 Go**. C'est beaucoup ; torch en est la cause principale.
+
+Non vérifié : la génération par OpenAI (pas de clé). Avec une clé factice, `/api/chat/ask` renvoie bien un 503
+générique, sans détail technique, et la question n'est pas décomptée.
