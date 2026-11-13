@@ -8,8 +8,10 @@ Une fine couche de compatibilité (`_translate`) permet à tout le code métier 
 rester écrit en SQL « SQLite » (placeholders `?`, `INSERT OR IGNORE`,
 `cursor.lastrowid`) tout en s'exécutant tel quel sur PostgreSQL.
 """
+import logging
 import re
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -178,9 +180,66 @@ class _PgConnection:
         self._connection.cursor().execute(_pg_schema(script))
 
 
+# --------------------------------------------------------------------------
+# Pool de connexions PostgreSQL
+# --------------------------------------------------------------------------
+# Ouvrir une connexion (TCP + TLS + authentification) à chaque appel coûtait
+# plusieurs dizaines de millisecondes, et une seule question en ouvrait une
+# huitaine. Le pool les réutilise et borne leur nombre.
+
+log = logging.getLogger("xeer.database")
+_pool = None
+_pool_lock = threading.Lock()
+_pool_unavailable = False
+
+
+def _get_pool():
+    """Pool partagé, créé au premier usage. None si psycopg_pool est absent."""
+    global _pool, _pool_unavailable
+    if _pool is not None or _pool_unavailable:
+        return _pool
+    with _pool_lock:
+        if _pool is None and not _pool_unavailable:
+            try:
+                from psycopg.rows import dict_row
+                from psycopg_pool import ConnectionPool
+            except ImportError:
+                # Installation sans le paquet « pool » : on garde l'ancien
+                # comportement (une connexion par appel) plutôt que d'échouer.
+                _pool_unavailable = True
+                log.warning("psycopg_pool absent : connexions PostgreSQL non mutualisées")
+                return None
+            _pool = ConnectionPool(
+                config.DATABASE_URL,
+                min_size=1,
+                max_size=config.DB_POOL_SIZE,
+                kwargs={"row_factory": dict_row},
+                # Une connexion coupée par la base est remplacée, pas servie.
+                check=ConnectionPool.check_connection,
+                open=True,
+            )
+    return _pool
+
+
+def close_pool() -> None:
+    """Ferme le pool à l'arrêt de l'application."""
+    global _pool
+    with _pool_lock:
+        if _pool is not None:
+            _pool.close()
+            _pool = None
+
+
 @contextmanager
 def get_db():
     if IS_POSTGRES:
+        pool = _get_pool()
+        if pool is not None:
+            # Le pool valide (commit) ou annule (rollback) selon l'issue du bloc.
+            with pool.connection() as conn:
+                yield _PgConnection(conn)
+            return
+
         import psycopg
         from psycopg.rows import dict_row
 
