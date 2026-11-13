@@ -1,5 +1,6 @@
 """Configuration centrale de Xeer AI (variables d'environnement)."""
 import os
+import secrets
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -49,6 +50,18 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 DEMO_MODE_EXPLICIT = os.getenv("XEER_DEMO_MODE", "0") == "1"
 DEMO_MODE = DEMO_MODE_EXPLICIT or not OPENAI_API_KEY
 
+# Repli en démo NON demandé (clé OpenAI absente ou mal collée) avec la clé de
+# signature par défaut : cette clé est publique, donc n'importe qui pourrait
+# forger un jeton administrateur. On la remplace par une clé aléatoire propre
+# à ce processus : l'application démarre (pratique en local), les jetons sont
+# simplement invalidés à chaque redémarrage — et personne ne peut en forger.
+SECRET_KEY_EPHEMERAL = (
+    SECRET_KEY == DEFAULT_SECRET_KEY and DEMO_MODE and not DEMO_MODE_EXPLICIT
+)
+if SECRET_KEY_EPHEMERAL:
+    SECRET_KEY = secrets.token_urlsafe(48)
+
+
 # --- RAG / LLM ---
 DB_DIR = os.getenv("XEER_CHROMA_DIR", "chroma_db")
 COLLECTION_NAME = "xeer_chunks"
@@ -92,6 +105,11 @@ SUBSCRIPTION_DAYS = 30
 # Sandbox par défaut : les paiements sont simulés de bout en bout.
 # Passer XEER_PAYMENTS_MODE=live avec les identifiants marchands pour la prod.
 PAYMENTS_MODE = os.getenv("XEER_PAYMENTS_MODE", "sandbox")
+# Confirmer soi-même un paiement simulé offre le Premium : réservé à la démo
+# demandée explicitement (ou à XEER_SANDBOX_CONFIRM=1 pour une recette).
+SANDBOX_CONFIRM_ALLOWED = (
+    DEMO_MODE_EXPLICIT or os.getenv("XEER_SANDBOX_CONFIRM", "0") == "1"
+)
 
 # WaafiPay (Waafi / mobile money — Djibouti, Somalie)
 WAAFI_API_URL = os.getenv("WAAFI_API_URL", "https://api.waafipay.net/asm")
@@ -139,6 +157,17 @@ def check_production_config() -> list[str]:
 
     if DEMO_MODE:
         # Déploiement de démonstration : on informe sans bloquer.
+        if SECRET_KEY_EPHEMERAL:
+            warnings.append(
+                "OPENAI_API_KEY absente et XEER_SECRET_KEY non définie : réponses "
+                "simulées, et clé de signature aléatoire (les sessions sont "
+                "perdues à chaque redémarrage). Définis les deux en production."
+            )
+        elif not DEMO_MODE_EXPLICIT:
+            warnings.append(
+                "OPENAI_API_KEY absente : les réponses sont simulées (mode démo "
+                "par repli)."
+            )
         if SECRET_KEY == DEFAULT_SECRET_KEY:
             warnings.append(
                 "XEER_SECRET_KEY non définie (valeur par défaut) — acceptable "

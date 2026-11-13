@@ -344,3 +344,57 @@ class TestMotDePasseAdministrateur:
         main.seed_admin()
 
         assert "Compte admin créé" in capsys.readouterr().out
+
+
+class TestRepliDemoNonDemande:
+    """Clé OpenAI absente : l'app répond en simulé, mais ne s'ouvre pas pour autant."""
+
+    def test_cle_par_defaut_remplacee_par_une_cle_aleatoire(self, monkeypatch):
+        monkeypatch.setenv("XEER_DEMO_MODE", "0")
+        monkeypatch.setenv("XEER_SECRET_KEY", "change-me-in-production")
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        module = importlib.reload(config)
+        try:
+            assert module.DEMO_MODE and not module.DEMO_MODE_EXPLICIT
+            # La clé publique ne signe plus rien : un jeton forgé avec elle est refusé.
+            assert module.SECRET_KEY != module.DEFAULT_SECRET_KEY
+            assert len(module.SECRET_KEY) >= 32
+            assert "aléatoire" in " ".join(module.check_production_config())
+        finally:
+            monkeypatch.undo()
+            importlib.reload(config)
+
+    def test_jeton_forge_avec_la_cle_publique_est_refuse(self, client, monkeypatch):
+        import base64
+        import hashlib
+        import hmac as hmac_module
+        import time
+
+        charge = base64.urlsafe_b64encode(
+            json.dumps({"uid": 1, "exp": int(time.time()) + 3600}).encode()
+        ).rstrip(b"=").decode()
+        signature = base64.urlsafe_b64encode(
+            hmac_module.new(b"change-me-in-production", charge.encode(), hashlib.sha256).digest()
+        ).rstrip(b"=").decode()
+
+        response = client.get("/api/admin/stats",
+                              headers={"Authorization": f"Bearer {charge}.{signature}"})
+        assert response.status_code == 401
+
+    def test_utilisateur_fantome_refuse_hors_demo_explicite(self, client, monkeypatch):
+        from app.security import create_token
+
+        monkeypatch.setattr(config, "DEMO_MODE", True)
+        monkeypatch.setattr(config, "DEMO_MODE_EXPLICIT", False)
+        response = client.get("/api/auth/me",
+                              headers={"Authorization": f"Bearer {create_token(987654)}"})
+        assert response.status_code == 401
+
+    def test_confirmation_simulee_refusee_hors_demo(self, client, user_token, monkeypatch):
+        reference = _checkout(client, user_token)
+        monkeypatch.setattr(config, "SANDBOX_CONFIRM_ALLOWED", False)
+
+        response = client.post("/api/billing/confirm", json={"reference": reference},
+                               headers=user_token)
+        assert response.status_code == 409
+        assert _plan(client, user_token) == "free"

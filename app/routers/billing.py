@@ -194,6 +194,13 @@ def confirm_payment(payload: ConfirmPaymentRequest, user: dict = Depends(get_cur
             status_code=409,
             detail="Paiement en attente de confirmation par le fournisseur.",
         )
+    if not config.SANDBOX_CONFIRM_ALLOWED:
+        # Paiements simulés hors démonstration : confirmer soi-même offrirait
+        # le Premium (quota illimité, donc facture OpenAI ouverte).
+        raise HTTPException(
+            status_code=409,
+            detail="Le paiement en ligne n'est pas encore activé sur cette plateforme.",
+        )
 
     _activate_premium(user["id"], payment["reference"])
     with get_db() as db:

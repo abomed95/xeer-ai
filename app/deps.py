@@ -22,7 +22,9 @@ def get_current_user(
         # En mode démo, la base peut ne pas persister entre les requêtes
         # (multi-instances / FS éphémère) : on re-matérialise l'utilisateur
         # pour que le parcours reste fonctionnel pour les testeurs.
-        if config.DEMO_MODE:
+        # Réservé à la démo DEMANDÉE : en repli (clé OpenAI absente), recréer
+        # un compte à partir du seul identifiant du jeton n'a pas lieu d'être.
+        if config.DEMO_MODE_EXPLICIT:
             user = ensure_demo_user(user_id)
         else:
             raise HTTPException(status_code=401, detail="Utilisateur introuvable.")
