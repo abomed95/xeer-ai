@@ -4,7 +4,9 @@ Les dépendances lourdes (chromadb, sentence-transformers, openai) sont
 importées paresseusement pour que l'API démarre sans elles ; en mode démo
 (XEER_DEMO_MODE=1) les réponses sont simulées.
 """
+import logging
 import re
+import threading
 from typing import Any
 
 from app import config
@@ -13,6 +15,9 @@ _embed_model = None
 _client_db = None
 _collection = None
 _openai_client = None
+# Le préchauffage et la première requête peuvent charger en même temps.
+_load_lock = threading.Lock()
+log = logging.getLogger("xeer.rag")
 
 
 def index_ready() -> bool:
@@ -54,12 +59,17 @@ def warm() -> None:
     """
     try:
         load_dependencies()
-        print("[Xeer AI] Moteur RAG préchargé (modèle d'embeddings en mémoire).")
-    except Exception as exc:  # noqa: BLE001 — diagnostic, ne doit rien casser
-        print(f"[Xeer AI] ⚠️  Préchargement du moteur RAG impossible : {exc}")
+        log.info("Moteur RAG préchargé (modèle d'embeddings en mémoire)")
+    except Exception:  # noqa: BLE001 — diagnostic, ne doit rien casser
+        log.exception("Préchargement du moteur RAG impossible")
 
 
 def load_dependencies():
+    with _load_lock:
+        _load_dependencies_locked()
+
+
+def _load_dependencies_locked():
     global _embed_model, _client_db, _collection, _openai_client
 
     import chromadb

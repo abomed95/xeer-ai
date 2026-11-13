@@ -38,6 +38,10 @@ TOKEN_TTL_HOURS = int(os.getenv("XEER_TOKEN_TTL_HOURS", "72"))
 # persistantes), sinon fichier SQLite local.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DATABASE_PATH = os.getenv("XEER_DATABASE_PATH", "xeer.db")
+# Connexions PostgreSQL simultanées par instance. À multiplier par le nombre
+# d'instances pour rester sous la limite de la base (25 sur la plus petite
+# instance Cloud SQL).
+DB_POOL_SIZE = max(1, int(os.getenv("XEER_DB_POOL_SIZE", "5")))
 
 # Mode démo : /ask répond sans RAG ni OpenAI (utile pour tester l'app
 # complète sans clé API ni index vectoriel). Auto-activé quand aucune clé
@@ -149,6 +153,17 @@ WEBHOOK_TIMESTAMP_TOLERANCE = int(os.getenv("XEER_WEBHOOK_TOLERANCE", "300"))
 # consomme des crédits OpenAI à chaque appel). Compteurs en mémoire, donc par
 # instance : suffisant avec instance_count=1, à déporter vers Redis au-delà.
 RATE_LIMIT_ENABLED = os.getenv("XEER_RATE_LIMIT_ENABLED", "1") == "1"
+# Nombre de proxys de confiance devant l'application : 1 sur Cloud Run ou App
+# Platform en direct, 2 derrière un équilibreur de charge HTTPS en plus.
+TRUSTED_PROXY_HOPS = max(1, int(os.getenv("XEER_TRUSTED_PROXY_HOPS", "1")))
+
+# --- CORS ---
+# Le frontend est servi par la même origine que l'API : aucune origine tierce
+# n'a besoin d'y accéder. Liste séparée par des virgules pour en autoriser
+# (application mobile empaquetée, autre domaine), « * » pour tout ouvrir.
+CORS_ORIGINS = [
+    o.strip() for o in os.getenv("XEER_CORS_ORIGINS", "").split(",") if o.strip()
+]
 
 # --- Contrôles de sécurité au démarrage ---
 
