@@ -28,5 +28,3 @@ Dockerfile
 cloudbuild.yaml
 render.yaml
 Procfile
-
-!.ccr-ca.crt
