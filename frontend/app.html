@@ -749,6 +749,8 @@
         });
         $("pr-pass-old").value = "";
         $("pr-pass-new").value = "";
+        // L'ancien jeton n'est plus valable : on adopte celui que renvoie l'API.
+        if (data.token) XeerAPI.setSession(data.token, XeerAPI.getUser());
         alertBox.textContent = data.message;
         alertBox.className = "alert success show";
       } catch (err) {

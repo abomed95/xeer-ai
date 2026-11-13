@@ -38,7 +38,9 @@ def register(payload: RegisterRequest):
         user_id = cursor.lastrowid
         user = dict(db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
 
-    return AuthResponse(token=create_token(user_id), user=UserOut(**user_out(user)))
+    return AuthResponse(
+        token=create_token(user_id, user["password_hash"]), user=UserOut(**user_out(user))
+    )
 
 
 @router.post(
@@ -51,7 +53,9 @@ def login(payload: LoginRequest):
     user = get_user_by_email(payload.email)
     if user is None or not verify_password(payload.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect.")
-    return AuthResponse(token=create_token(user["id"]), user=UserOut(**user_out(user)))
+    return AuthResponse(
+        token=create_token(user["id"], user["password_hash"]), user=UserOut(**user_out(user))
+    )
 
 
 @router.get("/me", response_model=UserOut)
@@ -78,9 +82,14 @@ def update_profile(payload: UpdateProfileRequest, user: dict = Depends(get_curre
 def change_password(payload: ChangePasswordRequest, user: dict = Depends(get_current_user)):
     if not verify_password(payload.current_password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Mot de passe actuel incorrect.")
+    new_hash = hash_password(payload.new_password)
     with get_db() as db:
         db.execute(
-            "UPDATE users SET password_hash = ? WHERE id = ?",
-            (hash_password(payload.new_password), user["id"]),
+            "UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user["id"])
         )
-    return {"message": "Mot de passe modifié avec succès."}
+    # Tous les jetons précédents sont désormais invalides ; on en rend un neuf
+    # pour que l'appareil qui vient de changer le mot de passe reste connecté.
+    return {
+        "message": "Mot de passe modifié avec succès.",
+        "token": create_token(user["id"], new_hash),
+    }

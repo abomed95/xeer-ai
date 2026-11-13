@@ -41,17 +41,34 @@ def _sign(payload_b64: str) -> str:
     return _b64encode(sig.digest())
 
 
-def create_token(user_id: int) -> str:
+def password_fingerprint(password_hash: str) -> str:
+    """Empreinte courte du hachage du mot de passe, portée par le jeton.
+
+    Changer de mot de passe change l'empreinte : tous les jetons émis avant
+    deviennent invalides, sans table de révocation à tenir.
+    """
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
+
+
+def create_token(user_id: int, password_hash: str | None = None) -> str:
     payload = {
         "uid": user_id,
         "exp": int(time.time()) + config.TOKEN_TTL_HOURS * 3600,
     }
+    if password_hash:
+        payload["pv"] = password_fingerprint(password_hash)
     payload_b64 = _b64encode(json.dumps(payload).encode())
     return f"{payload_b64}.{_sign(payload_b64)}"
 
 
 def decode_token(token: str) -> int | None:
     """Retourne l'id utilisateur, ou None si le jeton est invalide/expiré."""
+    payload = decode_token_payload(token)
+    return payload.get("uid") if payload else None
+
+
+def decode_token_payload(token: str) -> dict | None:
+    """Contenu vérifié du jeton, ou None s'il est invalide ou expiré."""
     try:
         payload_b64, signature = token.split(".")
     except ValueError:
@@ -62,6 +79,6 @@ def decode_token(token: str) -> int | None:
         payload = json.loads(_b64decode(payload_b64))
     except (ValueError, json.JSONDecodeError):
         return None
-    if payload.get("exp", 0) < time.time():
+    if not isinstance(payload, dict) or payload.get("exp", 0) < time.time():
         return None
-    return payload.get("uid")
+    return payload
