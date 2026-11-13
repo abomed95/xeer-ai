@@ -111,7 +111,9 @@ Mode `sandbox` par défaut (paiements simulés de bout en bout) ; passez
 ## Démarrage rapide
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt        # serveur (versions figées)
+# pip install -r requirements-scripts.txt  # en plus, pour le pipeline OCR/traduction
+# pip install -r requirements-dev.txt      # pour lancer les tests
 cp .env.example .env          # renseignez OPENAI_API_KEY, XEER_SECRET_KEY…
 
 # 1. Construire l'index vectoriel (une fois)
