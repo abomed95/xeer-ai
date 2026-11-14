@@ -45,6 +45,15 @@ def model_cached() -> bool:
     return any(cache.rglob("*.safetensors")) or any(cache.rglob("pytorch_model.bin"))
 
 
+# Échec du préchauffage, exposé par la sonde de disponibilité : une instance dont
+# le moteur n'a pas pu se charger ne doit pas recevoir de trafic.
+_warm_error: str | None = None
+
+
+def warm_error() -> str | None:
+    return _warm_error
+
+
 def model_loaded() -> bool:
     """Vrai si le modèle est déjà chargé en mémoire (préchauffage terminé)."""
     return _embed_model is not None
@@ -57,10 +66,13 @@ def warm() -> None:
     modèle. Les erreurs sont journalisées sans interrompre le service : l'appel
     suivant à /ask retentera et remontera l'erreur au client.
     """
+    global _warm_error
     try:
         load_dependencies()
+        _warm_error = None
         log.info("Moteur RAG préchargé (modèle d'embeddings en mémoire)")
-    except Exception:  # noqa: BLE001 — diagnostic, ne doit rien casser
+    except Exception as exc:  # noqa: BLE001 — diagnostic, ne doit rien casser
+        _warm_error = type(exc).__name__
         log.exception("Préchargement du moteur RAG impossible")
 
 

@@ -194,3 +194,6 @@ data/processed/
 # Xeer AI
 xeer.db
 .model_cache/
+
+# Paramètres locaux du déploiement Google Cloud
+deploy/gcp/config.env

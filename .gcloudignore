@@ -1,0 +1,33 @@
+# Fichiers envoyés à Cloud Build par `gcloud builds submit`.
+#
+# Sans ce fichier, gcloud applique le .gitignore, qui exclut data/pages/ : le
+# corpus du livre (data/pages/clean, 131 pages) n'était alors pas envoyé et
+# l'instruction `COPY data/pages/clean` du Dockerfile échouait.
+# La liste ci-dessous reprend celle du .dockerignore, corpus inclus.
+
+.gcloudignore
+.git
+.github
+.do
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.db
+chroma_db/
+.model_cache/
+
+# Lourds et inutiles au build : vidéo de démonstration, captures, documentation.
+docs/
+*.md
+
+# Corpus : seules les pages nettoyées servent à l'index vectoriel.
+data/raw/
+data/processed/
+data/pages/raw/
+data/pages/en/
+data/pages/fr/
