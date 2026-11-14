@@ -56,12 +56,14 @@ else
   # Généré seulement en exécution réelle : le dry run n'affiche jamais de vrai mot de passe.
   if (( APPLY )); then DB_PASS="$(random_password)"; else DB_PASS="<mot-de-passe-genere>"; fi
   # Utilisateur déjà présent (secret perdu ou supprimé) : on lui donne un nouveau mot de passe.
+  VERB=create
   if (( APPLY )) && [[ -n "$(gcloud sql users list --instance="$SQL_INSTANCE" --project="$PROJECT_ID" \
         --filter="name=$DB_USER" --format='value(name)' 2>/dev/null)" ]]; then
-    run gcloud sql users set-password "$DB_USER" --instance="$SQL_INSTANCE" --project="$PROJECT_ID" --password="$DB_PASS"
-  else
-    run gcloud sql users create "$DB_USER" --instance="$SQL_INSTANCE" --project="$PROJECT_ID" --password="$DB_PASS"
+    VERB=set-password
   fi
+  # Le mot de passe passe par un fichier temporaire, pas en argument (visible dans `ps`).
+  printf '%s' "$DB_PASS" | python3 -c 'import json, sys; print(json.dumps({"--password": sys.stdin.read()}))' \
+    | run_with_flags gcloud sql users "$VERB" "$DB_USER" --instance="$SQL_INSTANCE" --project="$PROJECT_ID"
   # Connexion par socket Unix : Cloud Run monte /cloudsql/<connexion> (--add-cloudsql-instances).
   printf 'postgresql://%s:%s@/%s?host=/cloudsql/%s' "$DB_USER" "$DB_PASS" "$DB_NAME" "$CONNECTION" | put_secret xeer-database-url
   unset DB_PASS

@@ -42,6 +42,23 @@ run() {
   fi
 }
 
+# Comme run, mais certains drapeaux (mots de passe, jetons) sont lus sur l'entrée
+# standard au format YAML/JSON et passés par un fichier temporaire lisible par
+# toi seul, supprimé aussitôt : ils n'apparaissent ni dans `ps`, ni à l'écran.
+run_with_flags() {
+  if (( ! APPLY )); then
+    cat >/dev/null
+    printf '   +'; printf ' %q' "$@"; printf ' --flags-file=<fichier temporaire, non affiché>\n'
+    return
+  fi
+  local file rc=0
+  file="$(umask 077 && mktemp)"
+  cat >"$file"
+  "$@" --flags-file="$file" || rc=$?
+  rm -f "$file"
+  return "$rc"
+}
+
 # Vrai si la ressource existe (commande `describe` silencieuse). Toujours faux
 # en dry run : aucune requête n'est envoyée, la commande de création est affichée.
 exists() {
