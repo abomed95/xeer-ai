@@ -206,7 +206,12 @@ Avec `gpt-4o`, compte environ quinze fois plus. À comparer avec DigitalOcean : 
   conversations et administrateur sur la base migrée.
 - **Sonde de disponibilité** : 4 tests (démo, modèle en cours de chargement, index absent ou échec, base
   injoignable) ; suite complète : 116 tests.
-- **Image complète** : construite et exécutée en local contre PostgreSQL 16 (voir le compte rendu de livraison).
+- **Image complète** : construite et exécutée en local contre PostgreSQL 16, en mode réel (`XEER_DEMO_MODE=0`).
+  `/api/health/ready` répond `503 {"database":"ok","rag":"chargement"}` au démarrage, puis `200` après
+  **environ 5 s** (modèle d'embeddings et index chargés depuis l'image, sans téléchargement). `/api/health`
+  confirme `database: postgresql`, `demo_mode: false`, `rag_ready: true` ; le processus tourne sous l'uid 10001
+  (non root). Sur Cloud Run, avec un processeur moins rapide, compte 10 à 30 s : la sonde de démarrage en
+  tolère 240.
 
 Non vérifié : `setup.sh` et `first-deploy.sh` en mode `--apply` (aucun projet Google Cloud dans cette session),
 et la génération par OpenAI (pas de clé).
