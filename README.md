@@ -8,6 +8,20 @@ utilisateurs, abonnements, paiements et tableau de bord administrateur.
 
 ## Déploiement en ligne
 
+### Google Cloud (Cloud Run + Cloud SQL) — **cible recommandée**
+
+Quatre scripts dans [`deploy/gcp/`](deploy/gcp/), à lancer depuis Cloud Shell. Par défaut ils **affichent**
+les commandes sans rien créer ; `--apply` les exécute. Procédure complète, coûts et retour arrière :
+**[`DEPLOY.md`](DEPLOY.md)**.
+
+```bash
+cp deploy/gcp/config.env.example deploy/gcp/config.env   # renseigner PROJECT_ID
+./deploy/gcp/setup.sh --apply                            # infrastructure et secrets (une fois)
+./deploy/gcp/migrate-from-digitalocean.sh --apply        # facultatif : reprise des données
+./deploy/gcp/first-deploy.sh --apply                     # image + service Cloud Run
+gcloud builds submit --config cloudbuild.yaml            # déploiements suivants
+```
+
 ### DigitalOcean App Platform — **production**
 
 [Déployer sur DigitalOcean](https://cloud.digitalocean.com/apps/new?repo=https://github.com/abomed95/xeer-ai/tree/main)

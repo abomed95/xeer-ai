@@ -1,210 +1,167 @@
 # DEPLOY — Xeer AI sur Google Cloud
 
-Rien de ce document n'a été exécuté : aucune ressource n'a été créée ni facturée. Les commandes sont à
-lancer par toi. L'existant DigitalOcean (`.do/app.yaml`) et Render (`render.yaml`) reste en place et fonctionnel.
+Rien n'a été exécuté sur Google Cloud : aucune ressource n'a été créée ni facturée. Le déploiement se fait par
+quatre scripts, dans `deploy/gcp/`, que **tu** lances. Par défaut ils n'exécutent rien : ils **affichent** les
+commandes (dry run). Ils n'agissent qu'avec `--apply`.
 
-**Testé en local** : build de l'image en variante démo et son exécution (utilisateur non-root, `/api/health`,
-inscription, question, en-têtes) ; suite de tests complète sur SQLite **et** sur PostgreSQL 16 avec le pool de
-connexions. Le build de la variante complète est décrit dans la section « État des tests » en fin de document.
+L'existant DigitalOcean (`.do/app.yaml`) et Render (`render.yaml`) reste en place jusqu'à la bascule.
 
 ## 1. Architecture retenue
 
 | Besoin | Choix | Pourquoi |
 |---|---|---|
-| API + frontend | **Cloud Run**, 1 service | Un seul processus FastAPI sert l'API et les pages statiques |
-| Base de données | **Cloud SQL pour PostgreSQL 16** | Comptes, paiements, historiques : l'application parle déjà PostgreSQL |
-| Index vectoriel + modèle d'embeddings | **Embarqués dans l'image** | Lecture seule, reconstruits à chaque build depuis `data/pages/clean` : aucun disque persistant à gérer |
-| Secrets | **Secret Manager** | |
-| Journaux | **Cloud Logging** | L'application écrit une ligne JSON par événement |
+| API + interface | **Cloud Run**, 1 service | Un seul processus FastAPI sert l'API et les pages |
+| Base de données | **Cloud SQL pour PostgreSQL 16**, édition Enterprise | Comptes, paiements, historiques ; l'application parle déjà PostgreSQL |
+| Index vectoriel + modèle d'embeddings | **Embarqués dans l'image** | Lecture seule, reconstruits à chaque build depuis `data/pages/clean` : pas de disque à gérer, pas d'appel à HuggingFace en production |
+| Secrets | **Secret Manager** | Clé de signature, clé OpenAI, URL de la base, mot de passe administrateur |
+| Journaux | **Cloud Logging** | Une ligne JSON par événement, lue sans configuration |
 
-**Pourquoi Cloud Run convient malgré le modèle d'embeddings.** Le modèle (~460 Mo) est chargé en mémoire au
-démarrage : il faut **2 Gio de mémoire** et le démarrage à froid dure 15 à 30 secondes. La sonde de santé
-répond tout de suite (le chargement se fait en arrière-plan), mais la première question après un démarrage à
-froid attend. Deux réglages possibles :
+**Démarrage.** Le modèle (~460 Mo) se charge au démarrage d'une instance (environ 7 secondes mesurées en local,
+davantage sur Cloud Run). La **sonde de démarrage** interroge `/api/health/ready`, qui ne répond « prêt »
+qu'une fois le modèle en mémoire et la base joignable. Cloud Run n'envoie donc aucun client à une instance qui
+n'est pas prête, et lui garde le processeur le temps de charger. La **sonde de vivacité** interroge
+`/api/health`, sans dépendance : une panne de base ne fait pas redémarrer les instances en boucle.
 
-- `--min-instances=1` : plus de démarrage à froid, mais une instance de 2 Gio facturée en continu (poste de
-  coût principal, voir §8) ;
-- `--min-instances=0` : presque gratuit à faible trafic, première question lente après une période creuse.
+**Une seule instance** (`MAX_INSTANCES=1`) tant que la limitation de débit est tenue en mémoire : au-delà, les
+limites sont multipliées par le nombre d'instances (voir `SECURITY.md`).
 
-**Alternative à garder en tête** : remplacer le modèle local par des embeddings d'API (OpenAI). L'instance
-tomberait à 512 Mio et le démarrage à froid à 2 secondes. C'est un changement de code et de qualité de
-recherche (à réévaluer sur le somali) : je ne l'ai pas fait.
+## 2. Ce qu'il te faut
 
-**Une seule instance.** La limitation de débit est en mémoire : `--max-instances=1` garde les limites exactes.
-Au-delà, elles sont multipliées par le nombre d'instances (voir `SECURITY.md`).
-
-## 2. Variables à renseigner
-
-```bash
-export PROJECT_ID="ton-projet-gcp"
-export REGION="europe-west1"
-export SERVICE="xeer-ai"
-export SA="xeer-run"
-export REPO="xeer-ai"
-export SQL_INSTANCE="xeer-pg"
-export DB_NAME="xeer"
-export DB_USER="xeer_app"
-```
-
-Secrets (valeurs saisies par toi, jamais versionnées) :
-
-| Secret | Contenu |
-|---|---|
-| `xeer-secret-key` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-| `xeer-openai-api-key` | Clé OpenAI |
-| `xeer-database-url` | `postgresql://xeer_app:MOT_DE_PASSE@/xeer?host=/cloudsql/PROJET:REGION:xeer-pg` |
-| `xeer-admin-password` | Mot de passe du compte administrateur initial (≥ 16 caractères) |
-| `xeer-waafi-*`, `xeer-cacbank-*`, `xeer-card-*` | Identifiants marchands **et** secrets de signature des webhooks, seulement en mode `live` |
-
-Définir `xeer-admin-password` évite que l'application génère un mot de passe et l'affiche dans les journaux.
-
-## 3. Mise en place (une seule fois)
+- Un projet Google Cloud **avec la facturation activée**, et le rôle Propriétaire (ou Éditeur + administrateur
+  IAM) sur ce projet.
+- **Cloud Shell** (recommandé : `gcloud`, `psql`, `pg_dump` et `cloud-sql-proxy` y sont déjà installés), ou un
+  poste avec ces outils et `gcloud auth login`.
+- Ta clé OpenAI. Si tu reprends les données de DigitalOcean : l'URL de la base de production
+  (tableau de bord DigitalOcean → Databases → Connection details).
 
 ```bash
-gcloud config set project "$PROJECT_ID"
-gcloud services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
-  secretmanager.googleapis.com sqladmin.googleapis.com
-
-gcloud artifacts repositories create "$REPO" --repository-format=docker --location="$REGION"
-gcloud iam service-accounts create "$SA" --display-name="Xeer AI — Cloud Run"
-
-# Base de données (la plus petite instance ; sauvegardes quotidiennes activées)
-gcloud sql instances create "$SQL_INSTANCE" --database-version=POSTGRES_16 \
-  --region="$REGION" --tier=db-f1-micro --storage-size=10GB --storage-auto-increase \
-  --backup-start-time=02:00 --availability-type=zonal
-gcloud sql databases create "$DB_NAME" --instance="$SQL_INSTANCE"
-echo "Mot de passe de $DB_USER :"; read -rs DB_PASS
-gcloud sql users create "$DB_USER" --instance="$SQL_INSTANCE" --password="$DB_PASS"
-
-# Secrets : valeurs lues sur l'entrée standard
-CONN="$PROJECT_ID:$REGION:$SQL_INSTANCE"
-printf 'postgresql://%s:%s@/%s?host=/cloudsql/%s' "$DB_USER" "$DB_PASS" "$DB_NAME" "$CONN" \
-  | gcloud secrets create xeer-database-url --replication-policy=automatic --data-file=-
-unset DB_PASS
-for s in xeer-secret-key xeer-openai-api-key xeer-admin-password; do
-  echo "Valeur de $s :"; read -rs v
-  printf '%s' "$v" | gcloud secrets create "$s" --replication-policy=automatic --data-file=-
-done; unset v
-
-# Privilèges minimaux du compte de service : ses secrets + la connexion Cloud SQL, rien d'autre
-for s in xeer-database-url xeer-secret-key xeer-openai-api-key xeer-admin-password; do
-  gcloud secrets add-iam-policy-binding "$s" \
-    --member="serviceAccount:$SA@$PROJECT_ID.iam.gserviceaccount.com" \
-    --role=roles/secretmanager.secretAccessor
-done
-gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:$SA@$PROJECT_ID.iam.gserviceaccount.com" --role=roles/cloudsql.client
-
-# Cloud Build : publier l'image, déployer, agir au nom du compte de service
-PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-CB="serviceAccount:$PROJECT_NUMBER@cloudbuild.gserviceaccount.com"
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="$CB" --role=roles/run.admin
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="$CB" --role=roles/artifactregistry.writer
-gcloud iam service-accounts add-iam-policy-binding "$SA@$PROJECT_ID.iam.gserviceaccount.com" \
-  --member="$CB" --role=roles/iam.serviceAccountUser
+git clone https://github.com/abomed95/xeer-ai.git && cd xeer-ai
+cp deploy/gcp/config.env.example deploy/gcp/config.env
+nano deploy/gcp/config.env          # au minimum : PROJECT_ID
+gcloud config set project "$(grep ^PROJECT_ID deploy/gcp/config.env | cut -d'"' -f2)"
 ```
 
-> Un mot de passe de base contenant `@`, `/`, `:` ou `?` doit être encodé (URL) dans `xeer-database-url`.
-> Le plus simple : n'utiliser que des lettres et des chiffres, en nombre suffisant.
->
-> Selon la date de création du projet, Cloud Build utilise le compte `…@cloudbuild.gserviceaccount.com` ou le
-> compte Compute par défaut : vérifie dans **Cloud Build → Paramètres** et adapte `CB`.
+`config.env` ne contient **aucun secret** et n'est pas suivi par git.
 
-## 4. Migration des données depuis DigitalOcean
-
-Le schéma est créé par l'application à son premier démarrage (`CREATE TABLE IF NOT EXISTS`). Pour reprendre les
-comptes et paiements existants, importe les données **avant** le premier démarrage :
+## 3. Mise en place (une seule fois) — `setup.sh`
 
 ```bash
-# 1. Export depuis DigitalOcean (URL dans le tableau de bord de la base)
-pg_dump "$DO_DATABASE_URL" --no-owner --no-privileges --format=custom --file=xeer.dump
-
-# 2. Import dans Cloud SQL via le proxy d'authentification
-cloud-sql-proxy "$PROJECT_ID:$REGION:$SQL_INSTANCE" --port 5433 &
-pg_restore --no-owner --no-privileges --dbname="postgresql://$DB_USER:MOT_DE_PASSE@127.0.0.1:5433/$DB_NAME" xeer.dump
-
-# 3. Contrôle : mêmes nombres des deux côtés
-psql "$DO_DATABASE_URL" -c "select count(*) from users" -c "select count(*) from payments"
-psql "postgresql://$DB_USER:MOT_DE_PASSE@127.0.0.1:5433/$DB_NAME" -c "select count(*) from users" -c "select count(*) from payments"
+./deploy/gcp/setup.sh            # lis les commandes affichées
+./deploy/gcp/setup.sh --apply    # exécute (5 à 15 minutes, surtout Cloud SQL)
 ```
 
-Pendant la bascule, coupe l'ancienne application (ou mets-la en maintenance) entre l'export et le changement
-de DNS, sinon les inscriptions et paiements de l'intervalle seront perdus.
+Le script est **idempotent** : relancé, il saute ce qui existe. Il crée :
 
-**Important :** garde la **même** `XEER_SECRET_KEY` que sur DigitalOcean si tu veux que les utilisateurs
-restent connectés ; sinon tous les jetons deviennent invalides (ils devront se reconnecter, rien d'autre).
+1. les API nécessaires ;
+2. le dépôt d'images Artifact Registry ;
+3. le compte de service `xeer-run`, **sans aucun rôle de projet** ;
+4. l'instance Cloud SQL (`db-f1-micro`, sauvegarde quotidienne à 2 h, protection contre la suppression), la base
+   et son utilisateur. Le **mot de passe de la base est généré** et rangé directement dans le secret
+   `xeer-database-url` : personne n'a besoin de le connaître ;
+5. les secrets : `xeer-secret-key` (générée), `xeer-openai-api-key` et `xeer-admin-password` (saisis au clavier,
+   rien ne s'affiche) ;
+6. les droits minimaux :
+   - l'application ne lit **que** ses quatre secrets et peut seulement se connecter à Cloud SQL ;
+   - Cloud Build reçoit `run.developer` (déployer, basculer le trafic) et non `run.admin` : il ne peut pas
+     changer qui a accès au service.
 
-## 5. Premier déploiement
+> Le mot de passe de la base passe une fois en argument de `gcloud sql users create` : il est visible un court
+> instant dans la liste des processus de la machine. Sans conséquence dans Cloud Shell, qui t'est réservé.
+
+**Garder les utilisateurs connectés lors de la bascule** : remplace la clé générée par celle de DigitalOcean
+(`XEER_SECRET_KEY`), sinon chacun devra simplement se reconnecter :
 
 ```bash
-gcloud builds submit --tag "$REGION-docker.pkg.dev/$PROJECT_ID/$REPO/api:initial" \
-  --machine-type=e2-highcpu-8 --timeout=3000
-
-gcloud run deploy "$SERVICE" \
-  --image="$REGION-docker.pkg.dev/$PROJECT_ID/$REPO/api:initial" \
-  --region="$REGION" \
-  --service-account="$SA@$PROJECT_ID.iam.gserviceaccount.com" \
-  --allow-unauthenticated \
-  --port=8080 --cpu=1 --memory=2Gi --cpu-boost \
-  --min-instances=0 --max-instances=1 --concurrency=40 --timeout=120 \
-  --add-cloudsql-instances="$PROJECT_ID:$REGION:$SQL_INSTANCE" \
-  --set-env-vars="XEER_DEMO_MODE=0,XEER_PAYMENTS_MODE=sandbox,OPENAI_MODEL=gpt-4o-mini,XEER_ADMIN_EMAIL=admin@xeer.ai,XEER_TRUSTED_PROXY_HOPS=1,XEER_DB_POOL_SIZE=5" \
-  --set-secrets="XEER_SECRET_KEY=xeer-secret-key:latest,OPENAI_API_KEY=xeer-openai-api-key:latest,DATABASE_URL=xeer-database-url:latest,XEER_ADMIN_PASSWORD=xeer-admin-password:latest"
-
-gcloud run services update "$SERVICE" --region="$REGION" \
-  --startup-probe=httpGet.path=/api/health,initialDelaySeconds=0,periodSeconds=3,failureThreshold=20 \
-  --liveness-probe=httpGet.path=/api/health,periodSeconds=30
-
-URL=$(gcloud run services describe "$SERVICE" --region="$REGION" --format='value(status.url)')
-curl "$URL/api/health"
+# Saisie masquée, puis envoi SANS retour à la ligne final (il changerait la clé).
+read -rsp "Clé XEER_SECRET_KEY de DigitalOcean : " CLE; echo
+printf '%s' "$CLE" | gcloud secrets versions add xeer-secret-key --data-file=-; unset CLE
 ```
 
-Attendu : `"demo_mode": false`, `"openai_key_set": true`, `"rag_ready": true`, `"embed_model_cached": true`,
-`"database": "postgresql"`, `"persistent_storage": true`. `embed_model_loaded` passe à `true` après 15 à 30 s.
+## 4. Reprise des données de DigitalOcean (facultatif) — `migrate-from-digitalocean.sh`
 
-Ensuite : connecte-toi à `/admin.html`, puis mets à jour l'URL canonique et Open Graph de
-`frontend/index.html` (elles pointent encore sur l'adresse DigitalOcean).
+À lancer **après** `setup.sh` et **avant** le premier déploiement.
+
+```bash
+./deploy/gcp/migrate-from-digitalocean.sh            # décrit les étapes
+./deploy/gcp/migrate-from-digitalocean.sh --apply    # l'URL DigitalOcean est demandée au clavier
+```
+
+Le script :
+1. ouvre un tunnel vers Cloud SQL (`cloud-sql-proxy`) ;
+2. **refuse d'écrire** si la base Cloud SQL contient déjà des comptes ;
+3. copie la base avec `pg_dump` / `pg_restore` ;
+4. **compare le nombre de lignes** des six tables (comptes, paiements, conversations, messages, questions, devis) ;
+5. supprime la copie temporaire, qui contient des données personnelles, et ferme le tunnel, même en cas d'erreur.
+
+**Pendant la bascule**, coupe les écritures côté DigitalOcean (mise en maintenance) entre la copie et le
+changement d'adresse : sinon les inscriptions et paiements de l'intervalle restent sur l'ancienne base.
+
+## 5. Premier déploiement — `first-deploy.sh`
+
+```bash
+./deploy/gcp/first-deploy.sh            # lis les commandes
+./deploy/gcp/first-deploy.sh --apply    # 20 à 30 minutes au total
+```
+
+1. **Construction de l'image sur Cloud Build** (machine `e2-highcpu-8`, 15 à 25 minutes) : torch CPU,
+   dépendances figées, téléchargement du modèle, construction de l'index vectoriel. Image d'environ 3,3 Go.
+2. **Création du service Cloud Run** : 1 vCPU, 2 Gio, base reliée par socket, secrets montés depuis Secret
+   Manager, sondes de démarrage et de vivacité.
+3. **Vérification** : `/api/health/ready` doit répondre « prêt », et `/api/health` doit indiquer
+   `demo_mode: false`, `rag_ready: true`, `embed_model_loaded: true`, `database: "postgresql"`.
+
+Ensuite :
+- connecte-toi sur `<URL>/admin.html` avec `admin@xeer.ai` et le mot de passe saisi à l'étape 3 ;
+- mets à jour l'URL canonique et Open Graph de `frontend/index.html`, qui pointent encore sur DigitalOcean ;
+- domaine personnalisé : `gcloud beta run domain-mappings create --service=xeer-ai --domain=…`, ou un
+  équilibreur de charge (dans ce cas passe `XEER_TRUSTED_PROXY_HOPS=2`).
 
 ### Passer les paiements en réel
 
-Tant que `XEER_PAYMENTS_MODE=sandbox`, personne ne peut passer Premium en ligne (c'est voulu : auparavant,
-n'importe qui pouvait se l'offrir). Pour encaisser :
+Tant que `PAYMENTS_MODE=sandbox`, personne ne peut passer Premium en ligne : c'est voulu, la confirmation d'un
+paiement simulé n'active plus rien hors démonstration. Pour encaisser, crée les secrets du fournisseur, donne
+au compte `xeer-run` le droit de les lire, puis :
 
 ```bash
-gcloud run services update "$SERVICE" --region="$REGION" \
-  --update-env-vars="XEER_PAYMENTS_MODE=live" \
-  --update-secrets="WAAFI_MERCHANT_UID=xeer-waafi-merchant-uid:latest,WAAFI_API_USER_ID=xeer-waafi-api-user-id:latest,WAAFI_API_KEY=xeer-waafi-api-key:latest,WAAFI_WEBHOOK_SECRET=xeer-waafi-webhook-secret:latest"
+gcloud run services update xeer-ai --region=europe-west1 \
+  --update-env-vars=XEER_PAYMENTS_MODE=live \
+  --update-secrets=WAAFI_MERCHANT_UID=xeer-waafi-merchant-uid:latest,WAAFI_API_USER_ID=xeer-waafi-api-user-id:latest,WAAFI_API_KEY=xeer-waafi-api-key:latest,WAAFI_WEBHOOK_SECRET=xeer-waafi-webhook-secret:latest
 ```
 
-URL de callback à déclarer chez chaque fournisseur : `$URL/api/billing/webhook/waafi`, `/cacbank`, `/card`.
-**Avant d'ouvrir aux clients**, fais un paiement réel de bout en bout avec chacun : le format exact des
-callbacks Waafi et CAC Bank est une hypothèse de ma part (voir « Points d'attention »).
+Adresses de rappel à déclarer chez chaque fournisseur : `<URL>/api/billing/webhook/waafi`, `/cacbank`,
+`/card`. **Avant d'ouvrir aux clients**, fais un paiement réel de bout en bout avec chacun (voir §9).
 
-## 6. Déploiements suivants
+## 6. Déploiements suivants — `cloudbuild.yaml`
 
 ```bash
 gcloud builds submit --config cloudbuild.yaml
 ```
 
-Tests → image → Artifact Registry → révision sans trafic → contrôle de `/api/health` (base PostgreSQL et mode
-complet exigés) → bascule. En cas d'échec, l'ancienne révision continue de servir.
+Tests → image → Artifact Registry → révision **sans trafic** → contrôle de `/api/health/ready` et de
+`/api/health` (base PostgreSQL et mode complet exigés) → bascule. Si une étape échoue, l'ancienne révision
+continue de servir. Si tu as changé les noms dans `config.env`, passe-les aussi :
+`--substitutions=_REGION=…,_REPOSITORY=…,_SERVICE=…,_SERVICE_ACCOUNT=…`.
 
-## 7. Retour arrière
+Le fichier `.gcloudignore` fixe ce qui part au build. **Ne le supprime pas** : sans lui, `gcloud` appliquerait le
+`.gitignore`, qui exclut le corpus `data/pages/`, et le build échouerait.
 
-```bash
-gcloud run revisions list --service="$SERVICE" --region="$REGION"
-gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-revisions=NOM-DE-LA-REVISION=100
-```
-
-**Base de données.** Aucune migration destructive dans cette refonte : l'ancienne version du code fonctionne
-sur la même base. En dernier recours, restauration d'une sauvegarde Cloud SQL :
+## 7. Retour arrière — `rollback.sh`
 
 ```bash
-gcloud sql backups list --instance="$SQL_INSTANCE"
-gcloud sql backups restore ID_DE_SAUVEGARDE --restore-instance="$SQL_INSTANCE"
+./deploy/gcp/rollback.sh                              # liste les révisions
+./deploy/gcp/rollback.sh xeer-ai-00012-abc --apply    # tout le trafic sur cette révision, en quelques secondes
 ```
 
-Une restauration écrase les données postérieures à la sauvegarde (inscriptions et paiements compris).
+**Base de données.** Cette version ne modifie pas le schéma : une révision précédente fonctionne sur la même
+base. En dernier recours, restauration d'une sauvegarde (elle **écrase** les données postérieures) :
+
+```bash
+gcloud sql backups list --instance=xeer-pg
+gcloud sql backups restore ID_DE_SAUVEGARDE --restore-instance=xeer-pg
+```
+
+**Revenir à DigitalOcean** : tant que l'application DigitalOcean n'est pas supprimée, il suffit de faire pointer
+de nouveau le domaine vers elle. Les données écrites entre-temps dans Cloud SQL ne la rejoignent pas.
 
 ## 8. Estimation de coût mensuel
 
@@ -213,45 +170,43 @@ la grille tarifaire en vigueur.
 
 | Poste | Hypothèse | Estimation |
 |---|---|---|
-| Cloud Run, `min-instances=0` | 1 vCPU, 2 Gio, quelques milliers de questions/mois | 0 à 5 $ |
-| Cloud Run, `min-instances=1` | même instance toujours allumée (facturation à la requête) | 10 à 20 $ ; 45 à 60 $ si le CPU est alloué en permanence |
+| Cloud Run, `MIN_INSTANCES=0` | 1 vCPU, 2 Gio, quelques milliers de questions par mois | 0 à 5 $ |
+| Cloud Run, `MIN_INSTANCES=1` | une instance toujours prête | 10 à 20 $ |
 | Cloud SQL `db-f1-micro` | 10 Go SSD, sauvegardes | 10 à 12 $ |
-| Artifact Registry | image d'environ 2 Go, quelques versions | 1 $ |
-| Secret Manager, Cloud Build, Logging | usage courant | < 1 $ |
-| **Total Google Cloud** | | **≈ 12 à 20 $** sans instance minimale, **≈ 25 à 75 $** avec |
+| Artifact Registry | 3,3 Go par image ; supprime les anciennes versions | 0,5 à 3 $ |
+| Cloud Build | chaque build prend 15 à 25 minutes sur `e2-highcpu-8` | quelques centimes par build |
+| Secret Manager, Logging | usage courant | < 1 $ |
+| **Total Google Cloud** | | **≈ 12 à 20 $** sans instance minimale, **≈ 25 à 35 $** avec |
 | OpenAI (`gpt-4o-mini`) | ~3 000 jetons par question | de l'ordre de 0,001 $ par question |
 
-Plafond théorique du poste OpenAI : `XEER_DAILY_QUESTION_CAP` (200) × nombre d'utilisateurs actifs × coût par
-question. Avec `gpt-4o`, compte environ quinze fois plus.
-
-À comparer avec l'existant : DigitalOcean ≈ 25 $ (instance 2 Go) + 7 $ (base de développement).
+Plafond du poste OpenAI : `XEER_DAILY_QUESTION_CAP` (200 par jour) × utilisateurs actifs × coût par question.
+Avec `gpt-4o`, compte environ quinze fois plus. À comparer avec DigitalOcean : ≈ 25 $ (instance 2 Go) + 7 $ (base).
 
 ## 9. Points d'attention
 
-- **Callbacks Waafi et CAC Bank.** Je n'ai pas leur documentation contractuelle. Le code accepte les formes
-  usuelles (statut `approved`/`success`/`completed`, code WaafiPay `2001`, montant, référence) et **ignore** ce
-  qu'il ne reconnaît pas — donc un format différent n'activerait aucun abonnement, sans rien offrir. À valider.
-- **Signature Waafi/CAC.** Le schéma HMAC implémenté (en-têtes `x-waafi-signature`, `x-cac-signature`) est
-  celui du dépôt d'origine ; vérifie qu'il correspond à ce que ces fournisseurs envoient réellement.
-- **Connexions à la base.** `db-f1-micro` accepte environ 25 connexions. `XEER_DB_POOL_SIZE` × nombre
-  d'instances doit rester en dessous.
-- **Démo.** L'image de démonstration (`--build-arg FLAVOR=demo`) n'embarque pas le pilote PostgreSQL : elle
-  ne fonctionne que sur SQLite, comme le déploiement Render actuel.
-- **Domaine personnalisé.** À ajouter par `gcloud beta run domain-mappings create` ou un équilibreur de
-  charge ; dans ce second cas, passe `XEER_TRUSTED_PROXY_HOPS=2`.
+- **Callbacks Waafi et CAC Bank** : leur format est une hypothèse (pas de documentation contractuelle). Un format
+  différent n'active **rien** (sûr, mais le paiement reste « en attente ») : à valider par un paiement réel.
+- **Connexions à la base** : `db-f1-micro` accepte environ 25 connexions ; `XEER_DB_POOL_SIZE` (5) × instances
+  doit rester en dessous.
+- **`db-f1-micro`** n'a ni engagement de disponibilité ni haute disponibilité : pour une activité commerciale
+  sérieuse, passe à `db-custom-1-3840` (≈ 50 $) dans `config.env` avant `setup.sh`.
+- **Démarrage à froid** avec `MIN_INSTANCES=0` : la première question après une période creuse attend le
+  chargement du modèle (15 à 30 secondes estimées sur Cloud Run).
+- **Image de démonstration** (`--build-arg FLAVOR=demo`) : sans pilote PostgreSQL, elle ne fonctionne que sur
+  SQLite, comme le déploiement Render.
 
-## 10. État des tests
+## 10. Ce qui a été vérifié
 
-Vérifié en local, sur l'image **complète** construite à partir de ce `Dockerfile` (seule différence : l'autorité
-de certification du proxy de mon bac à sable, injectée dans une copie temporaire du fichier) :
+- **Fichiers envoyés au build** : `gcloud meta list-files-for-upload` (commande locale) liste 193 fichiers
+  (1 Mo), dont les **131 pages du corpus**, qui manquaient sans `.gcloudignore`.
+- **Options `gcloud`** : chacune existe dans `gcloud` 570, vérifiée dans l'aide locale.
+- **Scripts** : syntaxe vérifiée, dry run relu. `migrate-from-digitalocean.sh` a été exécuté pour de vrai
+  entre deux bases PostgreSQL 16 locales (doublures pour `gcloud` et `cloud-sql-proxy`). Résultat : copie
+  conforme, second passage refusé, copie temporaire supprimée, et l'application retrouve clients,
+  conversations et administrateur sur la base migrée.
+- **Sonde de disponibilité** : 4 tests (démo, modèle en cours de chargement, index absent ou échec, base
+  injoignable) ; suite complète : 116 tests.
+- **Image complète** : construite et exécutée en local contre PostgreSQL 16 (voir le compte rendu de livraison).
 
-- build réussi : torch CPU, dépendances figées, téléchargement du modèle, construction de l'index vectoriel ;
-- exécution en utilisateur non privilégié (uid 10001) contre PostgreSQL 16 ;
-- `/api/health` : `rag_ready`, `embed_model_cached` et `embed_model_loaded` à `true`, `database: postgresql` ;
-- le modèle se charge **sans accès réseau** (`HF_HUB_OFFLINE=1`), en 7 secondes environ ;
-- la recherche sémantique renvoie des passages du corpus ;
-- mémoire utilisée au repos : environ 700 Mio (d'où la recommandation de 2 Gio) ;
-- taille de l'image : **3,3 Go**. C'est beaucoup ; torch en est la cause principale.
-
-Non vérifié : la génération par OpenAI (pas de clé). Avec une clé factice, `/api/chat/ask` renvoie bien un 503
-générique, sans détail technique, et la question n'est pas décomptée.
+Non vérifié : `setup.sh` et `first-deploy.sh` en mode `--apply` (aucun projet Google Cloud dans cette session),
+et la génération par OpenAI (pas de clé).
