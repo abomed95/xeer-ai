@@ -21,20 +21,40 @@ from app.deps import get_current_user
 
 _hits: dict[str, deque] = defaultdict(deque)
 _lock = threading.Lock()
+_MAX_KEYS = 20_000
+
+
+def client_ip_from_forwarded(header: str, trusted_hops: int) -> str | None:
+    """IP cliente lue dans `X-Forwarded-For`, de DROITE à gauche.
+
+    Chaque proxy ajoute à la fin l'adresse qu'il a vue. Les entrées de gauche
+    viennent du client : s'y fier (ce que faisait l'ancien code) permettait de
+    contourner toute limite en changeant simplement l'en-tête à chaque requête.
+    """
+    parts = [p.strip() for p in header.split(",") if p.strip()]
+    if not parts:
+        return None
+    index = max(0, len(parts) - max(1, trusted_hops))
+    return parts[index]
 
 
 def _client_ip(request: Request) -> str:
-    """IP de l'appelant, en tenant compte du proxy du PaaS."""
-    forwarded = request.headers.get("x-forwarded-for", "")
+    """IP de l'appelant, en tenant compte du ou des proxys de confiance."""
+    forwarded = client_ip_from_forwarded(
+        request.headers.get("x-forwarded-for", ""), config.TRUSTED_PROXY_HOPS
+    )
     if forwarded:
-        # Le premier élément est l'IP cliente d'origine.
-        return forwarded.split(",")[0].strip()
+        return forwarded
     return request.client.host if request.client else "inconnu"
 
 
 def _check(key: str, limit: int, window_seconds: int) -> None:
     now = time.monotonic()
     with _lock:
+        # Borne la mémoire : sans purge, chaque nouvelle IP resterait à vie.
+        if len(_hits) > _MAX_KEYS:
+            for stale in [k for k, v in _hits.items() if not v or now - v[-1] > 3600]:
+                del _hits[stale]
         timestamps = _hits[key]
         # Purge les appels sortis de la fenêtre.
         while timestamps and now - timestamps[0] > window_seconds:

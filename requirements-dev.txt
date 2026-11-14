@@ -1,0 +1,7 @@
+# Tests : `pip install -r requirements-dev.txt && pytest`
+# La suite tourne en mode démo et n'a pas besoin du moteur RAG.
+-r requirements-demo.txt
+psycopg[binary,pool]==3.3.9
+requests==2.34.2
+pytest==9.2.0
+httpx==0.28.1

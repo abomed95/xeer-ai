@@ -4,35 +4,91 @@ Assistant IA du Xeer Ciise (droit coutumier somali) avec comptes utilisateurs,
 abonnements (Gratuit / Premium 10 $ / Organisation), paiements Waafi, CAC Bank
 et cartes Visa/MasterCard, et tableau de bord administrateur.
 """
+import logging
+import os
 import secrets
 import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config, database
 from app.database import get_db, init_db, utcnow
+from app.logging_config import setup_logging
 from app.routers import admin, auth, billing, chat
 from app.security import hash_password
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+setup_logging(os.getenv("XEER_LOG_LEVEL", "INFO"))
+log = logging.getLogger("xeer")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    startup()
+    yield
+    database.close_pool()
+
 
 app = FastAPI(
     title=f"{config.APP_NAME} API",
     description="API RAG pour interroger le livre Xeer Ciise — "
                 "abonnements, paiements et administration.",
     version=config.APP_VERSION,
+    lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Le frontend est servi par cette même application : aucune origine tierce n'a
+# besoin d'appeler l'API. CORS n'est activé que si XEER_CORS_ORIGINS le demande.
+if config.CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=config.CORS_ORIGINS,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+# Politique de contenu. Les pages portent leurs scripts et styles en ligne :
+# 'unsafe-inline' reste donc nécessaire (risque résiduel, voir SECURITY.md).
+# Tout le reste est fermé : pas de script externe, pas d'encadrement, pas
+# d'envoi de formulaire ailleurs.
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("X-Frame-Options", "DENY")
+    headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+    # Ignoré par les navigateurs en HTTP : sans effet en développement local.
+    headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+    # Les réponses de l'API portent des données personnelles : jamais en cache.
+    if request.url.path.startswith("/api/"):
+        headers.setdefault("Cache-Control", "no-store")
+    return response
+
 
 app.include_router(auth.router)
 app.include_router(chat.router)
@@ -65,22 +121,27 @@ def seed_admin():
         )
 
     # Un mot de passe généré n'existe nulle part ailleurs : il DOIT être affiché,
-    # sinon le compte administrateur devient inaccessible.
+    # sinon le compte administrateur devient inaccessible. Il passe par la
+    # sortie standard brute et non par le journal structuré : pour ne jamais
+    # l'écrire dans les journaux, définir XEER_ADMIN_PASSWORD (voir DEPLOY.md).
     if genere:
         print(f"[Xeer AI] Compte admin créé : {config.ADMIN_EMAIL} / {password}")
         print("[Xeer AI] Définissez XEER_ADMIN_PASSWORD pour un mot de passe stable.")
+        log.warning(
+            "Mot de passe administrateur généré et affiché une fois sur la sortie "
+            "standard. Changez-le, puis définissez XEER_ADMIN_PASSWORD."
+        )
 
 
-@app.on_event("startup")
-def startup_event():
+def startup():
     # Refuse de démarrer si la configuration de production n'est pas sûre
     # (secrets par défaut) ; signale les points d'attention restants.
     for warning in config.check_production_config():
-        print(f"[Xeer AI] ⚠️  {warning}")
+        log.warning(warning)
 
     init_db()
     seed_admin()
-    print(f"[Xeer AI] Base de données : {database.backend_name()}")
+    log.info("Base de données prête", extra={"backend": database.backend_name()})
 
     # Préchauffage du moteur RAG dans un fil séparé : le serveur répond
     # immédiatement (le health check ne doit pas attendre), et le premier client

@@ -1,5 +1,6 @@
 """Configuration centrale de Xeer AI (variables d'environnement)."""
 import os
+import secrets
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -37,6 +38,10 @@ TOKEN_TTL_HOURS = int(os.getenv("XEER_TOKEN_TTL_HOURS", "72"))
 # persistantes), sinon fichier SQLite local.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DATABASE_PATH = os.getenv("XEER_DATABASE_PATH", "xeer.db")
+# Connexions PostgreSQL simultanées par instance. À multiplier par le nombre
+# d'instances pour rester sous la limite de la base (25 sur la plus petite
+# instance Cloud SQL).
+DB_POOL_SIZE = max(1, int(os.getenv("XEER_DB_POOL_SIZE", "5")))
 
 # Mode démo : /ask répond sans RAG ni OpenAI (utile pour tester l'app
 # complète sans clé API ni index vectoriel). Auto-activé quand aucune clé
@@ -49,6 +54,18 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 DEMO_MODE_EXPLICIT = os.getenv("XEER_DEMO_MODE", "0") == "1"
 DEMO_MODE = DEMO_MODE_EXPLICIT or not OPENAI_API_KEY
 
+# Repli en démo NON demandé (clé OpenAI absente ou mal collée) avec la clé de
+# signature par défaut : cette clé est publique, donc n'importe qui pourrait
+# forger un jeton administrateur. On la remplace par une clé aléatoire propre
+# à ce processus : l'application démarre (pratique en local), les jetons sont
+# simplement invalidés à chaque redémarrage — et personne ne peut en forger.
+SECRET_KEY_EPHEMERAL = (
+    SECRET_KEY == DEFAULT_SECRET_KEY and DEMO_MODE and not DEMO_MODE_EXPLICIT
+)
+if SECRET_KEY_EPHEMERAL:
+    SECRET_KEY = secrets.token_urlsafe(48)
+
+
 # --- RAG / LLM ---
 DB_DIR = os.getenv("XEER_CHROMA_DIR", "chroma_db")
 COLLECTION_NAME = "xeer_chunks"
@@ -58,6 +75,13 @@ EMBED_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # économique et disponible. Passe à `gpt-4o` pour une qualité supérieure.
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 MAX_HISTORY_MESSAGES = 6  # 3 échanges user/assistant
+# Délai maximal d'un appel OpenAI. Le défaut du SDK est de 10 minutes : un
+# appel lent immobiliserait un fil du serveur pendant tout ce temps.
+OPENAI_TIMEOUT_SECONDS = float(os.getenv("XEER_OPENAI_TIMEOUT", "30"))
+# Plafond de questions par utilisateur et par jour, TOUS plans confondus.
+# Le quota mensuel ne protège pas les comptes illimités : sans ce plafond, un
+# compte Premium (ou volé) peut générer des dizaines de milliers d'appels payants.
+DAILY_QUESTION_CAP = int(os.getenv("XEER_DAILY_QUESTION_CAP", "200"))
 
 # --- Compte administrateur initial ---
 ADMIN_EMAIL = os.getenv("XEER_ADMIN_EMAIL", "admin@xeer.ai")
@@ -92,6 +116,11 @@ SUBSCRIPTION_DAYS = 30
 # Sandbox par défaut : les paiements sont simulés de bout en bout.
 # Passer XEER_PAYMENTS_MODE=live avec les identifiants marchands pour la prod.
 PAYMENTS_MODE = os.getenv("XEER_PAYMENTS_MODE", "sandbox")
+# Confirmer soi-même un paiement simulé offre le Premium : réservé à la démo
+# demandée explicitement (ou à XEER_SANDBOX_CONFIRM=1 pour une recette).
+SANDBOX_CONFIRM_ALLOWED = (
+    DEMO_MODE_EXPLICIT or os.getenv("XEER_SANDBOX_CONFIRM", "0") == "1"
+)
 
 # WaafiPay (Waafi / mobile money — Djibouti, Somalie)
 WAAFI_API_URL = os.getenv("WAAFI_API_URL", "https://api.waafipay.net/asm")
@@ -124,6 +153,17 @@ WEBHOOK_TIMESTAMP_TOLERANCE = int(os.getenv("XEER_WEBHOOK_TOLERANCE", "300"))
 # consomme des crédits OpenAI à chaque appel). Compteurs en mémoire, donc par
 # instance : suffisant avec instance_count=1, à déporter vers Redis au-delà.
 RATE_LIMIT_ENABLED = os.getenv("XEER_RATE_LIMIT_ENABLED", "1") == "1"
+# Nombre de proxys de confiance devant l'application : 1 sur Cloud Run ou App
+# Platform en direct, 2 derrière un équilibreur de charge HTTPS en plus.
+TRUSTED_PROXY_HOPS = max(1, int(os.getenv("XEER_TRUSTED_PROXY_HOPS", "1")))
+
+# --- CORS ---
+# Le frontend est servi par la même origine que l'API : aucune origine tierce
+# n'a besoin d'y accéder. Liste séparée par des virgules pour en autoriser
+# (application mobile empaquetée, autre domaine), « * » pour tout ouvrir.
+CORS_ORIGINS = [
+    o.strip() for o in os.getenv("XEER_CORS_ORIGINS", "").split(",") if o.strip()
+]
 
 # --- Contrôles de sécurité au démarrage ---
 
@@ -139,6 +179,17 @@ def check_production_config() -> list[str]:
 
     if DEMO_MODE:
         # Déploiement de démonstration : on informe sans bloquer.
+        if SECRET_KEY_EPHEMERAL:
+            warnings.append(
+                "OPENAI_API_KEY absente et XEER_SECRET_KEY non définie : réponses "
+                "simulées, et clé de signature aléatoire (les sessions sont "
+                "perdues à chaque redémarrage). Définis les deux en production."
+            )
+        elif not DEMO_MODE_EXPLICIT:
+            warnings.append(
+                "OPENAI_API_KEY absente : les réponses sont simulées (mode démo "
+                "par repli)."
+            )
         if SECRET_KEY == DEFAULT_SECRET_KEY:
             warnings.append(
                 "XEER_SECRET_KEY non définie (valeur par défaut) — acceptable "

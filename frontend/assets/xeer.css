@@ -309,7 +309,8 @@ body {
   transition: border-color 0.15s ease;
 }
 .input:focus { border-color: var(--gold); }
-.input::placeholder { color: rgba(159, 176, 198, 0.6); }
+/* 0,6 d'opacité tombait sous le contraste de lecture confortable sur le fond des champs. */
+.input::placeholder { color: rgba(159, 176, 198, 0.82); }
 
 /* --- Modales --- */
 .modal-backdrop {
@@ -579,4 +580,55 @@ table.data th {
 .footer-credit strong { color: var(--gold2); }
 @media (max-width: 560px) {
   .footer-bottom { flex-direction: column; align-items: flex-start; }
+}
+
+
+/* ============================================================
+   Finitions (skill apple-design)
+   L'identité sombre bleu nuit et or est conservée ; ces règles ajoutent le
+   retour tactile, la typographie par taille et le respect des préférences
+   d'accessibilité du système.
+   ============================================================ */
+
+/* Le bouton réagit à l'APPUI, pas au relâchement : l'interface paraît directe.
+   Le survol ne déplace plus le bouton sur écran tactile (il restait « collé » après un tap). */
+.btn:active:not(:disabled),
+.btn-send:active:not(:disabled) { transform: scale(0.97); transition-duration: 0.08s; }
+@media (hover: none) { .btn:hover { transform: none; } }
+
+/* Interlettrage et interligne réglés par taille : serrés sur les grands titres, neutres sur le corps. */
+h1 { letter-spacing: -0.025em; line-height: 1.08; }
+h2 { letter-spacing: -0.018em; line-height: 1.18; }
+h3 { letter-spacing: -0.01em; line-height: 1.3; }
+body { font-optical-sizing: auto; }
+/* Chiffres alignés dans les tableaux et les compteurs. */
+table, .stat, .tile .value { font-variant-numeric: tabular-nums; }
+
+/* Icônes seules : la zone tactile atteint 44 px sur téléphone. */
+@media (pointer: coarse) {
+  .btn-sm { min-height: 44px; min-width: 44px; }
+  .input, select.input { min-height: 44px; }
+}
+
+/* Anneau de focus plus lisible, y compris sur les éléments dorés. */
+.btn:focus-visible, a:focus-visible, button:focus-visible, .input:focus-visible,
+select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(6, 17, 31, 0.9);
+}
+
+/* « Réduire la transparence » : les surfaces translucides deviennent pleines. */
+@media (prefers-reduced-transparency: reduce) {
+  .nav-sticky, .modal-backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .nav-sticky { background: var(--bg) !important; }
+  .modal-backdrop { background: rgba(3, 9, 18, 0.94) !important; }
+}
+
+/* « Augmenter le contraste » : bordures franches, texte secondaire plus clair. */
+@media (prefers-contrast: more) {
+  :root { --muted: #d3deec; --line: rgba(244, 210, 122, 0.6); --line2: rgba(255, 255, 255, 0.45); }
 }

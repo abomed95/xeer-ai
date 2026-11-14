@@ -17,6 +17,7 @@ Deux formats sont pris en charge :
 import hashlib
 import hmac
 import time
+from dataclasses import dataclass
 
 from fastapi import HTTPException
 
@@ -116,6 +117,109 @@ def verify(provider_id: str, raw_body: bytes, headers) -> None:
         _verify_stripe(secret, raw_body, headers)
     else:
         _verify_hmac(secret, raw_body, headers, header_name)
+
+
+# --------------------------------------------------------------------------
+# Lecture de l'événement
+# --------------------------------------------------------------------------
+# Une signature valide prouve QUI envoie le callback, pas CE QU'IL DIT. Un
+# fournisseur notifie aussi les paiements créés, en attente ou échoués : activer
+# l'abonnement sur la seule présence d'une référence offrait le Premium à qui
+# laissait son paiement échouer.
+
+COMPLETED = "completed"
+FAILED = "failed"
+IGNORED = "ignored"
+
+_SUCCESS_WORDS = {"completed", "complete", "success", "successful", "succeeded",
+                  "approved", "paid", "captured"}
+_FAILURE_WORDS = {"failed", "failure", "declined", "rejected", "cancelled",
+                  "canceled", "expired", "error", "timeout"}
+
+
+@dataclass(frozen=True)
+class PaymentEvent:
+    reference: str | None
+    status: str                      # completed | failed | ignored
+    amount_usd: float | None = None  # None = le fournisseur ne l'indique pas
+    currency: str | None = None
+
+
+def _as_dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _to_float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _status_from_word(word) -> str:
+    text = str(word or "").strip().lower()
+    if text in _SUCCESS_WORDS:
+        return COMPLETED
+    if text in _FAILURE_WORDS:
+        return FAILED
+    return IGNORED
+
+
+def _parse_stripe(payload: dict) -> PaymentEvent:
+    """Événement au format Stripe : `{type, data: {object: PaymentIntent}}`."""
+    obj = _as_dict(_as_dict(payload.get("data")).get("object"))
+    reference = _as_dict(obj.get("metadata")).get("reference")
+    event_type = str(payload.get("type", ""))
+    if event_type == "payment_intent.succeeded":
+        status = COMPLETED
+    elif event_type in ("payment_intent.payment_failed", "payment_intent.canceled"):
+        status = FAILED
+    else:
+        status = IGNORED  # créé, en traitement, action requise…
+    # Stripe exprime les montants dans la plus petite unité (centimes).
+    cents = _to_float(obj.get("amount_received", obj.get("amount")))
+    return PaymentEvent(
+        reference=reference or None,
+        status=status,
+        amount_usd=None if cents is None else cents / 100,
+        currency=(str(obj.get("currency")).upper() if obj.get("currency") else None),
+    )
+
+
+def _parse_generic(payload: dict) -> PaymentEvent:
+    """Callback Waafi / CAC Bank.
+
+    HYPOTHÈSE À VALIDER avec chaque fournisseur : faute de leur documentation
+    contractuelle, on accepte les formes usuelles — champs à la racine ou sous
+    `params` (WaafiPay), statut dans `status`/`state`, ou code de réponse
+    WaafiPay `2001` (succès). En cas de doute l'événement est IGNORÉ : mieux
+    vaut un abonnement activé à la main qu'un abonnement offert.
+    """
+    params = _as_dict(payload.get("params"))
+    merged = {**payload, **params}
+
+    reference = (merged.get("reference") or merged.get("referenceId")
+                 or merged.get("invoiceId")
+                 or _as_dict(payload.get("metadata")).get("reference"))
+
+    status = _status_from_word(merged.get("status") or merged.get("state"))
+    if status == IGNORED and "responseCode" in merged:
+        status = COMPLETED if str(merged.get("responseCode")) == "2001" else FAILED
+
+    amount = _to_float(merged.get("amount", merged.get("txAmount")))
+    currency = merged.get("currency")
+    return PaymentEvent(
+        reference=str(reference) if reference else None,
+        status=status,
+        amount_usd=amount,
+        currency=str(currency).upper() if currency else None,
+    )
+
+
+def parse_event(provider_id: str, payload: dict) -> PaymentEvent:
+    """Traduit le corps d'un callback en événement de paiement normalisé."""
+    scheme = PROVIDERS[provider_id][2]
+    return _parse_stripe(payload) if scheme == "stripe" else _parse_generic(payload)
 
 
 def sign(provider_id: str, raw_body: bytes, timestamp: str | None = None) -> dict[str, str]:

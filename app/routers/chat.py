@@ -1,4 +1,6 @@
 """Routes de chat : questions au moteur RAG, conversations persistées, feedback."""
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app import config
@@ -6,9 +8,16 @@ from app.deps import get_current_user
 from app.ratelimit import rate_limit_user
 from app.schemas import AskRequest, AskResponse, FeedbackRequest, SourceItem
 from app.services import conversations, rag
-from app.services.accounts import log_question, questions_used_this_month, quota_for
+from app.services.accounts import (
+    log_question,
+    questions_used_this_month,
+    questions_used_today,
+    quota_for,
+    release_question,
+)
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
+log = logging.getLogger("xeer.chat")
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -22,9 +31,14 @@ def ask_question(
     if not question:
         raise HTTPException(status_code=400, detail="Question vide.")
 
+    # La question est RÉSERVÉE avant d'être traitée, puis comptée : deux
+    # requêtes simultanées ne peuvent plus passer ensemble sous le quota
+    # (vérifier puis consommer laissait une fenêtre entre les deux).
     quota = quota_for(user)
+    reservation = log_question(user["id"], question)
     used = questions_used_this_month(user["id"])
-    if quota is not None and used >= quota:
+    if quota is not None and used > quota:
+        release_question(reservation)
         raise HTTPException(
             status_code=402,
             detail=(
@@ -32,23 +46,41 @@ def ask_question(
                 "Passez à Xeer AI Premium (10 $/mois) pour un accès illimité."
             ),
         )
-
-    # conversation existante (vérifiée) ou nouvelle
-    conv_id = (payload.conversation_id or "").strip()
-    if conv_id:
-        if conversations.get_conversation(conv_id, user["id"]) is None:
-            raise HTTPException(status_code=404, detail="Conversation introuvable.")
-    else:
-        conv_id = conversations.create_conversation(user["id"], title=question)
-
-    history = conversations.history_for_llm(conv_id, config.MAX_HISTORY_MESSAGES)
+    if questions_used_today(user["id"]) > config.DAILY_QUESTION_CAP:
+        release_question(reservation)
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"Limite quotidienne atteinte ({config.DAILY_QUESTION_CAP} "
+                "questions par jour). Réessayez demain."
+            ),
+        )
 
     try:
+        # conversation existante (vérifiée) ou nouvelle
+        conv_id = (payload.conversation_id or "").strip()
+        if conv_id:
+            if conversations.get_conversation(conv_id, user["id"]) is None:
+                raise HTTPException(status_code=404, detail="Conversation introuvable.")
+        else:
+            conv_id = conversations.create_conversation(user["id"], title=question)
+
+        history = conversations.history_for_llm(conv_id, config.MAX_HISTORY_MESSAGES)
         answer, results = rag.answer_question(question, payload.top_k, history)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except HTTPException:
+        release_question(reservation)
+        raise
+    except Exception:  # noqa: BLE001 — RAG indisponible, OpenAI en erreur…
+        # Une question sans réponse n'est pas décomptée. Le détail technique
+        # (clé invalide, modèle introuvable…) va dans les journaux : le
+        # renvoyer au client exposait la configuration du déploiement.
+        release_question(reservation)
+        log.exception("Question sans réponse", extra={"user_id": user["id"]})
+        raise HTTPException(
+            status_code=503,
+            detail="Le service de réponse est momentanément indisponible. "
+                   "Réessayez dans un instant.",
+        )
 
     sources = [
         SourceItem(
@@ -67,8 +99,6 @@ def ask_question(
     message_id = conversations.add_message(
         conv_id, "assistant", answer, sources=[s.model_dump() for s in sources]
     )
-    log_question(user["id"], question)
-    used += 1
 
     return AskResponse(
         conversation_id=conv_id,

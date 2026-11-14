@@ -179,15 +179,15 @@
       <div class="nav-links" id="nav-user" style="display:none;">
         <span class="chip gold" id="plan-chip">…</span>
         <button class="btn btn-primary btn-sm" id="btn-upgrade" style="display:none;">✦ Premium</button>
-        <button class="btn btn-ghost btn-sm" id="btn-export" style="display:none;" title="Exporter la conversation en PDF">
+        <button class="btn btn-ghost btn-sm" id="btn-export" style="display:none;" title="Exporter la conversation en PDF" aria-label="Exporter la conversation en PDF">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           PDF
         </button>
-        <button class="btn btn-ghost btn-sm" id="btn-profile" title="Mon profil">
+        <button class="btn btn-ghost btn-sm" id="btn-profile" title="Mon profil" aria-label="Mon profil">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </button>
         <a class="link" href="/admin.html" id="link-admin" style="display:none;">Admin</a>
-        <button class="btn btn-ghost btn-sm" id="btn-logout" title="Déconnexion">
+        <button class="btn btn-ghost btn-sm" id="btn-logout" title="Déconnexion" aria-label="Déconnexion">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
         </button>
       </div>
@@ -749,6 +749,8 @@
         });
         $("pr-pass-old").value = "";
         $("pr-pass-new").value = "";
+        // L'ancien jeton n'est plus valable : on adopte celui que renvoie l'API.
+        if (data.token) XeerAPI.setSession(data.token, XeerAPI.getUser());
         alertBox.textContent = data.message;
         alertBox.className = "alert success show";
       } catch (err) {

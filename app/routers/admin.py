@@ -1,13 +1,13 @@
 """Routes d'administration : statistiques, utilisateurs, paiements, leads."""
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app import config
 from app.database import get_db, utcnow
 from app.deps import require_admin
 from app.schemas import LeadStatusRequest, SetPlanRequest
-from app.services.accounts import user_out
+from app.services.accounts import usage_by_user, user_out
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -114,14 +114,21 @@ def stats(admin: dict = Depends(require_admin)):
 
 
 @router.get("/users")
-def list_users(admin: dict = Depends(require_admin), q: str = "", limit: int = 100):
+def list_users(
+    admin: dict = Depends(require_admin),
+    q: str = Query("", max_length=120),
+    limit: int = Query(100, ge=1, le=500),
+):
     with get_db() as db:
         rows = db.execute(
             "SELECT * FROM users WHERE email LIKE ? OR full_name LIKE ? "
             "ORDER BY created_at DESC LIMIT ?",
             (f"%{q}%", f"%{q}%", min(limit, 500)),
         ).fetchall()
-    return {"users": [user_out(dict(r)) for r in rows]}
+    users = [dict(r) for r in rows]
+    # Une requête pour tous les comptes, au lieu d'une par compte listé.
+    usage = usage_by_user([u["id"] for u in users])
+    return {"users": [user_out(u, usage.get(u["id"], 0)) for u in users]}
 
 
 @router.put("/users/{user_id}/plan")
@@ -149,7 +156,9 @@ def set_user_plan(
 
 
 @router.get("/payments")
-def list_payments(admin: dict = Depends(require_admin), limit: int = 100):
+def list_payments(
+    admin: dict = Depends(require_admin), limit: int = Query(100, ge=1, le=500)
+):
     with get_db() as db:
         rows = db.execute(
             "SELECT p.*, u.email FROM payments p JOIN users u ON u.id = p.user_id "

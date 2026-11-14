@@ -1,20 +1,18 @@
-# API
-fastapi
-uvicorn
-python-dotenv
-email-validator
-requests
+# Dépendances d'exécution de l'API, versions FIGÉES : deux builds à une semaine
+# d'écart doivent installer la même chose. Mise à jour : modifier ici, relancer
+# les tests et `pip-audit -r requirements.txt`.
 
-# Base de données de production (PostgreSQL managé ; SQLite sinon)
-psycopg[binary]
+# API
+fastapi==0.162.5
+uvicorn==0.54.0
+python-dotenv==1.2.3
+email-validator==2.3.0
+requests==2.34.2
+
+# Base de données de production (PostgreSQL ; SQLite sinon) + pool de connexions
+psycopg[binary,pool]==3.3.9
 
 # RAG / IA
-openai
-chromadb
-sentence-transformers
-
-# Pipeline OCR / traduction (scripts/)
-pymupdf
-pillow
-pytesseract
-deep-translator
+openai==3.50.0
+chromadb==1.5.9
+sentence-transformers==6.3.0
