@@ -1,4 +1,5 @@
 """Durcissement HTTP : en-têtes, CORS, révocation des jetons, IP cliente, journaux."""
+import importlib
 import json
 import logging
 
@@ -70,3 +71,78 @@ class TestJournaux:
         assert entree["message"] == "Quota atteint"
         assert entree["user_id"] == 42
         assert entree["time"].endswith("+00:00")
+
+
+class TestDisponibilite:
+    """Sonde de démarrage Cloud Run : « prêt » seulement si une question peut aboutir."""
+
+    def test_pret_en_demo(self, client):
+        response = client.get("/api/health/ready")
+        assert response.status_code == 200
+        assert response.json() == {"ready": True, "database": "ok", "rag": "demo"}
+
+    def test_pas_pret_tant_que_le_modele_charge(self, client, monkeypatch):
+        from app.services import rag
+
+        monkeypatch.setattr(config, "DEMO_MODE", False)
+        monkeypatch.setattr(rag, "index_ready", lambda: True)
+        monkeypatch.setattr(rag, "model_loaded", lambda: False)
+        response = client.get("/api/health/ready")
+        assert response.status_code == 503
+        assert response.json()["rag"] == "chargement"
+
+        monkeypatch.setattr(rag, "model_loaded", lambda: True)
+        assert client.get("/api/health/ready").status_code == 200
+
+    def test_pas_pret_sans_index_ou_apres_echec(self, client, monkeypatch):
+        from app.services import rag
+
+        monkeypatch.setattr(config, "DEMO_MODE", False)
+        monkeypatch.setattr(rag, "index_ready", lambda: False)
+        assert client.get("/api/health/ready").json()["rag"] == "index_absent"
+
+        monkeypatch.setattr(rag, "index_ready", lambda: True)
+        monkeypatch.setattr(rag, "_warm_error", "OSError")
+        response = client.get("/api/health/ready")
+        assert response.status_code == 503 and response.json()["rag"] == "echec"
+        # Le nom de l'erreur reste dans le journal, pas dans la réponse publique.
+        assert "OSError" not in response.text
+
+    def test_pas_pret_si_la_base_est_injoignable(self, client, monkeypatch):
+        import app.main as main
+
+        def panne():
+            raise ConnectionError("base coupée")
+
+        monkeypatch.setattr(main, "get_db", panne)
+        response = client.get("/api/health/ready")
+        assert response.status_code == 503
+        assert response.json()["database"] == "injoignable"
+        assert "coupée" not in response.text
+
+
+class TestSecretsAvecRetourALaLigne:
+    """Secret Manager : `echo valeur | gcloud secrets create` ajoute un retour à la ligne final."""
+
+    def test_cle_et_mot_de_passe_nettoyes(self, monkeypatch):
+        monkeypatch.setenv("XEER_SECRET_KEY", "une-cle-aleatoire-suffisamment-longue-pour-passer\n")
+        monkeypatch.setenv("XEER_ADMIN_PASSWORD", "MotDePasseAdminSolide2026\n")
+        monkeypatch.setenv("XEER_DEMO_MODE", "1")
+        module = importlib.reload(config)
+        try:
+            assert module.SECRET_KEY == "une-cle-aleatoire-suffisamment-longue-pour-passer"
+            assert module.ADMIN_PASSWORD == "MotDePasseAdminSolide2026"
+        finally:
+            monkeypatch.undo()
+            importlib.reload(config)
+
+    def test_cle_vide_reste_la_valeur_par_defaut_refusee(self, monkeypatch):
+        monkeypatch.setenv("XEER_SECRET_KEY", "  \n")
+        monkeypatch.setenv("XEER_DEMO_MODE", "1")
+        module = importlib.reload(config)
+        try:
+            # Une clé vide ne doit pas devenir une clé « valide » de zéro caractère.
+            assert module.SECRET_KEY == module.DEFAULT_SECRET_KEY
+        finally:
+            monkeypatch.undo()
+            importlib.reload(config)

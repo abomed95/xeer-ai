@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -175,6 +176,46 @@ def health():
         "database": database.backend_name(),
         "persistent_storage": database.IS_POSTGRES,
     }
+
+
+@app.get("/api/health/ready")
+def health_ready():
+    """Disponibilité RÉELLE : l'instance peut-elle répondre à une question ?
+
+    Sert de sonde de démarrage sur Cloud Run. Celui-ci ne garantit le processeur
+    pendant le démarrage que jusqu'à ce que cette sonde réponde : tant que le
+    modèle d'embeddings n'est pas en mémoire, elle renvoie 503, ce qui laisse le
+    préchauffage aller à son terme au lieu de le faire payer au premier client.
+
+    Elle ne sert PAS de sonde de vivacité (`/api/health`) : une panne de base ne
+    doit pas faire redémarrer les instances en boucle.
+    """
+    checks: dict[str, str] = {}
+
+    try:
+        with get_db() as db:
+            db.execute("SELECT 1").fetchone()
+        checks["database"] = "ok"
+    except Exception:  # noqa: BLE001 — l'état suffit, le détail va au journal
+        log.exception("Disponibilité : base injoignable")
+        checks["database"] = "injoignable"
+
+    if config.DEMO_MODE:
+        checks["rag"] = "demo"
+    else:
+        from app.services import rag
+
+        if rag.warm_error():
+            checks["rag"] = "echec"
+        elif not rag.index_ready():
+            checks["rag"] = "index_absent"
+        elif not rag.model_loaded():
+            checks["rag"] = "chargement"
+        else:
+            checks["rag"] = "ok"
+
+    ready = checks["database"] == "ok" and checks["rag"] in ("ok", "demo")
+    return JSONResponse({"ready": ready, **checks}, status_code=200 if ready else 503)
 
 
 # Le frontend (landing, app, admin, PWA) est servi à la racine.

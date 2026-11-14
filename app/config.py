@@ -31,7 +31,9 @@ APP_VERSION = "4.2.0"
 # n'importe qui peut forger un jeton (y compris admin) : elle est donc refusée
 # en production (voir check_production_config).
 DEFAULT_SECRET_KEY = "change-me-in-production"
-SECRET_KEY = os.getenv("XEER_SECRET_KEY", DEFAULT_SECRET_KEY)
+# .strip() : un secret créé par `echo … | gcloud secrets create` se termine par un
+# retour à la ligne ; sans le retirer, la clé changerait et les sessions aussi.
+SECRET_KEY = os.getenv("XEER_SECRET_KEY", DEFAULT_SECRET_KEY).strip() or DEFAULT_SECRET_KEY
 TOKEN_TTL_HOURS = int(os.getenv("XEER_TOKEN_TTL_HOURS", "72"))
 
 # Stockage : PostgreSQL si DATABASE_URL est fourni (base managée = données
@@ -85,7 +87,7 @@ DAILY_QUESTION_CAP = int(os.getenv("XEER_DAILY_QUESTION_CAP", "200"))
 
 # --- Compte administrateur initial ---
 ADMIN_EMAIL = os.getenv("XEER_ADMIN_EMAIL", "admin@xeer.ai")
-ADMIN_PASSWORD = os.getenv("XEER_ADMIN_PASSWORD", "")
+ADMIN_PASSWORD = os.getenv("XEER_ADMIN_PASSWORD", "").strip()
 # Mot de passe admin par défaut en mode démo (si XEER_ADMIN_PASSWORD non défini) :
 # garantit une connexion admin stable et identique sur toutes les instances.
 DEMO_ADMIN_PASSWORD = "xeer-demo-2026"

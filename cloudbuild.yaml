@@ -1,9 +1,12 @@
 # Xeer AI — pipeline Cloud Build : tests → image → Artifact Registry → Cloud Run.
 #
-#   gcloud builds submit --config cloudbuild.yaml
+#   gcloud builds submit --config cloudbuild.yaml --project=<PROJET>
+#
+# Fichiers envoyés : voir .gcloudignore (sans lui, gcloud appliquerait le
+# .gitignore, qui exclut le corpus data/pages/ : le build échouerait).
 #
 # Aucun secret ici : ils sont montés depuis Secret Manager au déploiement
-# (voir DEPLOY.md). Le service doit déjà exister (premier déploiement manuel).
+# (voir DEPLOY.md). Le service doit déjà exister : deploy/gcp/first-deploy.sh.
 substitutions:
   _REGION: europe-west1
   _REPOSITORY: xeer-ai
@@ -67,6 +70,9 @@ steps:
         url=$(gcloud run services describe ${_SERVICE} --region=${_REGION} \
               --format='value(status.traffic.filter("tag","candidat").url)' | head -1)
         echo "Révision candidate : $url"
+        # Disponibilité réelle : modèle d'embeddings en mémoire ET base joignable.
+        curl --fail --silent --show-error --max-time 60 "$url/api/health/ready"
+        echo
         sante=$(curl --fail --silent --show-error --max-time 60 "$url/api/health")
         echo "$sante"
         echo "$sante" | grep -q '"database":"postgresql"' \
