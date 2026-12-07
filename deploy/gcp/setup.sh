@@ -82,8 +82,16 @@ else ask_secret "Clé OpenAI (sk-…)" | put_secret xeer-openai-api-key
 fi
 if secret_exists xeer-admin-password; then note "xeer-admin-password déjà présent"
 else
-  pass="$(ask_secret "Mot de passe du compte administrateur (16 caractères minimum)")"
-  if (( APPLY )) && (( ${#pass} < 16 )); then echo "   Mot de passe trop court." >&2; exit 1; fi
+  # Saisie invisible : une faute de frappe passerait inaperçue et le compte
+  # administrateur serait inaccessible. On demande donc une confirmation.
+  while :; do
+    pass="$(ask_secret "Mot de passe du compte administrateur (16 caractères minimum)")"
+    if (( APPLY )) && (( ${#pass} < 16 )); then echo "   Mot de passe trop court." >&2; continue; fi
+    confirm="$(ask_secret "Confirme le mot de passe")"
+    [[ "$pass" == "$confirm" ]] && break
+    echo "   Les deux saisies diffèrent, recommence." >&2
+  done
+  unset confirm
   printf '%s' "$pass" | put_secret xeer-admin-password
   unset pass
 fi
