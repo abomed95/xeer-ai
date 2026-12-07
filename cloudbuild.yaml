@@ -67,8 +67,11 @@ steps:
     args:
       - -ceu
       - |
-        url=$(gcloud run services describe ${_SERVICE} --region=${_REGION} \
-              --format='value(status.traffic.filter("tag","candidat").url)' | head -1)
+        # Adresse de la révision étiquetée « candidat » (python3 est présent dans
+        # l'image cloud-sdk:slim ; --format ne sait pas filtrer une liste).
+        url=$(gcloud run services describe ${_SERVICE} --region=${_REGION} --format=json \
+              | python3 -c 'import json, sys; t = json.load(sys.stdin)["status"]["traffic"]; print(next(x["url"] for x in t if x.get("tag") == "candidat"))')
+        [[ -n "$url" ]] || { echo "Révision candidate introuvable."; exit 1; }
         echo "Révision candidate : $url"
         # Disponibilité réelle : modèle d'embeddings en mémoire ET base joignable.
         curl --fail --silent --show-error --max-time 60 "$url/api/health/ready"
