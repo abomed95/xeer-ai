@@ -215,3 +215,64 @@ Avec `gpt-4o`, compte environ quinze fois plus. À comparer avec DigitalOcean : 
 
 Non vérifié : `setup.sh` et `first-deploy.sh` en mode `--apply` (aucun projet Google Cloud dans cette session),
 et la génération par OpenAI (pas de clé).
+
+## 11. Instance Cloud SQL partagée avec d'autres applications — `harden-db.sh`
+
+Xeer peut utiliser une instance existante (par exemple celle d'une autre application du même projet) : il suffit
+de mettre son nom dans `SQL_INSTANCE` et sa région dans `REGION`. `setup.sh` ne recrée pas l'instance ; il y
+ajoute la base `xeer` et l'utilisateur `xeer_app`.
+
+**Problème.** Tout utilisateur créé par `gcloud sql users create` est membre de `cloudsqlsuperuser`, comme ceux
+des autres applications. Chacun peut alors se connecter aux bases des autres et **supprimer leur schéma
+`public`** (le propriétaire d'une base créée par `gcloud` est `cloudsqlsuperuser`). Une faille dans une
+application met donc les autres en danger.
+
+**Correction**, une fois, après `first-deploy.sh` :
+
+```bash
+./deploy/gcp/harden-db.sh            # décrit les étapes
+./deploy/gcp/harden-db.sh --apply
+```
+
+1. crée `xeer_rt`, rôle ordinaire : ni `cloudsqlsuperuser`, ni création de rôle ou de base, 15 connexions au plus ;
+2. lui transfère la base `xeer`, son schéma et ses tables, et retire l'accès à cette base à tous les autres ;
+3. met `xeer_rt` dans le secret `xeer-database-url` et crée une révision Cloud Run (sans coupure :
+   `xeer_app` garde l'accès jusqu'à ce que la nouvelle révision soit prête) ;
+4. donne à `xeer_app` un mot de passe aléatoire conservé nulle part, et désactive les anciennes versions du secret.
+
+Les autres bases de l'instance ne sont **pas** modifiées. Relançable sans risque.
+
+**Ce qui reste partagé** : les sauvegardes (une restauration remet toutes les applications en arrière), le
+processeur, la mémoire et le nombre total de connexions de l'instance.
+
+**Augmenter `MAX_INSTANCES`** : relève d'abord la limite de `xeer_rt` (5 connexions par instance, plus la marge
+d'un changement de révision). `xeer_rt` ne peut pas la changer lui-même : connecte-toi en `postgres`
+(`gcloud sql connect <instance> --user=postgres --database=postgres`) et exécute
+`ALTER ROLE xeer_rt CONNECTION LIMIT 25;`.
+
+**Vérifié** sur PostgreSQL 16 local reproduisant les rôles de Cloud SQL (`cloudsqlsuperuser`, base possédée par
+lui), avec des doublures de `gcloud` et `cloud-sql-proxy` : après le script, un utilisateur d'une autre
+application ne peut plus se connecter à `xeer` ; `xeer_rt` ne peut ni lire une table de l'autre application, ni
+supprimer son schéma, ni créer de rôle ; l'ancien mot de passe de `xeer_app` est refusé ; l'application démarre,
+crée ses tables, inscrit et connecte. **Non vérifié sur Cloud SQL réel.**
+
+## 12. Mot de passe administrateur
+
+Le compte administrateur est créé **une seule fois**, au premier démarrage, avec la valeur du secret
+`xeer-admin-password`. Modifier le secret ensuite ne change **pas** le mot de passe : change-le depuis
+l'application (`/app.html` → profil → mot de passe).
+
+« Email ou mot de passe incorrect » alors que tu es sûr du mot de passe : la saisie de `setup.sh` étant
+invisible, une faute de frappe est probable (`setup.sh` demande désormais une confirmation). Compare sans rien
+afficher :
+
+```bash
+read -rsp "Mot de passe essayé : " P; echo
+[ "$P" = "$(gcloud secrets versions access latest --secret=xeer-admin-password)" ] && echo IDENTIQUE || echo DIFFÉRENT; unset P
+```
+
+`DIFFÉRENT` : affiche la valeur réellement enregistrée, connecte-toi avec, puis change-la dans l'application :
+
+```bash
+gcloud secrets versions access latest --secret=xeer-admin-password; echo
+```
