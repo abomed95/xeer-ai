@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Xeer AI">
+  <!-- Marque provisoire, en attendant le logo final (voir docs/bootcamp-cle/05-prompt-logo-claude-design.md).
+       Un trait organique (la tradition, l'acacia) croise un trait géométrique à nœuds (l'IA) ;
+       le point ambre au croisement figure le « xeer », le pacte commun. -->
+  <defs>
+    <linearGradient id="xg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#19D3C5"/>
+      <stop offset="1" stop-color="#5AA9FF"/>
+    </linearGradient>
+  </defs>
+  <path d="M13 12 C 24 20, 30 30, 33 33 S 44 46, 51 53" fill="none" stroke="url(#xg)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M51 12 L13 52" fill="none" stroke="url(#xg)" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="51" cy="12" r="4.2" fill="#5AA9FF"/>
+  <circle cx="13" cy="52" r="4.2" fill="#19D3C5"/>
+  <circle cx="32" cy="32" r="6" fill="#F5B544"/>
+</svg>

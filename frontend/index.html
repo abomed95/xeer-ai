@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Xeer AI — L'assistant IA du Xeer Ciise</title>
   <meta name="description" content="Explorez le droit coutumier somali (Xeer Ciise) avec une IA de recherche sémantique : réponses structurées, citations de pages, en somali, arabe, français et anglais." />
-  <meta name="theme-color" content="#0c1728" />
+  <meta name="theme-color" content="#0A0F1F" />
   <link rel="canonical" href="https://xeer-ai-579714985139.europe-west1.run.app/" />
   <!-- Aperçu lors du partage (WhatsApp, Facebook, LinkedIn, X…) -->
   <meta property="og:type" content="website" />
@@ -23,186 +23,224 @@
   <meta name="twitter:description" content="Le droit coutumier somali, à portée de question. Réponses sourcées, en 4 langues." />
   <meta name="twitter:image" content="https://xeer-ai-579714985139.europe-west1.run.app/assets/og-cover.jpg" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/xeer-mark.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/xeer.css" />
+  <script src="/assets/theme.js"></script>
   <!-- Active les animations d'apparition avant le premier rendu (évite un
        clignotement). Sans JavaScript, la classe est absente et tout le contenu
        reste visible. -->
   <script>document.documentElement.classList.add("js");</script>
   <style>
-    .hero {
-      display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
-      gap: 24px;
-      padding: 40px 0 20px;
-      align-items: stretch;
-    }
-    @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
-    .hero h1 {
-      font-size: clamp(2rem, 4.6vw, 3.3rem);
-      line-height: 1.12;
-      margin: 18px 0 14px;
-      font-weight: 900;
-      letter-spacing: -0.02em;
-    }
-    .hero h1 em { font-style: normal; color: var(--gold2); }
-    .hero p.lead { color: var(--muted); font-size: 1.05rem; max-width: 34rem; }
-    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+    .nav-cta { display: flex; align-items: center; gap: 8px; order: 2; }
+    .nav-sticky .nav-links { order: 1; margin-left: auto; }
 
-    .preview-chat { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
-    .bubble {
-      padding: 13px 16px;
-      border-radius: 16px;
-      font-size: 0.9rem;
-      max-width: 88%;
-      line-height: 1.5;
+    /* ---------- Accueil ---------- */
+    .hero { text-align: center; padding: 70px 0 30px; }
+    .hero .badge { margin-bottom: 22px; }
+    .hero h1 {
+      font-size: clamp(2.4rem, 6.4vw, 4.6rem); margin: 0 auto 18px; max-width: 14ch;
     }
-    .bubble.q { align-self: flex-end; background: linear-gradient(135deg, #1b3157, #16294a); border: 1px solid var(--line2); }
-    .bubble.a { align-self: flex-start; background: rgba(212, 175, 55, 0.08); border: 1px solid var(--line); }
-    .bubble .src { display: block; margin-top: 8px; font-size: 0.76rem; color: var(--gold2); }
+    .hero .lead { color: var(--muted); font-size: clamp(1rem, 2vw, 1.18rem); max-width: 40rem; margin: 0 auto; }
+
+    /* Zone de question : on écrit ici, on continue dans l'application. */
+    .ask {
+      position: relative; width: min(720px, 100%); margin: 34px auto 0; border-radius: 28px;
+      background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+      padding: 10px 10px 10px 22px; display: flex; align-items: center; gap: 10px; text-align: left;
+    }
+    .ask::before {
+      content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+      background: var(--x-gradient-3); opacity: 0.55; transition: opacity 0.3s var(--ease);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+    .ask:focus-within::before { opacity: 1; }
+    .ask input {
+      flex: 1; min-width: 0; min-height: 48px; border: none; outline: none; background: transparent;
+      color: var(--text); font: inherit; font-size: 1.05rem; unicode-bidi: plaintext;
+    }
+    .ask input::placeholder { color: var(--faint); }
+    .ask input:focus-visible { outline: none; }
+    .ask button {
+      width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; border: none; cursor: pointer;
+      display: grid; place-items: center; background: var(--x-gradient); color: var(--on-accent);
+      box-shadow: 0 8px 22px var(--glow-a); transition: transform 0.15s var(--spring), filter 0.2s;
+    }
+    .ask button:hover { filter: brightness(1.08); }
+    .ask button:active { transform: scale(0.9); }
+    .ask button svg { width: 20px; height: 20px; }
+    .ask-hint { margin-top: 12px; color: var(--faint); font-size: 0.84rem; }
+    .lang-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+    .lang-row button {
+      min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--bg-soft); color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .lang-row button:hover { color: var(--text); border-color: var(--border-strong); }
+
+    /* Aperçu du produit : une fenêtre d'application animée. */
+    .preview {
+      width: min(980px, 100%); margin: 56px auto 0; border-radius: 26px; overflow: hidden;
+      background: var(--bg-elev); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+      text-align: left;
+    }
+    .preview-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .preview-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--border-strong); }
+    .preview-bar span { margin-left: 10px; font-size: 0.8rem; color: var(--faint); }
+    .preview-body { display: grid; grid-template-columns: 220px 1fr; min-height: 360px; }
+    .preview-side { border-right: 1px solid var(--border); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; }
+    .preview-side .row { padding: 9px 10px; border-radius: 10px; font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .preview-side .row.on { background: var(--surface-2); color: var(--text); font-weight: 600; }
+    .preview-side .grp { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); padding: 8px 10px 2px; }
+    .preview-chat { padding: 26px 28px; display: flex; flex-direction: column; gap: 18px; }
+    .p-q { align-self: flex-end; max-width: 80%; padding: 11px 16px; border-radius: 20px 20px 6px 20px; background: var(--user-bubble); border: 1px solid var(--border); font-size: 0.92rem; }
+    .p-a { display: grid; grid-template-columns: 30px 1fr; gap: 12px; font-size: 0.92rem; line-height: 1.6; }
+    .p-a .av { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); }
+    .p-a .av img { width: 19px; height: 19px; }
+    .p-a h4 { margin: 0 0 2px; font-family: var(--font-display); font-size: 0.95rem; }
+    .p-a p { margin: 0 0 8px; color: var(--muted); }
+    .p-cite { display: inline-flex; gap: 6px; align-items: center; padding: 5px 11px; border-radius: 999px; background: color-mix(in srgb, var(--x-amber) 12%, transparent); color: var(--accent-text); font-weight: 600; font-size: 0.8rem; }
+    .p-chips { display: flex; gap: 6px; margin-top: 10px; }
+    .p-chips span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 0.74rem; font-weight: 600; }
+    .p-chips b { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; background: var(--x-gradient); color: var(--on-accent); font-size: 0.62rem; }
+    .preview-note { margin: 14px auto 0; color: var(--faint); font-size: 0.8rem; }
+    .p-a em { font-style: italic; color: var(--text); }
+    .js .p-anim { opacity: 0; transform: translateY(10px); }
+    .p-anim.in { opacity: 1; transform: none; transition: opacity 0.6s var(--ease), transform 0.6s var(--ease); }
+    @media (max-width: 760px) {
+      .preview-body { grid-template-columns: 1fr; }
+      .preview-side { display: none; }
+      .preview-chat { padding: 18px; }
+    }
 
     .trust-row {
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-      padding: 10px 0 26px; color: var(--muted); font-size: 0.85rem;
+      display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+      padding: 34px 0 10px; color: var(--faint); font-size: 0.85rem;
     }
-    .pay-badge {
-      padding: 7px 14px; border-radius: 10px; font-weight: 800; font-size: 0.8rem;
-      border: 1px solid var(--line2); background: rgba(255,255,255,0.04); color: var(--text);
-    }
+    .pay-badge { padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 0.8rem; border: 1px solid var(--border); background: var(--bg-soft); color: var(--text); }
 
-    section { padding: 44px 0 8px; }
-    /* L'en-tête collant ne doit pas recouvrir le titre de la section visée
-       par un lien d'ancrage. */
+    section { padding: 64px 0 8px; }
+    /* L'en-tête collant ne doit pas recouvrir le titre visé par une ancre. */
     section[id] { scroll-margin-top: 86px; }
-    .section-head { text-align: center; max-width: 620px; margin: 0 auto 30px; }
-    .section-head h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); margin: 12px 0 8px; letter-spacing: -0.01em; }
-    .section-head p { color: var(--muted); }
+    .section-head { text-align: center; max-width: 640px; margin: 0 auto 34px; }
+    .section-head h2 { font-size: clamp(1.7rem, 3.6vw, 2.6rem); margin: 14px 0 10px; }
+    .section-head p { color: var(--muted); margin: 0; }
 
-    .feature { padding: 22px; }
-    .feature .icon {
-      width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
-      font-size: 1.25rem; margin-bottom: 12px;
-      background: linear-gradient(135deg, rgba(212,175,55,0.2), rgba(255,255,255,0.03));
-      border: 1px solid var(--line);
+    /* Chiffres */
+    .stats { display: grid; gap: 14px; grid-template-columns: repeat(2, 1fr); margin: 26px 0 6px; }
+    @media (min-width: 760px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+    .stat { padding: 22px; text-align: center; }
+    .stat .num { font-family: var(--font-display); font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 600; letter-spacing: -0.03em; display: block; background: var(--x-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .stat .lbl { color: var(--muted); font-size: 0.84rem; margin-top: 2px; display: block; }
+
+    /* Fonctionnalités : grille « bento » */
+    .bento { display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 820px) {
+      .bento { grid-template-columns: repeat(3, 1fr); }
+      .bento .wide { grid-column: span 2; }
     }
-    .feature h3 { margin: 0 0 6px; font-size: 1.02rem; }
-    .feature p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .feature { padding: 26px; position: relative; overflow: hidden; }
+    .feature .icon {
+      width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+      font-size: 1.3rem; margin-bottom: 14px; background: var(--bg-soft); border: 1px solid var(--border);
+    }
+    .feature h3 { margin: 0 0 6px; font-size: 1.08rem; }
+    .feature p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .feature.wide::after {
+      content: ""; position: absolute; right: -60px; bottom: -80px; width: 260px; height: 260px; border-radius: 50%;
+      background: radial-gradient(circle, var(--glow-a), transparent 70%); pointer-events: none;
+    }
+
+    /* Comment ça marche */
+    .steps { counter-reset: step; }
+    .step { padding: 26px; position: relative; }
+    .step::before {
+      counter-increment: step; content: counter(step);
+      display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; margin-bottom: 14px;
+      background: var(--x-gradient); color: var(--on-accent); font-family: var(--font-display); font-weight: 600; font-size: 1.05rem;
+    }
+    .step h3 { margin: 0 0 6px; font-size: 1.05rem; }
+    .step p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+    /* Exemples de questions */
+    .questions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .qchip {
+      padding: 11px 18px; border-radius: 999px; text-decoration: none; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 0.9rem; font-weight: 500;
+      min-height: 44px; display: inline-flex; align-items: center; gap: 8px;
+      transition: border-color 0.15s, transform 0.15s var(--ease);
+    }
+    .qchip::after { content: "↗"; color: var(--faint); }
+    .qchip:hover { border-color: var(--x-lagoon); transform: translateY(-2px); }
+
+    /* Cas d'usage */
+    .usecase { padding: 24px; display: flex; gap: 16px; align-items: flex-start; }
+    .usecase .ico { width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; display: grid; place-items: center; font-size: 1.3rem; background: var(--bg-soft); border: 1px solid var(--border); }
+    .usecase h3 { margin: 0 0 4px; font-size: 1.02rem; }
+    .usecase p { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
     /* Tarifs */
     .plan { position: relative; display: flex; flex-direction: column; }
-    .plan.popular { border-color: rgba(212, 175, 55, 0.55); box-shadow: 0 24px 60px rgba(212, 175, 55, 0.12); }
-    .plan .pop-tag {
-      position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
-      white-space: nowrap;
-    }
-    .plan .price { font-size: 2.4rem; font-weight: 900; margin: 8px 0 0; letter-spacing: -0.02em; }
-    .plan .price small { font-size: 0.95rem; color: var(--muted); font-weight: 600; }
-    .plan ul { list-style: none; padding: 0; margin: 18px 0 22px; flex: 1; }
-    .plan ul li { padding: 7px 0; font-size: 0.92rem; color: var(--muted); display: flex; gap: 10px; }
-    .plan ul li::before { content: "✦"; color: var(--gold2); }
+    .plan h3 { font-size: 1.05rem; color: var(--muted); font-family: var(--font); font-weight: 600; }
+    .plan.popular { border: 1.5px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--x-gradient-3) border-box; box-shadow: 0 24px 60px var(--glow-a); }
+    .plan .pop-tag { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--x-gradient); color: var(--on-accent); border: none; }
+    .plan .pop-tag::before { display: none; }
+    .plan .price { font-family: var(--font-display); font-size: 2.6rem; font-weight: 600; margin: 4px 0 0; letter-spacing: -0.03em; }
+    .plan .price small { font-family: var(--font); font-size: 0.95rem; color: var(--muted); font-weight: 500; letter-spacing: 0; }
+    .plan ul { list-style: none; padding: 0; margin: 18px 0 24px; flex: 1; }
+    .plan ul li { padding: 7px 0; font-size: 0.93rem; color: var(--muted); display: flex; gap: 10px; }
+    .plan ul li::before { content: "✓"; color: var(--x-lagoon); font-weight: 700; }
 
     .apk-band {
-      margin-top: 50px; padding: 30px; display: grid; gap: 18px;
-      grid-template-columns: 1.3fr 0.7fr; align-items: center;
+      margin-top: 64px; padding: 34px; display: grid; gap: 18px; grid-template-columns: 1.3fr 0.7fr; align-items: center;
+      background: radial-gradient(120% 140% at 0% 0%, var(--glow-a), transparent 50%), radial-gradient(120% 140% at 100% 100%, var(--glow-c), transparent 50%), var(--surface);
     }
     @media (max-width: 800px) { .apk-band { grid-template-columns: 1fr; } }
 
-    /* --- Bandeau de chiffres --- */
-    .stats {
-      display: grid; gap: 14px; grid-template-columns: repeat(2, 1fr);
-      margin: 8px 0 6px;
-    }
-    @media (min-width: 760px) { .stats { grid-template-columns: repeat(4, 1fr); } }
-    .stat { padding: 20px; text-align: center; }
-    .stat .num {
-      font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 900;
-      color: var(--gold2); letter-spacing: -0.02em; display: block;
-    }
-    .stat .lbl { color: var(--muted); font-size: 0.82rem; margin-top: 2px; display: block; }
-
-    /* --- Comment ça marche --- */
-    .steps { counter-reset: step; }
-    .step { padding: 22px; position: relative; }
-    .step::before {
-      counter-increment: step; content: counter(step);
-      display: grid; place-items: center;
-      width: 38px; height: 38px; border-radius: 12px; margin-bottom: 12px;
-      background: linear-gradient(135deg, var(--gold), var(--gold2));
-      color: #0b1420; font-weight: 900; font-size: 1.05rem;
-    }
-    .step h3 { margin: 0 0 6px; font-size: 1.02rem; }
-    .step p { margin: 0; color: var(--muted); font-size: 0.9rem; }
-
-    /* --- Exemples de questions --- */
-    .questions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-    .qchip {
-      padding: 11px 16px; border-radius: 999px; text-decoration: none;
-      border: 1px solid var(--line2); background: rgba(255,255,255,0.04);
-      color: var(--text); font-size: 0.88rem; font-weight: 600;
-      min-height: 42px; display: inline-flex; align-items: center;
-      transition: border-color 0.15s ease, color 0.15s ease;
-    }
-    .qchip:hover { border-color: var(--gold); color: var(--gold2); }
-
-    /* --- Cas d'usage --- */
-    .usecase { padding: 22px; display: flex; gap: 14px; align-items: flex-start; }
-    .usecase .ico { font-size: 1.5rem; line-height: 1; }
-    .usecase h3 { margin: 0 0 4px; font-size: 1rem; }
-    .usecase p { margin: 0; color: var(--muted); font-size: 0.88rem; }
-
-    /* --- FAQ (sans JavaScript) --- */
-    .faq { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; }
-    .faq details {
-      border: 1px solid var(--line2); border-radius: var(--radius-sm);
-      background: rgba(255,255,255,0.03); padding: 0 18px;
-    }
-    .faq details[open] { border-color: var(--line); background: rgba(212,175,55,0.05); }
+    /* FAQ (sans JavaScript) */
+    .faq { display: grid; gap: 10px; max-width: 780px; margin: 0 auto; }
+    .faq details { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); padding: 0 20px; transition: border-color 0.2s; }
+    .faq details[open] { border-color: var(--border-strong); }
     .faq summary {
-      cursor: pointer; padding: 16px 0; font-weight: 700; font-size: 0.96rem;
-      list-style: none; display: flex; justify-content: space-between;
-      align-items: center; gap: 14px; min-height: 44px;
+      cursor: pointer; padding: 18px 0; font-weight: 600; font-size: 0.98rem; list-style: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 44px;
     }
     .faq summary::-webkit-details-marker { display: none; }
-    .faq summary::after { content: "+"; color: var(--gold2); font-size: 1.35rem; font-weight: 400; }
-    .faq details[open] summary::after { content: "−"; }
-    .faq p { margin: 0 0 16px; color: var(--muted); font-size: 0.9rem; line-height: 1.65; }
+    .faq summary::after { content: "+"; color: var(--x-lagoon); font-size: 1.4rem; font-weight: 400; transition: transform 0.2s var(--ease); }
+    .faq details[open] summary::after { transform: rotate(45deg); }
+    .faq p { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; line-height: 1.7; }
 
-    /* --- Ajustements smartphone --- */
+    /* Ajustements smartphone */
     @media (max-width: 640px) {
-      .hero { padding: 22px 0 12px; gap: 16px; }
-      .hero .card, .card { padding: 20px; }
-      .hero p.lead { font-size: 0.98rem; }
-      /* Les boutons pleine largeur évitent les cibles étroites. */
-      .hero-cta { flex-direction: column; align-items: stretch; gap: 10px; }
-      .hero-cta .btn { width: 100%; }
-      section { padding: 32px 0 4px; }
-      .section-head { margin-bottom: 22px; }
-      .bubble { max-width: 100%; font-size: 0.86rem; }
-      .trust-row { padding: 6px 0 20px; }
-      .plan .price { font-size: 2rem; }
-      .apk-band { margin-top: 34px; padding: 22px; }
-      /* Ombres allégées : moins de charge de composition au défilement. */
-      .card { box-shadow: 0 10px 26px rgba(0,0,0,0.28); }
-      .preview-chat { order: 2; }
+      .nav-cta .btn-secondary { display: none; }
+      .hero { padding: 40px 0 16px; }
+      .ask { padding-left: 16px; }
+      section { padding: 46px 0 4px; }
+      .section-head { margin-bottom: 24px; }
+      .card { padding: 20px; }
+      .apk-band { margin-top: 44px; padding: 22px; }
+      .card { box-shadow: none; }
     }
-    @media (max-width: 380px) {
-      .stats { grid-template-columns: 1fr; }
-      .pay-badge { font-size: 0.74rem; padding: 6px 10px; }
-    }
+    @media (max-width: 380px) { .stats { grid-template-columns: 1fr; } }
   </style>
 </head>
-<body>
+<body class="aurora">
   <div class="nav-sticky" id="nav-sticky">
     <div class="container">
       <nav class="nav">
-        <a class="brand" href="/"><span class="brand-badge">⚖️</span>Xeer <span>AI</span></a>
-        <button class="nav-toggle" id="nav-toggle" type="button"
-                aria-expanded="false" aria-controls="nav-links" aria-label="Ouvrir le menu">
-          <span></span>
-        </button>
+        <a class="brand" href="/"><img class="brand-mark" src="/assets/xeer-mark.svg" alt="" />Xeer <span>AI</span></a>
+        <div class="nav-cta">
+          <button class="theme-btn" type="button" data-theme-toggle aria-label="Changer de thème" title="Changer de thème">
+            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          </button>
+          <button class="nav-toggle" id="nav-toggle" type="button"
+                  aria-expanded="false" aria-controls="nav-links" aria-label="Ouvrir le menu">
+            <span></span>
+          </button>
+        </div>
         <div class="nav-links" id="nav-links">
           <a class="link" href="#features">Fonctionnalités</a>
           <a class="link" href="#how">Comment ça marche</a>
@@ -219,35 +257,59 @@
   <div class="container">
 
     <header class="hero">
-      <div class="card">
-        <span class="badge">Patrimoine juridique somali · IA</span>
-        <h1>Le savoir du <em>Xeer Ciise</em>, à portée de question.</h1>
-        <p class="lead">
-          Xeer AI répond à vos questions sur le droit coutumier somali à partir du
-          corpus numérisé du Xeer Ciise — avec des réponses structurées, des
-          citations de pages vérifiables et la mémoire de vos conversations.
-          En somali, arabe, français ou anglais.
-        </p>
-        <div class="hero-cta">
-          <a class="btn btn-primary" href="/app.html?signup=1">Commencer gratuitement — 3 questions/mois</a>
-          <a class="btn btn-secondary" href="#pricing">Voir les tarifs</a>
+      <span class="badge">Patrimoine juridique somali · Intelligence artificielle</span>
+      <h1>Le <span class="grad-text">Xeer Ciise</span>, à portée de question.</h1>
+      <p class="lead">
+        Xeer AI répond à vos questions sur le droit coutumier somali à partir du corpus
+        numérisé du Xeer Ciise — en somali, arabe, français ou anglais, avec la page source
+        de chaque réponse.
+      </p>
+
+      <form class="ask" id="ask-form" role="search" aria-label="Poser une question à Xeer AI">
+        <label for="ask-input" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Votre question</label>
+        <input id="ask-input" type="text" dir="auto" autocomplete="off" maxlength="500" placeholder="Posez votre question sur le Xeer…" />
+        <button type="submit" aria-label="Poser la question">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+      <div class="lang-row" id="lang-row">
+        <button type="button">Waa maxay Xeerka Ciise?</button>
+        <button type="button" dir="rtl">ما هو دور الشيوخ؟</button>
+        <button type="button">Comment est calculée la magta ?</button>
+        <button type="button">How are disputes settled?</button>
+      </div>
+      <p class="ask-hint">3 questions gratuites par mois · sans carte bancaire</p>
+
+      <div class="preview reveal" aria-hidden="true">
+        <div class="preview-bar"><i></i><i></i><i></i><span>xeer.ai — Assistant</span></div>
+        <div class="preview-body">
+          <div class="preview-side">
+            <div class="grp">Aujourd'hui</div>
+            <div class="row on">Paix entre deux clans</div>
+            <div class="row">Rôle des odayaal</div>
+            <div class="grp">Hier</div>
+            <div class="row">Waa maxay xeerka guurka?</div>
+            <div class="row">كيف تحل النزاعات؟</div>
+          </div>
+          <div class="preview-chat">
+            <div class="p-q p-anim">Comment le Xeer rétablit-il la paix entre deux clans en conflit ?</div>
+            <div class="p-a p-anim">
+              <span class="av"><img src="/assets/xeer-mark.svg" alt="" /></span>
+              <div>
+                <h4>Définition</h4>
+                <p>La paix (<em>nabad</em>) se conclut par une démarche codifiée, ouverte par des femmes âgées puis menée par les anciens.</p>
+                <h4>Explication</h4>
+                <p>Un des deux camps envoie des femmes âgées porteuses d'un tissu blanc, signe de paix ; on envoie des femmes et non des hommes, à cause de l'hostilité passée. Si elles reviennent avec un second tissu blanc, la paix est acceptée. Les anciens (<em>odayaal</em>) fixent alors un lieu entre les deux camps, où six hommes, trois de chaque côté, s'assoient sur les deux tissus cousus ensemble.</p>
+                <h4>Importance</h4>
+                <p>« La paix est le drap sous lequel on s'abrite ensemble » (<em>nabaddu waa go'a wada huwado</em>), disaient les anciens.</p>
+                <span class="p-cite">📌 Source : bogga 066</span>
+                <div class="p-chips"><span><b>1</b>Page 066</span><span><b>2</b>Page 067</span></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="card preview-chat" aria-hidden="true">
-        <span class="chip gold">Aperçu en direct</span>
-        <div class="bubble q">Waa maxay xeerka guurka ee beesha Ciise?</div>
-        <div class="bubble a">
-          🔹 <strong>Qeexid</strong> — Xeerka guurku waa nidaamka dhaqameed ee
-          lagu maamulo guurka iyo xiriirka qoyska…
-          <span class="src">📌 Xigasho : bogga 47 · sources vérifiées</span>
-        </div>
-        <div class="bubble q" dir="rtl">كيف تُحل النزاعات بين العائلات؟</div>
-        <div class="bubble a" dir="rtl">
-          🔹 <strong>التعريف</strong> — تُحل النزاعات عبر وساطة كبار السن
-          (odayaal) وفق أعراف الحير…
-          <span class="src" dir="ltr">📌 المرجع : bogga 63 · مذكرة المحادثة نشطة</span>
-        </div>
-      </div>
+      <p class="preview-note">Extrait réel du corpus : réponse rédigée à partir du texte somali des pages 066–067 (pages 124–127 du livre).</p>
     </header>
 
     <div class="trust-row">
@@ -283,8 +345,8 @@
         <h2>Une plateforme pensée pour la fiabilité</h2>
         <p>Chaque réponse s'appuie sur le corpus authentique, jamais sur l'improvisation.</p>
       </div>
-      <div class="grid grid-3 reveal">
-        <div class="card feature card-hover">
+      <div class="bento reveal">
+        <div class="card feature card-hover wide">
           <div class="icon">🔎</div>
           <h3>Recherche sémantique</h3>
           <p>Le moteur RAG retrouve les passages les plus pertinents du corpus numérisé du Xeer Ciise.</p>
@@ -309,7 +371,7 @@
           <h3>Web &amp; mobile (APK)</h3>
           <p>Application web installable (PWA) et application Android pour un accès partout.</p>
         </div>
-        <div class="card feature card-hover">
+        <div class="card feature card-hover wide">
           <div class="icon">🛡️</div>
           <h3>Comptes sécurisés</h3>
           <p>Authentification chiffrée, quotas transparents et historique de paiements.</p>
@@ -349,12 +411,12 @@
         <p>Quelques questions parmi les plus fréquentes.</p>
       </div>
       <div class="questions reveal">
-        <a class="qchip" href="/app.html?signup=1">Waa maxay xeerka guurka?</a>
-        <a class="qchip" href="/app.html?signup=1">Comment est calculée la magta (diya) ?</a>
-        <a class="qchip" href="/app.html?signup=1">Quel est le rôle des odayaal ?</a>
-        <a class="qchip" href="/app.html?signup=1" dir="rtl">كيف تُحل النزاعات بين العائلات؟</a>
-        <a class="qchip" href="/app.html?signup=1">Xeerka nabaddoonka waa maxay?</a>
-        <a class="qchip" href="/app.html?signup=1">What does the Xeer say about inheritance?</a>
+        <a class="qchip" href="/app.html?signup=1&amp;q=Waa%20maxay%20xeerka%20guurka%3F">Waa maxay xeerka guurka?</a>
+        <a class="qchip" href="/app.html?signup=1&amp;q=Comment%20est%20calcul%C3%A9e%20la%20magta%20%28diya%29%20%3F">Comment est calculée la magta (diya) ?</a>
+        <a class="qchip" href="/app.html?signup=1&amp;q=Quel%20est%20le%20r%C3%B4le%20des%20odayaal%20%3F">Quel est le rôle des odayaal ?</a>
+        <a class="qchip" href="/app.html?signup=1&amp;q=%D9%83%D9%8A%D9%81%20%D8%AA%D9%8F%D8%AD%D9%84%20%D8%A7%D9%84%D9%86%D8%B2%D8%A7%D8%B9%D8%A7%D8%AA%20%D8%A8%D9%8A%D9%86%20%D8%A7%D9%84%D8%B9%D8%A7%D8%A6%D9%84%D8%A7%D8%AA%D8%9F" dir="rtl">كيف تُحل النزاعات بين العائلات؟</a>
+        <a class="qchip" href="/app.html?signup=1&amp;q=Xeerka%20nabaddoonka%20waa%20maxay%3F">Xeerka nabaddoonka waa maxay?</a>
+        <a class="qchip" href="/app.html?signup=1&amp;q=What%20does%20the%20Xeer%20say%20about%20inheritance%3F">What does the Xeer say about inheritance?</a>
       </div>
     </section>
 
@@ -570,7 +632,7 @@
     <footer class="site-footer">
       <div class="footer-grid">
         <div class="footer-about">
-          <a class="brand" href="/"><span class="brand-badge">⚖️</span>Xeer <span>AI</span></a>
+          <a class="brand" href="/"><img class="brand-mark" src="/assets/xeer-mark.svg" alt="" />Xeer <span>AI</span></a>
           <p>
             L'assistant IA du <strong>Xeer Ciise</strong>, le droit coutumier somali.
             Xeer AI rend un patrimoine juridique transmis oralement accessible en
@@ -705,6 +767,50 @@
       // Navigateur ancien : on affiche tout immédiatement.
       aReveler.forEach((el) => el.classList.add("visible"));
     }
+
+    /* --- Zone de question : on continue dans l'application --- */
+    const askInput = document.getElementById("ask-input");
+    function goAsk(q) {
+      q = (q || "").trim();
+      const url = new URL("/app.html", location.origin);
+      if (!XeerAPI.getToken()) url.searchParams.set("signup", "1");
+      if (q) url.searchParams.set("q", q);
+      location.href = url.pathname + url.search;
+    }
+    document.getElementById("ask-form").addEventListener("submit", (e) => { e.preventDefault(); goAsk(askInput.value); });
+    document.querySelectorAll("#lang-row button").forEach((b) =>
+      b.addEventListener("click", () => { askInput.value = b.textContent; askInput.focus(); }));
+
+    // Exemple qui s'écrit tout seul dans le champ, dans les quatre langues.
+    const EXEMPLES = [
+      "Comment le Xeer règle-t-il un conflit entre familles ?",
+      "Waa maxay doorka odayaasha?",
+      "ما هي الدية في حير عيسى؟",
+      "What does the Xeer say about inheritance?",
+    ];
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      let ex = 0, pos = 0, dir = 1;
+      const tick = () => {
+        if (document.activeElement === askInput || askInput.value) { askInput.placeholder = "Posez votre question sur le Xeer…"; return setTimeout(tick, 1200); }
+        const txt = EXEMPLES[ex];
+        pos += dir;
+        askInput.placeholder = txt.slice(0, pos) + (dir > 0 ? "▍" : "");
+        if (pos >= txt.length) { dir = -1; return setTimeout(tick, 1800); }
+        if (pos <= 0) { dir = 1; ex = (ex + 1) % EXEMPLES.length; return setTimeout(tick, 300); }
+        setTimeout(tick, dir > 0 ? 45 : 18);
+      };
+      setTimeout(tick, 900);
+    }
+
+    // Aperçu : la question puis la réponse apparaissent quand la fenêtre est visible.
+    const anims = document.querySelectorAll(".p-anim");
+    const playPreview = () => anims.forEach((el, i) => setTimeout(() => el.classList.add("in"), 350 + i * 900));
+    if ("IntersectionObserver" in window) {
+      const po = new IntersectionObserver((ents) => {
+        if (ents.some((e) => e.isIntersecting)) { playPreview(); po.disconnect(); }
+      }, { threshold: 0.3 });
+      po.observe(document.querySelector(".preview"));
+    } else playPreview();
 
     /* --- Séparateur de l'en-tête au défilement --- */
     const sticky = document.getElementById("nav-sticky");
