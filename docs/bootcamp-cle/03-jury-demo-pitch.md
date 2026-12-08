@@ -38,12 +38,16 @@ Grille type des concours d'innovation IA (à adapter si le formateur en donne un
 Écran déjà ouvert sur `app.html`, connecté avec le **compte démo Premium**.
 
 1. **Question en français** (préparée et vérifiée) :
-   *« Comment le Xeer Ciise règle-t-il un conflit entre deux familles ? »*
+   *« Comment le Xeer rétablit-il la paix entre deux clans en conflit ? »*
+   → Réponse attendue : pages **066–067** du corpus (pages 124–127 du livre). Envoi de femmes
+   âgées avec un tissu blanc, puis rencontre des anciens, six hommes assis sur les deux tissus
+   cousus. C'est le même passage que l'aperçu de la page d'accueil.
    → Pendant la génération : « L'IA cherche d'abord les passages pertinents dans le livre, puis rédige
    **uniquement** à partir d'eux. »
-   → Cliquer sur **la source** : « Page XX — vous pouvez vérifier vous-même. »
+   → Cliquer sur **la source** : « Page 066 — vous pouvez vérifier vous-même. »
 2. **Même question en somali** (taper ou **dicter avec le micro**) :
-   *« Sidee buu Xeerka Ciise u xaliyaa khilaafka u dhexeeya laba qoys? »*
+   *« Haddii laba qabiil oo colaadi u dhaxaysay la rabo in nabadi dhex marto, sidee la yeelaa? »*
+   (c'est presque mot pour mot la question posée par le livre, page 066)
    → « Même source, réponse en somali. »
 3. ✂️ **Question en arabe** : montrer l'affichage de droite à gauche.
 4. **Le refus honnête** — question hors corpus :
