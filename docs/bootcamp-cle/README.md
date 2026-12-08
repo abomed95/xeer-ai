@@ -12,6 +12,7 @@ Du dimanche 6 au mardi 15 décembre · Salle 3 · 30 participants · CLE, Djibou
 | 3 | [`03-jury-demo-pitch.md`](03-jury-demo-pitch.md) | Script de la démonstration IA, pitch de 3 min, grille d'évaluation probable, 35 questions du jury avec réponses, plan B technique |
 | 4 | [`04-fiche-revision-test-final.md`](04-fiche-revision-test-final.md) | Fiche de révision du **test final** (15 déc., 08h30) : formules, définitions, auto-test corrigé |
 | 5 | [`05-prompt-logo-claude-design.md`](05-prompt-logo-claude-design.md) | Prompt Claude Design pour le logo Xeer AI (toutes déclinaisons) |
+| 6 | [`06-fiche-exercices-8-dec-proposition-valeur.md`](06-fiche-exercices-8-dec-proposition-valeur.md) | Fiche du 8 déc. remplie : client, proposition de valeur, modèle économique, calculs, hypothèse à tester, pitch 1 min |
 
 ## Votre calendrier (Parcours 3)
 
