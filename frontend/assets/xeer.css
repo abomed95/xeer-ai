@@ -21,6 +21,17 @@
   --radius-sm: 12px;
   --shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Identité Xeer AI (déc. 2026) — alignée sur le prompt logo
+     (docs/bootcamp-cle/05-prompt-logo-claude-design.md). */
+  --x-night: #0A0F1F;   /* nuit : fond principal */
+  --x-lagoon: #19D3C5;  /* lagune, turquoise mer Rouge : l'IA, l'action */
+  --x-sky: #5AA9FF;     /* ciel : liens, information */
+  --x-amber: #F5B544;   /* ambre acacia : l'accord, les citations, Premium */
+  --x-ivory: #F7F4EC;   /* ivoire : fond clair */
+  --x-gradient: linear-gradient(135deg, var(--x-lagoon), var(--x-sky));
+  --x-gradient-3: linear-gradient(120deg, var(--x-lagoon), var(--x-sky) 55%, var(--x-amber));
+  --font-display: "Sora", "Inter", system-ui, -apple-system, sans-serif;
 }
 
 * { box-sizing: border-box; }

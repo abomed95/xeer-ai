@@ -81,7 +81,8 @@ async def security_headers(request: Request, call_next):
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("X-Frame-Options", "DENY")
     headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    # Micro autorisé pour la page elle-même : dictée vocale du chat.
+    headers.setdefault("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
     headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
     # Ignoré par les navigateurs en HTTP : sans effet en développement local.
     headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
