@@ -1,21 +1,29 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mentions légales — Xeer AI</title>
   <meta name="description" content="Mentions légales de Xeer AI : éditeur, hébergeur, propriété intellectuelle et contact." />
-  <meta name="theme-color" content="#0c1728" />
+  <meta name="theme-color" content="#0A0F1F" />
   <meta name="robots" content="index, follow" />
-  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/xeer-mark.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/xeer.css" />
+  <script src="/assets/theme.js"></script>
 </head>
-<body>
+<body class="aurora">
   <div class="nav-sticky">
     <div class="container">
       <nav class="nav">
-        <a class="brand" href="/"><span class="brand-badge">⚖️</span>Xeer <span>AI</span></a>
+        <a class="brand" href="/"><img class="brand-mark" src="/assets/xeer-mark.svg" alt="" />Xeer <span>AI</span></a>
         <div class="nav-simple">
+          <button class="theme-btn" type="button" data-theme-toggle aria-label="Changer de thème" title="Changer de thème">
+            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          </button>
           <a class="btn btn-secondary btn-sm" href="/">← Retour au site</a>
         </div>
       </nav>

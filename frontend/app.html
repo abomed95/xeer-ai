@@ -11,43 +11,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/xeer.css" />
-  <script>
-    /* Thème appliqué avant le premier rendu : pas de flash clair/sombre. */
-    (function () {
-      var t = localStorage.getItem("xeer_theme");
-      if (!t) t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-      document.documentElement.dataset.theme = t;
-    })();
-  </script>
+  <script src="/assets/theme.js"></script>
   <style>
     /* =========================================================
        Xeer AI — interface « assistant » (refonte déc. 2026)
        Palette et polices : voir les jetons --x-* de xeer.css.
        ========================================================= */
-    :root {
-      --sb-w: 280px;
-      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    html[data-theme="dark"] {
-      --bg: #0A0F1F; --bg-elev: #111832; --bg-soft: rgba(255,255,255,0.045);
-      --sb-bg: rgba(10, 15, 31, 0.72); --surface: #121a33; --surface-2: #18213f;
-      --text: #EEF2FA; --muted: #98A3BE; --faint: #6B7693;
-      --border: rgba(255,255,255,0.08); --border-strong: rgba(255,255,255,0.16);
-      --user-bubble: #1A2446; --shadow-lg: 0 24px 60px rgba(0,0,0,0.45);
-      --glow-a: rgba(25, 211, 197, 0.16); --glow-b: rgba(90, 169, 255, 0.14); --glow-c: rgba(245, 181, 68, 0.08);
-      color-scheme: dark;
-    }
-    html[data-theme="light"] {
-      --bg: #F7F4EC; --bg-elev: #FFFFFF; --bg-soft: rgba(10,15,31,0.04);
-      --sb-bg: rgba(241, 237, 226, 0.8); --surface: #FFFFFF; --surface-2: #F3EFE4;
-      --text: #121A2E; --muted: #5B6479; --faint: #8A91A3;
-      --border: rgba(10,15,31,0.09); --border-strong: rgba(10,15,31,0.18);
-      --user-bubble: #E6EEFB; --shadow-lg: 0 24px 60px rgba(32, 40, 70, 0.14);
-      --glow-a: rgba(25, 211, 197, 0.20); --glow-b: rgba(90, 169, 255, 0.18); --glow-c: rgba(245, 181, 68, 0.16);
-      color-scheme: light;
-    }
-
+    :root { --sb-w: 280px; }
     body {
       display: flex; height: 100vh; height: 100dvh; overflow: hidden;
       background: var(--bg); color: var(--text);
@@ -359,15 +329,7 @@
     }
     .toast.show { opacity: 1; translate: -50% 0; }
 
-    /* ---- Modales (thème clair) ---- */
-    html[data-theme="light"] .modal { background: #fff; border-color: var(--border-strong); color: var(--text); }
-    html[data-theme="light"] .input { background: #F5F3EE; border-color: var(--border-strong); color: var(--text); }
-    html[data-theme="light"] .modal .sub, html[data-theme="light"] .muted, html[data-theme="light"] .field label { color: var(--muted); }
-    html[data-theme="light"] .btn-ghost { color: var(--muted); border-color: var(--border-strong); }
-    html[data-theme="light"] .btn-secondary { background: #EDE9DF; color: var(--text); border-color: var(--border); }
-    html[data-theme="light"] .card { background: #FAF8F3; border-color: var(--border); }
-    html[data-theme="light"] .gold-text { color: #B7821B; }
-    html[data-theme="light"] .alert.info { color: #8A5D0B; }
+    /* ---- Modales ---- */
     .modal { border-radius: 26px; }
     .modal h2 { font-family: var(--font-display); letter-spacing: -0.02em; }
     .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg-soft); margin-bottom: 18px; }
@@ -712,16 +674,13 @@
     }
 
     /* ---------- Thème ---------- */
-    function setTheme(t) {
-      document.documentElement.dataset.theme = t;
-      localStorage.setItem("xeer_theme", t);
-      $("theme-label").textContent = t === "dark" ? "Thème clair" : "Thème sombre";
-      document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#0A0F1F" : "#F7F4EC";
+    function syncThemeLabel() {
+      $("theme-label").textContent = XeerTheme.get() === "dark" ? "Thème clair" : "Thème sombre";
     }
-    const toggleTheme = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-    $("btn-theme").addEventListener("click", toggleTheme);
-    $("btn-theme-top").addEventListener("click", toggleTheme);
-    setTheme(document.documentElement.dataset.theme);
+    $("btn-theme").addEventListener("click", () => XeerTheme.toggle());
+    $("btn-theme-top").addEventListener("click", () => XeerTheme.toggle());
+    document.addEventListener("xeer:theme", syncThemeLabel);
+    syncThemeLabel();
 
     /* ---------- Toast ---------- */
     let toastTimer;
@@ -790,6 +749,8 @@
 
     async function bootstrap() {
       applyLang();
+      // Question tapée sur la page d'accueil : elle attend dans le champ.
+      if (params.get("q")) { $("question").value = params.get("q").slice(0, 500); syncSend(); }
       greet(XeerAPI.getUser());
       showWelcome();
       if (!isMobile()) $("sidebar").classList.remove("hidden");
