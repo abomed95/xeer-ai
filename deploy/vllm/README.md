@@ -116,6 +116,20 @@ GPU L4 « sans redondance zonale », vCPU et mémoire, `europe-west1`) ou avec l
 Cloud. Compromis courant : `min-instances=1` aux heures ouvrées seulement (modifiable par
 `gcloud run services update --min-instances`).
 
+### Décision retenue (phase 2)
+
+**`LLM_MIN_INSTANCES=0`**, valeur par défaut de `deploy.sh` et de `config.env.example`, jusqu'à l'ouverture
+du moteur Droit aux utilisateurs.
+
+- Pourquoi : en phases 2 et 3, le serveur ne sert qu'au staging et aux tests de qualité. Un GPU facturé en
+  continu pour un trafic quasi nul n'a pas de sens, et les minutes de démarrage à froid sont acceptables
+  pour des tests.
+- Secours : `LLM_FALLBACK_LAW` reste vide pendant ces tests. Sinon, une réponse servie par OpenAI pourrait
+  être prise à tort pour une réponse de Qwen dans l'évaluation de qualité.
+- À revoir avant l'ouverture publique du moteur Droit : passer à `min-instances=1` aux heures ouvrées, ou
+  garder 0 avec `LLM_FALLBACK_LAW=current` (corpus public uniquement). La décision se prendra sur le temps
+  de démarrage à froid mesuré et le coût réel, pas avant.
+
 ## Déploiement sur site (banques, réseau fermé)
 
 Même image, aucun accès Internet nécessaire à l'exécution.
