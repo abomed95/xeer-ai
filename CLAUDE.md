@@ -28,6 +28,11 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
 - LLM : `app/llm/` (provider, registry). Les nouveaux moteurs obtiennent leur LLM par
   `registry.get_provider(<moteur>)`. Xeer reste sur son appel OpenAI de `rag.py`
   (`LLM_PROVIDER_XEER=current` uniquement). Serveur Qwen/vLLM : `deploy/vllm/`.
+- Moteur Droit (phase 3) : `app/engines/law_engine.py`, recherche `app/rag/`, ingestion
+  `python -m app.ingest.law` (CLI, pas d'UI). Corpus `djibouti_law` = tables `legal_*`
+  (PostgreSQL + pgvector, migration 0003), jamais ChromaDB. Désactivé par défaut
+  (`LAW_ENGINE_ENABLED=0`). Extension `vector` installée par `deploy/gcp/enable-pgvector.sh`.
+  Détails : `docs/LAW_ENGINE.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 
