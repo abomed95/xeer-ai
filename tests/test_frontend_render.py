@@ -138,3 +138,29 @@ def test_case_documents_organisation_et_page_organisation():
     for route in ("/api/org/documents", "/api/org/members", "/api/org/invitations",
                   "/api/audit-logs"):
         assert route in org
+
+
+def test_rendu_analyse_de_contrat():
+    """Phase 7 : « présent dans le contrat » et « suggestions de l'IA » séparés ; tout échappé."""
+    analysis = {"status": "partial", "result": {
+        "document": {"title": "Contrat <fictif>"},
+        "found": {"parties": [{"name": "Alpha", "role": "Client", "quote": "la société Alpha",
+                               "chunk_index": 0, "page": 1}],
+                  "obligations": [], "clauses": [],
+                  "deadlines": [{"label": "Fin", "date_text": "31 décembre 2027",
+                                 "date_iso": "2027-12-31", "quote": "prend fin le 31 décembre 2027",
+                                 "chunk_index": 2, "page": 2}]},
+        "suggestions": [{"topic": "clause_absente", "text": "Pas de pénalités <b>.",
+                         "quote": None}],
+        "limits": ["Limite fictive."], "notice": "Outil d'aide à la recherche."}}
+    html = _js(f"R.renderContractAnalysis({json.dumps(analysis)})")
+    found = html.index("Présent dans le contrat")
+    sugg = html.index("Suggestions de l'IA")
+    assert found < sugg
+    assert "« la société Alpha »" in html and "extrait 1, p. 1" in html
+    assert "31 décembre 2027" in html and "Analyse partielle" in html
+    assert html.count("Suggestion de l'IA</span>") == 1
+    assert "Pas de pénalités &lt;b&gt;." in html and "Contrat &lt;fictif&gt;" in html
+    assert "Aucun élément vérifié." in html   # obligations vides : rien d'inventé
+    org = (FRONTEND / "org.html").read_text(encoding="utf-8")
+    assert "/api/org/analyses/" in org and "renderContractAnalysis" in org

@@ -15,7 +15,7 @@ ACTIONS = frozenset({
     "login", "login_failed", "consultation", "import", "export", "download", "delete",
     "role_change", "member_added", "member_removed", "invitation_created",
     "invitation_revoked", "invitation_accepted", "organization_created",
-    "organization_updated",
+    "organization_updated", "contract_analysis",
 })
 # Actions qu'un client peut déclarer lui-même (export fait dans le navigateur).
 CLIENT_ACTIONS = frozenset({"export"})

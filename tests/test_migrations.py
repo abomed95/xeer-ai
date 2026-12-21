@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0006_organizations"
+HEAD = "0007_contract_analyses"
 
 
 def _tables(db_path):
@@ -356,6 +356,45 @@ def test_postgresql_0006_rls_documents_prives():
         engine.dispose()
         assert not (tables | {"organizations", "audit_logs"}) & set(
             inspect(engine).get_table_names())
+        migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.skipif(not os.environ.get("XEER_TEST_PG_URL"),
+                    reason="XEER_TEST_PG_URL non défini (base PostgreSQL jetable)")
+def test_postgresql_0007_analyses_de_contrats():
+    """0007 : table contract_analyses sous RLS forcée ; downgrade sans toucher à 0006."""
+    from sqlalchemy import create_engine, inspect, text
+
+    url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+    try:
+        migrate.upgrade("head", url=url)
+        with engine.begin() as conn:
+            assert conn.execute(text(
+                "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+                "WHERE relname = 'contract_analyses'")).scalar() is True
+            org = conn.execute(text("INSERT INTO organizations (name, slug, created_at) "
+                                    "VALUES ('A', 'a', 'x') RETURNING id")).scalar()
+            conn.execute(text("SELECT set_config('app.current_org', :o, true)"), {"o": str(org)})
+            doc = conn.execute(text(
+                "INSERT INTO org_documents (organization_id, title, original_filename, "
+                "file_format, checksum, storage_key, size, uploaded_by) VALUES "
+                "(:o, 't', 'f.txt', 'txt', 'c', 'k', 1, 'x') RETURNING id"), {"o": org}).scalar()
+            conn.execute(text(
+                "INSERT INTO contract_analyses (organization_id, document_id, status, result, "
+                "created_by) VALUES (:o, :d, 'done', '{}'::jsonb, 'x')"), {"o": org, "d": doc})
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT count(*) FROM contract_analyses")).scalar() == 0
+        migrate.downgrade("0006_organizations", url=url)
+        engine.dispose()
+        tables = set(inspect(engine).get_table_names())
+        assert "contract_analyses" not in tables and "org_documents" in tables
         migrate.upgrade("head", url=url)
         assert migrate.current_revision(url) == HEAD
     finally:

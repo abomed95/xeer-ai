@@ -110,6 +110,14 @@ LLM_FALLBACK_COMPARISON = os.getenv("LLM_FALLBACK_COMPARISON", LLM_FALLBACK_LAW)
 # Mode « thinking » de Qwen : coupé pour les réponses RAG (coût et latence),
 # activable pour la synthèse du mode comparatif.
 LLM_THINKING_COMPARISON = os.getenv("LLM_THINKING_COMPARISON", "0") == "1"
+# Analyse de contrats (phase 7) : documents CLIENTS. Qwen auto-hébergé par
+# défaut et AUCUN secours par défaut (pas d'héritage de LLM_FALLBACK_LAW) :
+# un contrat ne part jamais vers un service tiers sans décision explicite.
+LLM_PROVIDER_CONTRACTS = os.getenv("LLM_PROVIDER_CONTRACTS", "vllm").strip()
+LLM_FALLBACK_CONTRACTS = os.getenv("LLM_FALLBACK_CONTRACTS", "").strip()
+# Découpage : sections de texte envoyées au LLM (une requête chacune), au plus N.
+CONTRACT_SECTION_CHARS = int(os.getenv("CONTRACT_SECTION_CHARS", "12000"))
+CONTRACT_MAX_SECTIONS = int(os.getenv("CONTRACT_MAX_SECTIONS", "8"))
 
 # Serveur vLLM (compatible OpenAI). VLLM_BASE_URL se termine par /v1.
 VLLM_BASE_URL = os.getenv("VLLM_BASE_URL", "").strip()
@@ -214,13 +222,13 @@ ORG_PLANS = {
     "organization": {
         "name": "Organisation",
         "features": {"law_engine": True, "comparison": True, "org_documents": True,
-                     "audit_logs": True},
+                     "audit_logs": True, "contract_analysis": True},
         "monthly_quota": None,
     },
     "organization_research": {
         "name": "Organisation — recherche",
         "features": {"law_engine": True, "comparison": True, "org_documents": False,
-                     "audit_logs": True},
+                     "audit_logs": True, "contract_analysis": False},
         "monthly_quota": None,
     },
 }
