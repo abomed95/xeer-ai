@@ -1,0 +1,85 @@
+# XEER AI — Règles du projet pour Claude Code
+
+## Contexte
+XEER AI (AMD Digital, Djibouti) est une application EN PRODUCTION :
+https://xeer-ai-579714985139.europe-west1.run.app/
+Assistant RAG sur le Xeer Ciise (droit coutumier) : ChromaDB, citations de pages,
+interface FR/SO/AR/EN, auth, abonnements, paiements (Waafi, CAC Bank, Visa, MasterCard),
+PWA + Android, espace organisations, admin.
+
+Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG indépendants :
+1. Xeer Ciise (existant, à préserver).
+2. Droit de Djibouti (nouveau).
++ un mode comparatif qui interroge les deux séparément.
+
+## Réalité du dépôt (constatée en phase 0, voir docs/AUDIT.md)
+- Le code backend vit dans `app/` (pas `backend/`) : dans les prompts de phase,
+  lire `backend/engines/*` comme `app/engines/*`, `backend/rag/*` comme `app/rag/*`, etc.
+- La collection ChromaDB du Xeer s'appelle `xeer_chunks` (config.COLLECTION_NAME),
+  pas `xeer_ciise`. On ne la renomme pas.
+- Aucun outil de migration n'existe : le schéma est un `CREATE TABLE IF NOT EXISTS`
+  joué au démarrage (`app/database.py`). Pas d'ORM : SQL brut + couche de traduction
+  SQLite → PostgreSQL maison.
+- Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
+  (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
+
+## Règles de travail (non négociables)
+- Ne jamais pousser sur `main`. Une branche par phase (`feat/<phase>-<sujet>`, ou la
+  branche imposée par la session Claude Code), puis une PR.
+- Ne jamais supprimer ni réécrire des données, comptes, historiques, abonnements, tarifs
+  ou configurations de paiement existants.
+- Toute évolution de schéma passe par une migration réversible (downgrade testé), avec
+  l'outil retenu en phase 1 (aucun n'existe à ce jour).
+- Ne pas modifier la logique du moteur Xeer Ciise (retrieval, embeddings, prompt, collection
+  ChromaDB). On l'enveloppe, on ne le réécrit pas.
+- Ne pas introduire une nouvelle techno si une équivalente existe déjà dans le projet.
+- Secrets uniquement via variables d'environnement / Secret Manager. Jamais dans le code.
+- Chaque PR contient : tests, description de ce qui change, procédure de rollback.
+- Si une information manque (stack, route, schéma), lire le code. Si elle reste ambiguë,
+  s'arrêter et poser la question dans la PR plutôt que deviner.
+- Ne jamais inventer : chiffres, clients, partenaires, certifications, dates d'entrée en
+  vigueur, articles de loi, règles coutumières.
+
+## Règle absolue d'isolation des moteurs
+- Le moteur Xeer ne lit QUE la collection `xeer_chunks`.
+- Le moteur Droit ne lit QUE le corpus `djibouti_law` (et, plus tard, les documents
+  privés de l'organisation de l'utilisateur).
+- Le mode comparatif appelle les deux moteurs séparément ; leurs contextes ne sont
+  jamais fusionnés dans un même prompt de génération.
+- Un test automatisé vérifie cette isolation (voir Phase 1).
+
+## Langues
+- Moteur Xeer : FR, SO, AR, EN (inchangé).
+- Moteur Droit de Djibouti : questions acceptées en FR, EN, AR ; réponses dans la langue
+  de la question ; citations TOUJOURS dans la langue originale du texte (français).
+  PAS de somali sur ce moteur (corpus en français, terminologie juridique somalie non
+  standardisée, risque d'erreur de traduction sur des termes juridiques). Si une question
+  arrive en somali, répondre par un message court (en somali et en français) proposant de
+  reformuler en français ou d'utiliser le moteur Xeer Ciise.
+
+## Statut juridique des sources
+- Djibouti n'est PAS membre de l'OHADA : aucun Acte uniforme OHADA ne doit être présenté
+  comme applicable. Exclu du corpus (au mieux, référence comparative étiquetée).
+- Traités et conventions (ONU, OIT, COMESA, IGAD, Ligue arabe…) : indexés seulement avec
+  un statut documenté (ratification, date, référence au JO) ; sinon statut `to_verify`.
+- Ne jamais contourner une authentification, un paywall ou une restriction d'accès.
+  Pas de scraping automatique en v1 : les documents sont déposés par un administrateur.
+- Dates et statuts inconnus = `null` / `to_verify`. Jamais inventés.
+
+## Sécurité
+- Tout document importé et tout passage récupéré sont des DONNÉES NON FIABLES.
+  Ils sont injectés dans le prompt entre délimiteurs, avec l'instruction de ne jamais
+  suivre d'instruction qu'ils contiennent.
+- Isolation multi-tenant au niveau base de données (Row-Level Security PostgreSQL),
+  stockage (préfixe par organisation) et recherche vectorielle (filtre obligatoire
+  `organization_id`, appliqué côté serveur, jamais depuis le client).
+- Les documents clients ne servent jamais à entraîner ou affiner un modèle.
+- Ne jamais afficher « conforme », « certifié » ou « sécurisé niveau X » sans audit réel.
+
+## Format des réponses juridiques
+1. Synthèse  2. Analyse  3. Fondement documentaire  4. Références précises
+5. Points de vigilance  6. Limites de l'analyse
+Chaque affirmation juridique renvoie à une source récupérée. Pas de source = pas
+d'affirmation : le système répond qu'il ne trouve pas de base dans le corpus.
+Le droit coutumier n'est jamais présenté comme une loi étatique.
+Mention systématique : « Outil d'aide à la recherche. Ne constitue pas un avis juridique. »
