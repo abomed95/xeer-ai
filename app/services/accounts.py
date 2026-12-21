@@ -67,7 +67,8 @@ def questions_used_this_month(user_id: int) -> int:
     month_prefix = datetime.now(timezone.utc).strftime("%Y-%m")
     with get_db() as db:
         row = db.execute(
-            "SELECT COUNT(*) AS n FROM questions_log "
+            # Unités de quota : une question comparative vaut 3 (llm_calls).
+            "SELECT COALESCE(SUM(llm_calls), 0) AS n FROM questions_log "
             "WHERE user_id = ? AND created_at LIKE ?",
             (user_id, f"{month_prefix}%"),
         ).fetchone()
@@ -78,21 +79,32 @@ def questions_used_today(user_id: int) -> int:
     day_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     with get_db() as db:
         row = db.execute(
-            "SELECT COUNT(*) AS n FROM questions_log "
+            "SELECT COALESCE(SUM(llm_calls), 0) AS n FROM questions_log "
             "WHERE user_id = ? AND created_at LIKE ?",
             (user_id, f"{day_prefix}%"),
         ).fetchone()
     return row["n"]
 
 
-def log_question(user_id: int, question: str) -> int:
-    """Enregistre une question et renvoie l'identifiant de la ligne."""
+def log_question(user_id: int, question: str, llm_calls: int = 1) -> int:
+    """Enregistre une question et renvoie l'identifiant de la ligne.
+
+    `llm_calls` : poids de la question dans le quota (1 ; 3 en mode comparatif).
+    """
     with get_db() as db:
         cursor = db.execute(
-            "INSERT INTO questions_log (user_id, question, created_at) VALUES (?, ?, ?)",
-            (user_id, question[:500], utcnow()),
+            "INSERT INTO questions_log (user_id, question, created_at, llm_calls) "
+            "VALUES (?, ?, ?, ?)",
+            (user_id, question[:500], utcnow(), llm_calls),
         )
     return cursor.lastrowid
+
+
+def set_question_weight(log_id: int, llm_calls: int) -> None:
+    """Ajuste le poids réservé au nombre d'appels réellement effectués (≥ 1)."""
+    with get_db() as db:
+        db.execute("UPDATE questions_log SET llm_calls = ? WHERE id = ?",
+                   (max(1, llm_calls), log_id))
 
 
 def release_question(log_id: int) -> None:
@@ -109,7 +121,7 @@ def usage_by_user(user_ids: list[int]) -> dict[int, int]:
     placeholders = ", ".join("?" for _ in user_ids)
     with get_db() as db:
         rows = db.execute(
-            f"SELECT user_id, COUNT(*) AS n FROM questions_log "
+            f"SELECT user_id, COALESCE(SUM(llm_calls), 0) AS n FROM questions_log "
             f"WHERE user_id IN ({placeholders}) AND created_at LIKE ? "
             f"GROUP BY user_id",
             (*user_ids, f"{month_prefix}%"),

@@ -137,6 +137,10 @@ def build_user_prompt(question: str, refs: list[SourceRef]) -> str:
             f"</passages>\n\nRéponds en respectant le format et les règles de citation.")
 
 
+def _iso(value) -> str | None:
+    return value.isoformat() if hasattr(value, "isoformat") else (str(value) if value else None)
+
+
 class LawEngine(Engine):
     name = "law"
     label = "Droit de Djibouti"
@@ -177,6 +181,13 @@ class LawEngine(Engine):
                 "document_id": r["document_slug"],
                 "document_title": r["document_title"],
                 "official_reference": r["official_reference"],
+                "document_type": r["document_type"],
+                "issuing_authority": r.get("issuing_authority"),
+                # Dates connues seulement (jamais déduites) : None sinon.
+                "publication_date": _iso(r.get("publication_date")),
+                "effective_from": _iso(r.get("effective_from")),
+                "version_id": r["version_id"],
+                "file_format": r.get("file_format"),
                 "legal_status": r["legal_status"],
                 "amended_by": r.get("amended_by"),
                 "source_file": r["source_file"],

@@ -41,3 +41,21 @@ def law_chat(
             detail=f"Cette route interroge le moteur « law », pas « {payload.engine} ».",
         )
     return chat_flow.ask(user, payload, "law")
+
+
+@router.post("/comparison/chat", response_model=AskResponse)
+def comparison_chat(
+    payload: AskRequest,
+    user: dict = Depends(rate_limit_user("ask", limit=20, window_seconds=60)),
+):
+    """Mode comparatif : Xeer et Droit interrogés séparément, puis synthèse.
+
+    3 appels LLM, décomptés comme 3 questions dans le quota. 501 tant que le
+    moteur Droit n'est pas activé (la comparaison en dépend).
+    """
+    if payload.engine not in (None, "comparison"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cette route interroge le « mode comparatif », pas « {payload.engine} ».",
+        )
+    return chat_flow.ask(user, payload, "comparison")

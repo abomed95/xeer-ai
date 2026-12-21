@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.deps import get_current_user
+from app.engines.comparison_engine import readable, split_blocks
 from app.ratelimit import rate_limit_user
 from app.schemas import AskRequest, AskResponse, FeedbackRequest
 from app.services import chat_flow, conversations
@@ -31,11 +32,24 @@ def conversation_messages(conv_id: str, user: dict = Depends(get_current_user)):
     conv = conversations.get_conversation(conv_id, user["id"])
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation introuvable.")
+    messages = conversations.get_messages(conv_id)
+    if conv.get("engine") == "comparison":
+        # Réponses comparatives : trois blocs, sources réparties par moteur.
+        # « content » reste un texte lisible pour les clients qui ignorent
+        # « blocks » (anciennes versions de la PWA).
+        for m in messages:
+            parsed = split_blocks(m["content"]) if m["role"] == "assistant" else None
+            if parsed:
+                for b in parsed:
+                    b["answer"] = b.pop("text")
+                    b["sources"] = [s for s in m["sources"] if s.get("engine") == b["engine"]]
+                m["blocks"] = parsed
+                m["content"] = readable(m["content"])
     return {
         "conversation_id": conv_id,
         "title": conv["title"],
         "engine": conv.get("engine", "xeer"),
-        "messages": conversations.get_messages(conv_id),
+        "messages": messages,
     }
 
 

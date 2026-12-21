@@ -75,6 +75,12 @@ if SECRET_KEY_EPHEMERAL:
 # --- RAG / LLM ---
 DB_DIR = os.getenv("XEER_CHROMA_DIR", "chroma_db")
 COLLECTION_NAME = "xeer_chunks"
+# Pages du corpus Xeer affichables depuis une réponse (texte nettoyé, présent
+# dans l'image Docker) et, si ce fichier existe, PDF source pour l'image de la
+# page. data/raw est exclu de l'image (.dockerignore) : en production, sans ce
+# fichier, seule la page texte est proposée.
+XEER_PAGES_DIR = Path(os.getenv("XEER_PAGES_DIR", "data/pages/clean"))
+XEER_SOURCE_PDF = Path(os.getenv("XEER_SOURCE_PDF", "data/raw/Xeer dhaqameed xeer ciise.pdf"))
 EMBED_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # Modèle OpenAI réel utilisé par l'API (doit exister côté OpenAI).
 # `gpt-4o-mini` est un bon défaut : multilingue (somali/arabe/français/anglais),

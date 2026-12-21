@@ -39,6 +39,11 @@ class EngineAnswer:
     citations: list[Passage]
     engine: str
     warnings: list[str] = field(default_factory=list)
+    # Appels LLM réellement effectués, quand le moteur les compte (mode
+    # comparatif) : sert à ajuster le poids réservé dans le quota.
+    llm_calls: int | None = None
+    # Mode comparatif : un bloc par analyse (engine, title, text, citations).
+    blocks: list[dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +69,8 @@ class Engine(ABC):
     # Clés de filtre acceptées par retrieve() ; toute autre est refusée plutôt
     # qu'ignorée en silence.
     supported_filters: frozenset[str] = frozenset({"collection"})
+    # Poids réservé dans le quota pour une question (appels LLM prévus).
+    llm_calls: int = 1
 
     def check_collection(self, collection: str) -> None:
         if collection not in self.collections:

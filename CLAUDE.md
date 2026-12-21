@@ -38,6 +38,12 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   CLI/worker `app/ingest/pipeline.py`, file `app/ingest/worker.py` (Cloud Run Job sur le staging),
   filtre anti-injection `app/safety/injection_filter.py` (pas `app/security/` : `app/security.py`
   existe déjà). Migration 0004. PDF : pypdfium2 (PyMuPDF est AGPL, hors du service).
+- Consultation et mode comparatif (phase 5) : `frontend/app.html` (3 cartes, moteur affiché
+  en permanence, charte `assets/theme.css`, rendu `assets/render.js`), `app/engines/comparison_engine.py`
+  (Xeer et Droit en parallèle SANS historique, 3e appel sur les deux réponses finales seulement),
+  `POST /api/comparison/chat`, quota pondéré par `questions_log.llm_calls` (migration 0005 : 3 en
+  comparatif). Sources ouvrables : `app/routers/sources.py` (`/api/sources/...`, corpus publié uniquement).
+  Détails : `docs/COMPARISON.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

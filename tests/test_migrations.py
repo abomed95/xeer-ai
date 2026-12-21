@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0004_legal_library"
+HEAD = "0005_questions_llm_calls"
 
 
 def _tables(db_path):
@@ -111,6 +111,31 @@ def test_reprise_d_une_base_d_avant_alembic(sqlite_url):
     assert _counts(path) == {"users": 1, "conversations": 1, "messages": 1, "payments": 1}
     with sqlite3.connect(path) as conn:
         assert conn.execute("SELECT engine FROM conversations WHERE id='c1'").fetchone()[0] == "xeer"
+
+
+def test_0005_poids_des_questions(sqlite_url):
+    """0005 : llm_calls vaut 1 pour l'existant ; downgrade sans perte de lignes."""
+    url, path = sqlite_url
+    migrate.upgrade("0004_legal_library", url=url)
+    _seed(path)
+    with sqlite3.connect(path) as conn:
+        conn.execute("INSERT INTO questions_log (user_id, question, created_at) "
+                     "VALUES (1, 'q', '2026-01-01')")
+    migrate.upgrade("head", url=url)
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT llm_calls FROM questions_log").fetchone()[0] == 1
+        # Requête exacte de l'ancien log_question : toujours valide.
+        conn.execute("INSERT INTO questions_log (user_id, question, created_at) "
+                     "VALUES (1, 'q2', '2026-01-02')")
+        conn.execute("INSERT INTO questions_log (user_id, question, created_at, llm_calls) "
+                     "VALUES (1, 'q3', '2026-01-03', 3)")
+        assert conn.execute("SELECT SUM(llm_calls) FROM questions_log").fetchone()[0] == 5
+    migrate.downgrade("0004_legal_library", url=url)
+    assert "llm_calls" not in _columns(path, "questions_log")
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM questions_log").fetchone()[0] == 3
+    migrate.upgrade("head", url=url)
+    assert migrate.current_revision(url) == HEAD
 
 
 def test_ancien_code_compatible_avec_le_nouveau_schema(sqlite_url):

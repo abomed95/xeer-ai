@@ -159,6 +159,7 @@ def _details(db, ids: list[int], qvec: str, model: str) -> dict[int, dict]:
         "a.breadcrumb, a.text, a.page_number, a.page_end, a.legal_status, a.effective_from, "
         "a.effective_to, a.amendment_references, a.version_id, d.document_id AS document_slug, "
         "d.title AS document_title, d.official_reference, d.document_type, v.source_file, "
+        "d.issuing_authority, d.publication_date, v.file_format, "
         # Actes modificatifs enregistrés (phase 4) : « modifié / abrogé par … ».
         "(SELECT string_agg(md.title || COALESCE(', art. ' || m.amending_article_number, ''), "
         " ' ; ' ORDER BY m.id) FROM legal_amendments m "

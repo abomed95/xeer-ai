@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from app import config, database
 from app.database import get_db, init_db, utcnow
 from app.logging_config import setup_logging
-from app.routers import admin, auth, billing, chat, engines, library
+from app.routers import admin, auth, billing, chat, engines, library, sources
 from app.security import hash_password
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -97,6 +97,7 @@ app.include_router(engines.router)
 app.include_router(billing.router)
 app.include_router(admin.router)
 app.include_router(library.router)
+app.include_router(sources.router)
 
 
 def seed_admin():

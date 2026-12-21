@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#06111f",
-  "theme_color": "#0c1728",
+  "background_color": "#101B2D",
+  "theme_color": "#101B2D",
   "lang": "fr",
   "categories": ["education", "books", "reference"],
   "icons": [
