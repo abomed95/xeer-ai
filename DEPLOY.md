@@ -387,3 +387,17 @@ gcloud run services update-traffic xeer-ai --region=europe-west1 --to-tags=pdf=1
 
 Le montage impose l'environnement d'exécution **gen2** (volumes Cloud Storage). Retour arrière :
 `rollback.sh`, puis `--remove-volume-mount`, `--remove-volume`, `--remove-env-vars=XEER_SOURCE_PDF`.
+
+## 16. Documents privés d'organisation — `org-docs-key.sh`
+
+Clé maîtresse AES des documents privés (phase 6), créée **une seule fois** dans Secret Manager :
+
+```bash
+./deploy/gcp/org-docs-key.sh --apply                  # staging, puis STAGING_ORG_DOCUMENTS="1"
+./deploy/gcp/org-docs-key.sh --production --apply     # révision SANS trafic, tag « orgdocs »
+```
+
+Perdre ou remplacer ce secret rend illisibles les documents déjà importés : ne jamais le supprimer.
+Au démarrage, un avertissement signale un rôle PostgreSQL SUPERUSER ou BYPASSRLS (RLS contournée).
+Détails, limites et rollback : `docs/MULTITENANT.md`.
+

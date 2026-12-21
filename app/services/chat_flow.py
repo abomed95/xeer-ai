@@ -15,6 +15,7 @@ from app.engines.orchestrator import orchestrator
 from app.schemas import AnswerBlock, AskRequest, AskResponse, SourceItem
 from app.services import conversations, rag
 from app.services.accounts import (
+    effective_plan,
     log_question,
     questions_used_this_month,
     questions_used_today,
@@ -50,9 +51,51 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
     # (vérifier puis consommer laissait une fenêtre entre les deux).
     # Poids réservé : 1, ou 3 pour le mode comparatif (3 appels LLM).
     weight = max(1, getattr(engine, "llm_calls", 1))
+
+    # Phase 6 : rôle et organisation lus en base (jamais fournis par le client).
+    from app import permissions
+
+    member = permissions.membership(user)
+    if member is not None and not permissions.is_super_admin(user):
+        if member.status != "active":
+            raise HTTPException(status_code=403, detail="Organisation suspendue.")
+        if not permissions.org_allows(member, "chat.ask"):
+            raise HTTPException(status_code=403,
+                                detail="Votre rôle (lecture seule) ne permet pas de poser "
+                                       "de question.")
+    include_org = bool(payload.include_org_documents)
+    if include_org:
+        if engine.name != "law":
+            raise HTTPException(status_code=400,
+                                detail="Les documents de l'organisation ne s'interrogent "
+                                       "qu'avec le moteur Droit de Djibouti.")
+        if member is None or not permissions.org_allows(member, "org.documents.search"):
+            raise HTTPException(status_code=403,
+                                detail="Documents de l'organisation non accessibles avec "
+                                       "votre compte.")
+
     quota = quota_for(user)
+    if (member is not None and member.status == "active"
+            and effective_plan(user) != "organization"):
+        # Compte entré par invitation (plan individuel gratuit, p. ex.) : c'est
+        # l'organisation qui le couvre. Plafond = quota PARTAGÉ de l'organisation
+        # (vérifié ci-dessous) ; aucun plafond individuel. Les comptes au plan
+        # « organization » gardent leur quota individuel (custom_quota) inchangé.
+        quota = None
     reservation = log_question(user["id"], question, weight)
     used = questions_used_this_month(user["id"])
+    if member is not None and member.monthly_quota is not None:
+        from app.orgs.service import org_questions_used_this_month
+
+        org_used = org_questions_used_this_month(member.organization_id)
+        if org_used > member.monthly_quota:
+            release_question(reservation)
+            raise HTTPException(
+                status_code=402,
+                detail=(f"Quota mensuel de votre organisation atteint "
+                        f"({member.monthly_quota} questions). Contactez l'administrateur "
+                        "de votre organisation."),
+            )
     if quota is not None and used > quota:
         release_question(reservation)
         if weight > 1:
@@ -103,7 +146,10 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
 
         history = conversations.history_for_llm(conv_id, config.MAX_HISTORY_MESSAGES)
         result = engine.answer(
-            question, history, UserContext(user_id=user["id"], top_k=payload.top_k)
+            question, history,
+            UserContext(user_id=user["id"], top_k=payload.top_k,
+                        organization_id=member.organization_id if member else None,
+                        include_org_documents=include_org),
         )
     except HTTPException:
         release_question(reservation)
@@ -142,6 +188,14 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
     )
 
     from app.engines.comparison_engine import readable
+    from app.services import audit
+
+    # Journal : identifiants seulement, jamais le texte de la question.
+    audit.record("consultation", user=user,
+                 organization_id=member.organization_id if member else None,
+                 org_from_user=False, target_type="conversation", target_id=conv_id,
+                 details={"engine": engine.name, "message_id": message_id,
+                          "include_org_documents": include_org})
 
     return AskResponse(
         conversation_id=conv_id,
@@ -157,7 +211,7 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
 
 
 def _engine_of(p) -> str:
-    return "law" if p.collection == "djibouti_law" else "xeer"
+    return "law" if p.collection in ("djibouti_law", "org_documents") else "xeer"
 
 
 def source_item(p, engine: str | None = None) -> SourceItem:
@@ -191,5 +245,7 @@ def source_item(p, engine: str | None = None) -> SourceItem:
         effective_from=meta.get("effective_from"),
         version_id=meta.get("version_id"),
         article_id=article_id,
-        viewer=source_viewer.can_view(engine, page, meta.get("file_format")),
+        viewer=(False if p.collection == "org_documents"
+                else source_viewer.can_view(engine, page, meta.get("file_format"))),
+        organization_document_id=meta.get("organization_document_id"),
     )

@@ -27,3 +27,7 @@ sentence-transformers==6.3.0
 pypdfium2==5.16.0
 pytesseract==0.3.13
 pillow==12.3.0
+
+# Espace organisations (phase 6) : chiffrement au repos des documents privés
+# (AES-256-GCM, HKDF). Aucune brique de chiffrement symétrique n'existait.
+cryptography==50.0.1

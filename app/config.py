@@ -203,6 +203,40 @@ PLANS = {
         "quota": None,
     },
 }
+# Offres ORGANISATION (phase 6) : configuration seulement. Aucune n'a de prix
+# ici (devis, fixé hors application) et aucune ne touche aux tarifs ni aux
+# intégrations de paiement ci-dessus. `features` = drapeaux vérifiés côté
+# serveur ; `monthly_quota` = quota mensuel PARTAGÉ par défaut de
+# l'organisation (None = aucun plafond d'organisation ; le super_admin peut en
+# fixer un par organisation). Surcharge possible par XEER_ORG_PLANS_JSON.
+ORG_PLANS = {
+    # Offre historique (comptes « organization ») : comportement inchangé.
+    "organization": {
+        "name": "Organisation",
+        "features": {"law_engine": True, "comparison": True, "org_documents": True,
+                     "audit_logs": True},
+        "monthly_quota": None,
+    },
+    "organization_research": {
+        "name": "Organisation — recherche",
+        "features": {"law_engine": True, "comparison": True, "org_documents": False,
+                     "audit_logs": True},
+        "monthly_quota": None,
+    },
+}
+if os.getenv("XEER_ORG_PLANS_JSON"):
+    import json as _json
+
+    ORG_PLANS = _json.loads(os.environ["XEER_ORG_PLANS_JSON"])
+ORG_INVITATION_DAYS = int(os.getenv("XEER_ORG_INVITATION_DAYS", "7"))
+# Clé maîtresse (Secret Manager) du chiffrement des documents privés : une clé
+# AES-256 par organisation en est dérivée (HKDF). Vide = documents privés
+# désactivés (503). Format : 32 octets en base64 url-safe.
+ORG_DOCS_ENCRYPTION_KEY = os.getenv("ORG_DOCS_ENCRYPTION_KEY", "")
+ORG_DOCS_KEY_VERSION = int(os.getenv("ORG_DOCS_KEY_VERSION", "1"))
+# Passages de documents privés ajoutés au contexte du moteur Droit (au plus).
+ORG_DOCS_TOP_K = int(os.getenv("ORG_DOCS_TOP_K", "3"))
+
 PREMIUM_PRICE_USD = 10.0
 SUBSCRIPTION_DAYS = 30
 

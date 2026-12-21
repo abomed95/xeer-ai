@@ -244,7 +244,7 @@ class TestIsolation:
         orch = Orchestrator()
         orch.register(XeerEngine())
         orch.register(LawEngine())
-        assert orch.get("law").collections == frozenset({"djibouti_law"})
+        assert orch.get("law").collections == frozenset({"djibouti_law", "org_documents"})
         assert orch.get("xeer").collections == frozenset({config.COLLECTION_NAME})
 
     def test_le_moteur_droit_refuse_la_collection_xeer(self):

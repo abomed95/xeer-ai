@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0005_questions_llm_calls"
+HEAD = "0006_organizations"
 
 
 def _tables(db_path):
@@ -261,3 +261,102 @@ def test_postgresql_0004_bibliotheque():
     finally:
         engine.dispose()
 
+
+
+def test_0006_organisations_reprise_de_l_existant(sqlite_url):
+    """0006 : une organisation par org_name existant (plan organization), INSERT seulement ;
+    users inchangé ; downgrade sans toucher aux comptes."""
+    url, path = sqlite_url
+    migrate.upgrade("0005_questions_llm_calls", url=url)
+    with sqlite3.connect(path) as conn:
+        rows = [(1, "a@x.dj", "organization", "Cabinet Alpha", 500),
+                (2, "b@x.dj", "organization", "  cabinet alpha ", None),
+                (3, "c@x.dj", "organization", "Beta", None),
+                (4, "d@x.dj", "free", "Gamma", None),          # pas au plan organization
+                (5, "e@x.dj", "organization", None, None)]      # sans libellé
+        for uid, email, plan, org, quota in rows:
+            conn.execute("INSERT INTO users (id, email, password_hash, plan, org_name, "
+                         "custom_quota, created_at) VALUES (?, ?, 'x', ?, ?, ?, '2026-01-01')",
+                         (uid, email, plan, org, quota))
+        before = conn.execute("SELECT * FROM users ORDER BY id").fetchall()
+    migrate.upgrade("head", url=url)
+    with sqlite3.connect(path) as conn:
+        orgs = conn.execute("SELECT name, slug, plan_code, monthly_quota FROM organizations "
+                            "ORDER BY id").fetchall()
+        assert orgs == [("Cabinet Alpha", "cabinet-alpha", "organization", None),
+                        ("Beta", "beta", "organization", None)]
+        members = conn.execute("SELECT user_id, role FROM organization_members ORDER BY "
+                               "user_id").fetchall()
+        assert members == [(1, "member"), (2, "member"), (3, "member")]
+        # Aucun compte réécrit (org_name, custom_quota, plan, rôle inchangés).
+        assert conn.execute("SELECT * FROM users ORDER BY id").fetchall() == before
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO organization_members (organization_id, user_id, role, "
+                         "created_at) VALUES (1, 4, 'chef', '2026-01-01')")
+    assert {"organizations", "organization_members", "organization_invitations",
+            "audit_logs"} <= _tables(path)
+    migrate.downgrade("0005_questions_llm_calls", url=url)
+    assert not {"organizations", "organization_members", "organization_invitations",
+                "audit_logs"} & _tables(path)
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT * FROM users ORDER BY id").fetchall() == before
+    migrate.upgrade("head", url=url)
+    assert migrate.current_revision(url) == HEAD
+
+
+@pytest.mark.skipif(not os.environ.get("XEER_TEST_PG_URL"),
+                    reason="XEER_TEST_PG_URL non défini (base PostgreSQL jetable)")
+def test_postgresql_0006_rls_documents_prives():
+    """0006 : RLS activée ET forcée ; sans contexte d'organisation, rien n'est visible
+    ni insérable ; avec contexte, seulement l'organisation posée."""
+    from sqlalchemy import create_engine, inspect, text
+
+    url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+    tables = {"org_documents", "org_files", "document_chunks"}
+    try:
+        migrate.upgrade("head", url=url)
+        with engine.begin() as conn:
+            rls = dict(conn.execute(text(
+                "SELECT relname, relrowsecurity AND relforcerowsecurity FROM pg_class "
+                "WHERE relname IN ('org_documents', 'org_files', 'document_chunks')")).all())
+            assert rls == {t: True for t in tables}
+            a = conn.execute(text("INSERT INTO organizations (name, slug, created_at) "
+                                  "VALUES ('A', 'a', 'x') RETURNING id")).scalar()
+            b = conn.execute(text("INSERT INTO organizations (name, slug, created_at) "
+                                  "VALUES ('B', 'b', 'x') RETURNING id")).scalar()
+
+        def insert_doc(conn, org, key):
+            return conn.execute(text(
+                "INSERT INTO org_documents (organization_id, title, original_filename, "
+                "file_format, checksum, storage_key, size, uploaded_by) VALUES "
+                "(:o, 't', 'f.txt', 'txt', :k, :k, 1, 'x') RETURNING id"), {"o": org, "k": key}
+            ).scalar()
+
+        # Sans contexte : insertion refusée.
+        with pytest.raises(Exception), engine.begin() as conn:
+            insert_doc(conn, a, "k0")
+        with engine.begin() as conn:
+            conn.execute(text("SELECT set_config('app.current_org', :o, true)"), {"o": str(a)})
+            insert_doc(conn, a, "ka")
+            # Contexte A : écrire pour B est refusé (WITH CHECK).
+            with pytest.raises(Exception), conn.begin_nested():
+                insert_doc(conn, b, "kb")
+        with engine.begin() as conn:
+            conn.execute(text("SELECT set_config('app.current_org', :o, true)"), {"o": str(b)})
+            insert_doc(conn, b, "kb")
+            assert conn.execute(text("SELECT storage_key FROM org_documents")).scalars().all() \
+                == ["kb"]
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT count(*) FROM org_documents")).scalar() == 0
+        migrate.downgrade("0005_questions_llm_calls", url=url)
+        engine.dispose()
+        assert not (tables | {"organizations", "audit_logs"}) & set(
+            inspect(engine).get_table_names())
+        migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
+    finally:
+        engine.dispose()

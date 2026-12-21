@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from app import config, database
 from app.database import get_db, init_db, utcnow
 from app.logging_config import setup_logging
-from app.routers import admin, auth, billing, chat, engines, library, sources
+from app.routers import admin, auth, billing, chat, engines, library, orgs, sources
 from app.security import hash_password
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -98,6 +98,7 @@ app.include_router(billing.router)
 app.include_router(admin.router)
 app.include_router(library.router)
 app.include_router(sources.router)
+app.include_router(orgs.router)
 
 
 def seed_admin():
@@ -146,6 +147,13 @@ def startup():
     init_db()
     seed_admin()
     log.info("Base de données prête", extra={"backend": database.backend_name()})
+    # Documents privés (phase 6) : la RLS ne protège rien si le rôle de base de
+    # données de l'application est superutilisateur ou BYPASSRLS.
+    from app.orgs import documents as org_documents
+
+    rls_warning = org_documents.rls_warning()
+    if rls_warning:
+        log.warning(rls_warning)
 
     # Préchauffage du moteur RAG dans un fil séparé : le serveur répond
     # immédiatement (le health check ne doit pas attendre), et le premier client

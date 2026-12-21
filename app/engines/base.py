@@ -53,6 +53,10 @@ class UserContext:
     user_id: int | None = None
     top_k: int = 5
     organization_id: int | None = None
+    # Phase 6 : « inclure les documents de mon organisation » (moteur Droit
+    # seulement). organization_id vient TOUJOURS de l'appartenance lue en base
+    # par chat_flow, jamais d'un paramètre client.
+    include_org_documents: bool = False
 
 
 class Engine(ABC):

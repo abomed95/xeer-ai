@@ -61,6 +61,13 @@ if [[ "${STAGING_LAW_ENGINE_ENABLED:-0}" == "1" ]]; then
   note "Moteur Droit activé sur le staging (LLM : $LLM_URL, secours OpenAI coupé pour l'évaluation)"
 fi
 
+# Documents privés d'organisation (phase 6) : clé de chiffrement depuis Secret
+# Manager (créée par org-docs-key.sh, jamais régénérée ici).
+if [[ "${STAGING_ORG_DOCUMENTS:-0}" == "1" ]]; then
+  LAW_SECRETS+=",ORG_DOCS_ENCRYPTION_KEY=xeer-staging-org-docs-key:latest"
+  note "Documents privés d'organisation activés sur le staging"
+fi
+
 # Bibliothèque juridique (phase 4) : imports exécutés par le Cloud Run Job
 # (law-ingest-job.sh), corrections et métadonnées réindexées dans l'API (bge-m3).
 if [[ "${STAGING_LAW_LIBRARY_ENABLED:-0}" == "1" ]]; then

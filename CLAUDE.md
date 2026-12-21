@@ -44,6 +44,14 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   `POST /api/comparison/chat`, quota pondéré par `questions_log.llm_calls` (migration 0005 : 3 en
   comparatif). Sources ouvrables : `app/routers/sources.py` (`/api/sources/...`, corpus publié uniquement).
   Détails : `docs/COMPARISON.md`.
+- Multi-tenant (phase 6) : migration 0006 (organizations, organization_members,
+  organization_invitations, audit_logs ; org_documents/org_files/document_chunks avec RLS FORCÉE,
+  contexte `app.current_org` posé par `app/orgs/documents.org_scope`). Rôles et permissions :
+  `app/permissions.py` (module unique ; « admin » historique = super_admin). Documents privés :
+  `app/orgs/` (chiffrement AES-GCM `crypto.py`, clé `ORG_DOCS_ENCRYPTION_KEY`), routes
+  `app/routers/orgs.py` (`/api/org/...`, `/api/audit-logs`, `/api/admin/organizations`),
+  page `frontend/org.html`. Offres d'organisation = `config.ORG_PLANS` (sans prix).
+  Détails : `docs/MULTITENANT.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

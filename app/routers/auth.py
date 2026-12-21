@@ -1,8 +1,9 @@
 """Routes d'authentification : inscription, connexion, profil."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.database import get_db, utcnow
 from app.deps import get_current_user
+from app.ratelimit import _client_ip as client_ip
 from app.ratelimit import rate_limit
 from app.schemas import (
     AuthResponse,
@@ -13,6 +14,7 @@ from app.schemas import (
     UserOut,
 )
 from app.security import create_token, hash_password, verify_password
+from app.services import audit
 from app.services.accounts import get_user_by_email, user_out
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -49,10 +51,13 @@ def register(payload: RegisterRequest):
     # Ralentit le bruteforce de mots de passe.
     dependencies=[Depends(rate_limit("login", limit=10, window_seconds=300))],
 )
-def login(payload: LoginRequest):
+def login(payload: LoginRequest, request: Request):
     user = get_user_by_email(payload.email)
     if user is None or not verify_password(payload.password, user["password_hash"]):
+        if user is not None:
+            audit.record("login_failed", user=user, ip=client_ip(request))
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect.")
+    audit.record("login", user=user, ip=client_ip(request))
     return AuthResponse(
         token=create_token(user["id"], user["password_hash"]), user=UserOut(**user_out(user))
     )
