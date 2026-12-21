@@ -20,74 +20,9 @@ from app import config
 # PostgreSQL dès qu'une URL de connexion est fournie.
 IS_POSTGRES = config.DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    email TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    full_name TEXT NOT NULL DEFAULT '',
-    role TEXT NOT NULL DEFAULT 'user',            -- user | admin
-    plan TEXT NOT NULL DEFAULT 'free',            -- free | premium | organization
-    plan_expires_at TEXT,                         -- ISO, NULL = sans expiration
-    org_name TEXT,
-    custom_quota INTEGER,                         -- quota négocié (organisations)
-    created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS questions_log (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL REFERENCES users(id),
-    question TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS payments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL REFERENCES users(id),
-    provider TEXT NOT NULL,                       -- waafi | cacbank | card
-    method TEXT NOT NULL DEFAULT '',              -- ex: visa, mastercard, waafi
-    amount_usd REAL NOT NULL,
-    plan TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',       -- pending | completed | failed
-    reference TEXT NOT NULL UNIQUE,
-    provider_reference TEXT,
-    created_at TEXT NOT NULL,
-    completed_at TEXT
-);
-
-CREATE TABLE IF NOT EXISTS conversations (
-    id TEXT PRIMARY KEY,                          -- UUID
-    user_id INTEGER NOT NULL REFERENCES users(id),
-    title TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-    role TEXT NOT NULL,                           -- user | assistant
-    content TEXT NOT NULL,
-    sources TEXT,                                 -- JSON des sources citées
-    feedback INTEGER,                             -- 1 = 👍, -1 = 👎, NULL = aucun
-    created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS org_leads (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    organization TEXT NOT NULL,
-    message TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'new',           -- new | contacted | closed
-    created_at TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_questions_user ON questions_log(user_id, created_at);
-CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id);
-CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, updated_at);
-CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);
-"""
+# Le schéma est désormais géré par Alembic : voir app/migrate.py et
+# app/migrations/versions/ (0001_baseline reprend à l'identique l'ancien
+# CREATE TABLE IF NOT EXISTS qui vivait ici).
 
 
 def utcnow() -> str:
@@ -104,11 +39,6 @@ def current_month() -> str:
 
 _INSERT_RE = re.compile(r"^\s*INSERT\s", re.IGNORECASE)
 _INSERT_OR_IGNORE_RE = re.compile(r"INSERT\s+OR\s+IGNORE\s+INTO", re.IGNORECASE)
-
-
-def _pg_schema(schema: str) -> str:
-    """Traduit le schéma SQLite en schéma PostgreSQL équivalent."""
-    return schema.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
 
 
 def _translate(sql: str) -> tuple[str, bool]:
@@ -175,9 +105,6 @@ class _PgConnection:
             if pending_row is not None:
                 lastrowid = pending_row.get("id")
         return _PgCursor(cursor, pending_row, lastrowid)
-
-    def executescript(self, script: str):
-        self._connection.cursor().execute(_pg_schema(script))
 
 
 # --------------------------------------------------------------------------
@@ -267,8 +194,18 @@ def get_db():
 
 
 def init_db():
-    with get_db() as db:
-        db.executescript(SCHEMA)
+    """Applique les migrations en attente (Alembic) sur la base configurée.
+
+    Sur une base existante créée avant Alembic, la révision de référence ne
+    recrée rien (IF NOT EXISTS) : elle marque seulement la version. Désactivable
+    par XEER_AUTO_MIGRATE=0, pour appliquer les migrations à la main
+    (`alembic upgrade head`) avant de déployer.
+    """
+    if not config.AUTO_MIGRATE:
+        return
+    from app import migrate
+
+    migrate.upgrade("head")
 
 
 def backend_name() -> str:

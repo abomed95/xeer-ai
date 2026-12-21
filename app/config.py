@@ -44,6 +44,10 @@ DATABASE_PATH = os.getenv("XEER_DATABASE_PATH", "xeer.db")
 # d'instances pour rester sous la limite de la base (25 sur la plus petite
 # instance Cloud SQL).
 DB_POOL_SIZE = max(1, int(os.getenv("XEER_DB_POOL_SIZE", "5")))
+# Migrations de schéma (Alembic) appliquées au démarrage. À 0, elles se lancent
+# à la main (`alembic upgrade head`) : utile pour les jouer sur la base de
+# staging, puis de production, avant de déployer le code qui en dépend.
+AUTO_MIGRATE = os.getenv("XEER_AUTO_MIGRATE", "1") == "1"
 
 # Mode démo : /ask répond sans RAG ni OpenAI (utile pour tester l'app
 # complète sans clé API ni index vectoriel). Auto-activé quand aucune clé

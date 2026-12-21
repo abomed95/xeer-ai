@@ -12,6 +12,10 @@ requests==2.34.2
 # Base de données de production (PostgreSQL ; SQLite sinon) + pool de connexions
 psycopg[binary,pool]==3.3.9
 
+# Migrations de schéma (SQLAlchemy ne sert qu'à Alembic, pas au code métier)
+alembic==1.20.1
+SQLAlchemy==2.1.10
+
 # RAG / IA
 openai==3.50.0
 chromadb==1.5.9

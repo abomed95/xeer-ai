@@ -6,3 +6,7 @@ fastapi==0.162.5
 uvicorn==0.54.0
 python-dotenv==1.2.3
 email-validator==2.3.0
+
+# Migrations de schéma (SQLAlchemy ne sert qu'à Alembic, pas au code métier)
+alembic==1.20.1
+SQLAlchemy==2.1.10
