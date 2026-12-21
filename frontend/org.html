@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Xeer AI — Mon organisation</title>
+  <meta name="theme-color" content="#101B2D" />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("xeer_theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") {
+        t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    body { background: var(--bg); color: var(--text); margin: 0; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 16px; }
+    .head h1 { font-size: 1.3rem; margin: 0; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab[aria-selected="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+    [data-theme="dark"] .tab[aria-selected="true"] { background: var(--gold); color: var(--navy); border-color: var(--gold); }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+    .panel[hidden] { display: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .row .input { flex: 1 1 200px; width: auto; min-width: 0; max-width: 100%; box-sizing: border-box; }
+    .token { font-family: ui-monospace, monospace; font-size: 0.78rem; word-break: break-all;
+      background: var(--bg); border: 1px dashed var(--line); padding: 8px; border-radius: var(--radius); }
+    .scroll { overflow-x: auto; }
+    @media (max-width: 520px) { .hide-sm { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1 id="org-name">Mon organisation</h1>
+        <div class="muted" id="org-meta"></div>
+      </div>
+      <a class="btn btn-sm" href="/app.html">Retour aux consultations</a>
+    </div>
+    <div class="alert" id="alert" role="alert"></div>
+
+    <div class="tabs" role="tablist" id="tabs"></div>
+
+    <section class="panel" id="panel-documents" hidden>
+      <p class="muted">Documents privés de votre organisation, visibles uniquement par ses membres.
+        Ils peuvent être interrogés avec le moteur Droit de Djibouti (case « Inclure les documents de
+        mon organisation »). Ils ne servent jamais à entraîner un modèle.</p>
+      <div class="row" id="upload-row" hidden>
+        <input class="input" id="doc-title" placeholder="Titre du document" maxlength="500" />
+        <input class="input" id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,.html" />
+        <button class="btn btn-primary btn-sm" id="btn-upload" type="button">Importer</button>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Titre</th><th class="hide-sm">Fichier</th><th class="hide-sm">Extraits</th><th>Importé</th><th></th></tr></thead>
+        <tbody id="docs"></tbody></table></div>
+    </section>
+
+    <section class="panel" id="panel-members" hidden>
+      <div class="scroll"><table><thead><tr><th>Membre</th><th>Rôle</th><th class="hide-sm">Depuis</th><th></th></tr></thead>
+        <tbody id="members"></tbody></table></div>
+    </section>
+
+    <section class="panel" id="panel-invitations" hidden>
+      <div class="row">
+        <input class="input" id="inv-email" type="email" placeholder="Email du compte à inviter" />
+        <select class="input" id="inv-role" style="flex:0 1 160px"></select>
+        <button class="btn btn-primary btn-sm" id="btn-invite" type="button">Créer l'invitation</button>
+      </div>
+      <div id="inv-link" hidden>
+        <p class="muted">Lien à transmettre à la personne invitée (affiché une seule fois, valable
+          quelques jours ; la personne doit se connecter avec cet email) :</p>
+        <div class="token" id="inv-token"></div>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Email</th><th>Rôle</th><th class="hide-sm">Expire</th><th>État</th><th></th></tr></thead>
+        <tbody id="invitations"></tbody></table></div>
+    </section>
+
+    <section class="panel" id="panel-audit" hidden>
+      <div class="scroll"><table><thead><tr><th>Date</th><th>Action</th><th class="hide-sm">Auteur</th><th>Cible</th></tr></thead>
+        <tbody id="audit"></tbody></table></div>
+    </section>
+  </div>
+
+  <script src="/assets/api.js"></script>
+  <script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ROLES = { org_admin: "Administrateur", legal_editor: "Éditeur juridique", member: "Membre", read_only: "Lecture seule" };
+  const ACTIONS = { login: "Connexion", login_failed: "Échec de connexion", consultation: "Consultation",
+    import: "Import", export: "Export", download: "Téléchargement", delete: "Suppression",
+    role_change: "Changement de rôle", member_added: "Membre ajouté", member_removed: "Membre retiré",
+    invitation_created: "Invitation créée", invitation_revoked: "Invitation révoquée",
+    invitation_accepted: "Invitation acceptée", organization_created: "Organisation créée",
+    organization_updated: "Organisation modifiée" };
+  let info = null;
+  const can = (p) => (info?.permissions || []).includes(p);
+  const fmt = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
+
+  function alertMsg(text, kind = "error") {
+    const a = $("alert");
+    a.textContent = text;
+    a.className = `alert ${kind} show`;
+  }
+
+  function tabs() {
+    const list = [];
+    if (can("org.documents.list") && info.org_documents_available) list.push(["documents", "Documents"]);
+    if (can("org.members.list")) list.push(["members", "Membres"]);
+    if (can("org.invitations.manage")) list.push(["invitations", "Invitations"]);
+    if (can("org.audit.view")) list.push(["audit", "Journal d'audit"]);
+    const box = $("tabs");
+    box.innerHTML = "";
+    for (const [id, label] of list) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn btn-sm tab"; b.dataset.tab = id; b.textContent = label;
+      b.setAttribute("role", "tab");
+      b.addEventListener("click", () => show(id));
+      box.appendChild(b);
+    }
+    if (list.length) show(list[0][0]);
+    else alertMsg("Aucune rubrique disponible pour votre rôle.", "info");
+  }
+
+  function show(id) {
+    document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+    document.querySelectorAll(".panel").forEach((p) => { p.hidden = p.id !== `panel-${id}`; });
+    ({ documents: loadDocs, members: loadMembers, invitations: loadInvitations, audit: loadAudit })[id]();
+  }
+
+  async function loadDocs() {
+    $("upload-row").hidden = !can("org.documents.upload");
+    const docs = await XeerAPI.request("/api/org/documents");
+    $("docs").innerHTML = docs.length ? docs.map((d) => `<tr>
+      <td>${esc(d.title)}${d.flagged_chunks ? ` <span class="chip">${esc(d.flagged_chunks)} extrait(s) écarté(s) par le filtre</span>` : ""}</td>
+      <td class="hide-sm">${esc(d.original_filename)}</td><td class="hide-sm">${esc(d.chunk_count)}</td>
+      <td>${esc(fmt(d.created_at))}<div class="muted">${esc(d.uploaded_by)}</div></td>
+      <td><button class="btn btn-sm" data-dl="${d.id}" data-name="${esc(d.original_filename)}">Télécharger</button>
+      ${can("org.documents.delete") ? `<button class="btn btn-sm btn-ghost" data-del="${d.id}">Supprimer</button>` : ""}</td></tr>`).join("")
+      : `<tr><td colspan="5" class="muted">Aucun document.</td></tr>`;
+    document.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click", () => download(b.dataset.dl, b.dataset.name)));
+    document.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
+      if (!confirm("Supprimer définitivement ce document et ses extraits ?")) return;
+      try { await XeerAPI.request(`/api/org/documents/${b.dataset.del}`, { method: "DELETE" }); loadDocs(); }
+      catch (e) { alertMsg(e.message); }
+    }));
+  }
+
+  async function download(id, name) {
+    const resp = await fetch(`/api/org/documents/${id}/download`, { headers: { Authorization: `Bearer ${XeerAPI.getToken()}` } });
+    if (!resp.ok) return alertMsg(`Téléchargement impossible (${resp.status}).`);
+    const url = URL.createObjectURL(await resp.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  $("btn-upload").addEventListener("click", async () => {
+    const file = $("doc-file").files[0];
+    const title = $("doc-title").value.trim() || (file && file.name);
+    if (!file) return alertMsg("Choisissez un fichier.");
+    $("btn-upload").disabled = true;
+    try {
+      const resp = await fetch(`/api/org/documents?title=${encodeURIComponent(title)}`, {
+        method: "POST", body: file,
+        headers: { Authorization: `Bearer ${XeerAPI.getToken()}`, "X-Filename": encodeURIComponent(file.name),
+          "Content-Type": "application/octet-stream" },
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Erreur ${resp.status}`);
+      alertMsg(`Document importé : ${data.chunk_count} extrait(s) indexé(s).`, "success");
+      $("doc-file").value = ""; $("doc-title").value = "";
+      loadDocs();
+    } catch (e) { alertMsg(e.message); }
+    finally { $("btn-upload").disabled = false; }
+  });
+
+  async function loadMembers() {
+    const rows = await XeerAPI.request("/api/org/members");
+    const manage = can("org.members.manage");
+    $("members").innerHTML = rows.map((m) => `<tr>
+      <td>${esc(m.full_name || m.email)}<div class="muted">${esc(m.email)}</div></td>
+      <td>${manage ? `<select class="input" data-role="${m.user_id}">${Object.entries(ROLES).map(([k, v]) =>
+        `<option value="${k}"${k === m.role ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>` : esc(ROLES[m.role] || m.role)}</td>
+      <td class="hide-sm">${esc(fmt(m.created_at))}</td>
+      <td>${manage ? `<button class="btn btn-sm btn-ghost" data-rm="${m.user_id}">Retirer</button>` : ""}</td></tr>`).join("");
+    document.querySelectorAll("[data-role]").forEach((s) => s.addEventListener("change", async () => {
+      try { await XeerAPI.request(`/api/org/members/${s.dataset.role}`, { method: "PATCH", body: { role: s.value } }); alertMsg("Rôle modifié.", "success"); }
+      catch (e) { alertMsg(e.message); loadMembers(); }
+    }));
+    document.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", async () => {
+      if (!confirm("Retirer ce membre de l'organisation ? Son compte et son historique sont conservés.")) return;
+      try { await XeerAPI.request(`/api/org/members/${b.dataset.rm}`, { method: "DELETE" }); loadMembers(); }
+      catch (e) { alertMsg(e.message); }
+    }));
+  }
+
+  async function loadInvitations() {
+    $("inv-role").innerHTML = Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === "member" ? " selected" : ""}>${esc(v)}</option>`).join("");
+    const rows = await XeerAPI.request("/api/org/invitations");
+    $("invitations").innerHTML = rows.length ? rows.map((i) => {
+      const state = i.accepted_at ? "Acceptée" : i.revoked_at ? "Révoquée" : new Date(i.expires_at) < new Date() ? "Expirée" : "En attente";
+      return `<tr><td>${esc(i.email)}</td><td>${esc(ROLES[i.role] || i.role)}</td><td class="hide-sm">${esc(fmt(i.expires_at))}</td>
+        <td>${esc(state)}</td><td>${state === "En attente" ? `<button class="btn btn-sm btn-ghost" data-revoke="${i.id}">Révoquer</button>` : ""}</td></tr>`;
+    }).join("") : `<tr><td colspan="5" class="muted">Aucune invitation.</td></tr>`;
+    document.querySelectorAll("[data-revoke]").forEach((b) => b.addEventListener("click", async () => {
+      try { await XeerAPI.request(`/api/org/invitations/${b.dataset.revoke}`, { method: "DELETE" }); loadInvitations(); }
+      catch (e) { alertMsg(e.message); }
+    }));
+  }
+
+  $("btn-invite").addEventListener("click", async () => {
+    try {
+      const inv = await XeerAPI.request("/api/org/invitations", { method: "POST",
+        body: { email: $("inv-email").value.trim(), role: $("inv-role").value } });
+      $("inv-token").textContent = location.origin + inv.accept_path;
+      $("inv-link").hidden = false;
+      $("inv-email").value = "";
+      loadInvitations();
+    } catch (e) { alertMsg(e.message); }
+  });
+
+  async function loadAudit() {
+    const rows = await XeerAPI.request("/api/audit-logs?limit=200");
+    $("audit").innerHTML = rows.length ? rows.map((r) => `<tr><td>${esc(fmt(r.created_at))}</td>
+      <td>${esc(ACTIONS[r.action] || r.action)}${r.details?.from ? ` <span class="muted">${esc(ROLES[r.details.from] || r.details.from)} → ${esc(ROLES[r.details.to] || r.details.to)}</span>` : ""}</td>
+      <td class="hide-sm">${esc(r.actor_email)}</td><td>${esc(r.target_type || "")} ${esc(r.target_id || "")}</td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">Aucun événement.</td></tr>`;
+  }
+
+  (async function init() {
+    if (!XeerAPI.getToken()) { location.href = "/app.html"; return; }
+    try { info = await XeerAPI.request("/api/org"); }
+    catch (e) { if (e.status === 401) { location.href = "/app.html"; return; } return alertMsg(e.message); }
+    if (!info.organization) return alertMsg("Votre compte n'est rattaché à aucune organisation.", "info");
+    const o = info.organization;
+    $("org-name").textContent = o.name;
+    $("org-meta").textContent = [ROLES[info.role] || info.role, o.plan_name,
+      o.monthly_quota ? `${o.questions_used}/${o.monthly_quota} questions ce mois-ci` : null,
+      o.status === "suspended" ? "organisation suspendue" : null].filter(Boolean).join(" · ");
+    if (!info.org_documents_available && info.org_documents_unavailable_reason && can("org.documents.list")) {
+      alertMsg(info.org_documents_unavailable_reason, "info");
+    }
+    tabs();
+  })();
+  </script>
+</body>
+</html>

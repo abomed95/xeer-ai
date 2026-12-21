@@ -12,6 +12,7 @@
     amended: "Modifié",
     repealed: "Abrogé",
     to_verify: "À vérifier",
+    internal: "Document interne",
   };
   const ENGINE_LABELS = {
     xeer: "Xeer Ciise",
@@ -144,6 +145,15 @@
      (« non renseigné ») : rien n'est déduit ni complété. */
   function sourceFields(src) {
     const NA = "non renseigné";
+    if (src.organization_document_id) {
+      // Document privé de l'organisation (phase 6) : jamais présenté comme un texte de loi.
+      return [
+        ["Document", src.document || NA],
+        ["Nature", "document interne de l'organisation (pas un texte de loi)"],
+        ["Extrait", src.article || NA],
+        ["Page", src.page || NA],
+      ];
+    }
     if (src.engine === "law") {
       return [
         ["Texte", src.document || NA],
@@ -165,6 +175,7 @@
   }
 
   function sourceTitle(src) {
+    if (src.organization_document_id) return `${src.document || "Document interne"} — ${src.article || "extrait"}`;
     if (src.engine === "law") return `${src.document || "Texte"} — ${src.article || "article"}`;
     const page = parseInt(src.page, 10);
     return `Xeer Ciise — page ${page || src.page}`;

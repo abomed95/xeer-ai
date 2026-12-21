@@ -64,6 +64,7 @@
         <button class="btn btn-ghost btn-sm" id="btn-profile" type="button" aria-label="Mon profil">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </button>
+        <a class="btn btn-ghost btn-sm" href="/org.html" id="link-org" style="display:none;"><span class="txt">Organisation</span><span class="sr-only">Mon organisation</span></a>
         <a class="btn btn-ghost btn-sm" href="/admin.html" id="link-admin" style="display:none;"><span class="txt">Admin</span><span class="sr-only">Administration</span></a>
         <button class="btn btn-ghost btn-sm" id="btn-logout" type="button" aria-label="Déconnexion">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
@@ -92,6 +93,10 @@
         <div class="alert" id="chat-alert" role="alert"></div>
         <!-- Choix du moteur AVANT la question : pastille foncée = moteur interrogé. -->
         <div class="engine-pills" id="engine-pills" role="radiogroup" aria-label="Référentiel interrogé"></div>
+        <!-- Phase 6 : moteur Droit seulement, membres dont l'offre inclut les documents privés. -->
+        <label class="org-toggle" id="org-toggle" hidden>
+          <input type="checkbox" id="org-docs"> Inclure les documents de mon organisation
+        </label>
         <div class="composer-row">
           <label class="sr-only" for="question">Votre question</label>
           <textarea id="question" rows="1" dir="auto" placeholder="Choisissez d'abord : Xeer Ciise ou Droit de Djibouti" disabled></textarea>
@@ -284,6 +289,7 @@
   let conversationId = null;
   let messageCount = 0;
   let currentUser = null;
+  let orgInfo = null;           // GET /api/org (phase 6) ; null = aucune organisation
   let authMode = "login";
   let selectedProvider = null, selectedMethod = null, pendingReference = null;
 
@@ -309,9 +315,11 @@
     $("nav-user").style.display = "flex";
     const chip = $("plan-chip");
     if (user.plan === "premium") chip.textContent = "Premium";
+    else if (orgInfo?.organization) chip.textContent = orgInfo.organization.name;
     else if (user.plan === "organization") chip.textContent = user.org_name || "Organisation";
     else chip.textContent = `Gratuit · ${user.questions_remaining}/${user.quota}`;
-    $("btn-upgrade").style.display = user.plan === "free" ? "" : "none";
+    $("btn-upgrade").style.display = user.plan === "free" && !orgInfo?.organization ? "" : "none";
+    $("link-org").style.display = orgInfo?.organization ? "" : "none";
     $("link-admin").style.display = ["admin", "super_admin"].includes(user.role) ? "" : "none";
     renderQuotaNote();
     renderExpiryBanner(user);
@@ -322,11 +330,15 @@
     const note = $("quota-note");
     if (!user) { note.textContent = ""; return; }
     const parts = [];
-    if (user.quota) {
+    const org = orgInfo?.organization;
+    if (org) {
+      if (org.monthly_quota) parts.push(`organisation : <b>${esc(Math.max(0, org.monthly_quota - org.questions_used))}</b> question(s) restante(s) ce mois-ci`);
+      if (user.plan === "organization" && user.quota) parts.push(`vous : <b>${esc(user.questions_remaining)}</b>`);
+    } else if (user.quota) {
       parts.push(`<b>${esc(user.questions_remaining)}</b> question(s) restante(s) ce mois-ci`);
     }
     if (activeEngine === "comparison") parts.push("le mode comparatif compte pour 3 questions");
-    if (user.plan === "free") parts.push(`<a href="#" id="note-upgrade">passer à Premium (10 $/mois)</a>`);
+    if (user.plan === "free" && !org) parts.push(`<a href="#" id="note-upgrade">passer à Premium (10 $/mois)</a>`);
     // Rappelée dans chaque réponse juridique : masquée ici sur petit écran.
     const disclaimer = "Outil d'aide à la recherche. Ne constitue pas un avis juridique.";
     note.innerHTML = parts.length
@@ -364,7 +376,10 @@
       return;
     }
     try {
-      renderUser(await XeerAPI.refreshUser());
+      const me = await XeerAPI.refreshUser();
+      await acceptInvitationFromHash();
+      await loadOrg();
+      renderUser(me);
       loadConversations();
       if (!MOBILE()) $("sidebar").classList.remove("hidden");
       if (params.get("upgrade") && currentUser.plan === "free") openPayModal();
@@ -374,6 +389,44 @@
       XeerAPI.clearSession();
       openAuthModal("login");
     }
+  }
+
+  /* ---------- Organisation (phase 6) ---------- */
+  async function loadOrg() {
+    try { orgInfo = await XeerAPI.request("/api/org"); } catch { orgInfo = null; }
+    renderOrgToggle();
+  }
+
+  function canIncludeOrgDocs() {
+    return !!(orgInfo?.org_documents_available
+      && (orgInfo.permissions || []).includes("org.documents.search"));
+  }
+
+  function renderOrgToggle() {
+    $("org-toggle").hidden = !(activeEngine === "law" && canIncludeOrgDocs());
+  }
+
+  /* Lien d'invitation : /app.html#invitation=<jeton>, accepté une fois connecté. */
+  async function acceptInvitationFromHash() {
+    const m = location.hash.match(/invitation=([A-Za-z0-9_-]{10,200})/);
+    if (!m) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    const box = $("chat-alert");
+    try {
+      await XeerAPI.request("/api/org/invitations/accept", { method: "POST", body: { token: m[1] } });
+      box.textContent = "Invitation acceptée : vous avez rejoint l'organisation.";
+      box.className = "alert info show";
+    } catch (err) {
+      box.textContent = err.message;
+      box.className = "alert error show";
+    }
+  }
+
+  function auditExport(messageId) {
+    XeerAPI.request("/api/audit-logs/events", {
+      method: "POST",
+      body: { action: "export", conversation_id: conversationId, message_id: messageId || null, format: "pdf" },
+    }).catch(() => { /* journal au mieux : l'export n'en dépend pas */ });
   }
 
   /* ---------- Moteur actif ---------- */
@@ -397,6 +450,7 @@
       c.setAttribute("aria-pressed", String(c.dataset.engine === name)));
     document.querySelectorAll(".engine-pill").forEach((p) =>
       p.setAttribute("aria-checked", String(p.dataset.engine === name)));
+    renderOrgToggle();
     renderQuotaNote();
   }
 
@@ -670,20 +724,24 @@
     const pending = addPending();
     $("btn-send").disabled = true;
     try {
-      const data = await XeerAPI.request(ENGINES[activeEngine].route, {
-        method: "POST", body: { question, conversation_id: conversationId },
-      });
+      const body = { question, conversation_id: conversationId };
+      if (activeEngine === "law" && canIncludeOrgDocs() && $("org-docs").checked) {
+        body.include_org_documents = true;
+      }
+      const data = await XeerAPI.request(ENGINES[activeEngine].route, { method: "POST", body });
       const isNew = !conversationId;
       conversationId = data.conversation_id;
       updateExportBtn();
       renderBot(pending, data);
       if (isNew) loadConversations();
-      renderUser(await XeerAPI.refreshUser());
+      const fresh = await XeerAPI.refreshUser();
+      if (orgInfo?.organization) await loadOrg();
+      renderUser(fresh);
     } catch (err) {
       pending.remove();
       alertBox.textContent = err.message;
       alertBox.className = err.status === 402 ? "alert info show" : "alert error show";
-      if (err.status === 402) openPayModal();
+      if (err.status === 402 && !orgInfo?.organization) openPayModal();
     } finally {
       $("btn-send").disabled = !activeEngine;
       $("chat-scroll").scrollTop = $("chat-scroll").scrollHeight;
@@ -811,6 +869,7 @@
     }).join("");
     const win = window.open("", "_blank");
     if (!win) return;
+    auditExport(null);
     const engine = activeEngine ? ENGINES[activeEngine].label : "";
     win.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
       <title>Xeer AI — ${esc(engine)}</title>
@@ -868,6 +927,8 @@
       const data = await XeerAPI.request(`/api/auth/${authMode}`, { method: "POST", body, auth: false });
       XeerAPI.setSession(data.token, data.user);
       $("auth-modal").classList.remove("open");
+      await acceptInvitationFromHash();
+      await loadOrg();
       renderUser(data.user);
       loadConversations();
       if (!MOBILE()) $("sidebar").classList.remove("hidden");

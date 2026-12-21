@@ -218,6 +218,11 @@ async def upload(
     except (IngestError, law_store.LawStoreError, ValueError) as exc:
         raise _bad_request(exc) from exc
     job["runner"] = worker.kick()
+    from app.services import audit
+
+    audit.record("import", user=user, target_type="legal_ingestion_job", target_id=job.get("id"),
+                 details={"filename": filename, "document_id": meta.document_id,
+                          "corpus": "djibouti_law"})
     return job
 
 
@@ -331,6 +336,10 @@ def set_role(payload: RoleRequest, user: dict = Depends(super_admin)):
         db.execute("UPDATE users SET role = ? WHERE id = ?", (payload.role, target["id"]))
     import logging
 
+    from app.services import audit
+
     logging.getLogger("xeer.library").info("Rôle de %s : %s → %s (par %s)", target["email"],
                                            target["role"], payload.role, user["email"])
+    audit.record("role_change", user=user, target_type="user", target_id=target["id"],
+                 details={"from": target["role"], "to": payload.role, "scope": "global"})
     return {"email": target["email"], "role": payload.role}

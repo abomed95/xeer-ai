@@ -24,6 +24,10 @@ from app.rag.citations import SourceRef
 
 log = logging.getLogger("xeer.law")
 CORPUS = hybrid_search.CORPUS  # « djibouti_law »
+# Documents privés de l'organisation de l'utilisateur (phase 6), jamais ceux
+# d'une autre : filtrés par organization_id côté serveur (RLS + filtre explicite).
+ORG_COLLECTION = "org_documents"
+INTERNAL_STATUS = "internal"
 
 DISCLAIMER_FR = "Outil d'aide à la recherche. Ne constitue pas un avis juridique."
 DISCLAIMER = {
@@ -96,7 +100,14 @@ def extract_date(question: str) -> date | None:
     return None
 
 
-def build_system_prompt(lang: str) -> str:
+INTERNAL_RULE = """- Un passage marqué statut="internal" est un extrait d'un DOCUMENT INTERNE de
+  l'organisation de l'utilisateur (contrat, note, procédure…) : ce n'est PAS un texte de
+  loi. Ne le présente jamais comme du droit applicable ; distingue-le explicitement des
+  textes juridiques dans l'analyse et les références.
+"""
+
+
+def build_system_prompt(lang: str, with_internal: bool = False) -> str:
     titles = SECTION_TITLES[lang]
     headings = "\n".join(f"### {i}. {t}" for i, t in enumerate(titles, start=1))
     return f"""Tu es un assistant de recherche en droit de la République de Djibouti.
@@ -116,7 +127,7 @@ Sources :
 - Un passage marqué statut="amended" ou statut="to_verify" doit être signalé dans les
   points de vigilance. Djibouti n'est pas membre de l'OHADA. Le droit coutumier n'est pas
   une loi étatique.
-
+{INTERNAL_RULE if with_internal else ""}
 Langue : rédige toute la réponse en {LANG_NAMES[lang]}, titres compris, sauf les citations
 textuelles qui restent en français.
 
@@ -146,7 +157,7 @@ class LawEngine(Engine):
     label = "Droit de Djibouti"
     supported_languages = ("fr", "en", "ar")
     collection = CORPUS
-    collections = frozenset({CORPUS})
+    collections = frozenset({CORPUS, ORG_COLLECTION})
     supported_filters = frozenset({"collection", "at_date", "include_repealed"})
 
     def __init__(self, *, provider=None, embedder=None, reranker=None) -> None:
@@ -206,6 +217,41 @@ class LawEngine(Engine):
         return [self._to_passage(h) for h in self._hits(query, filters, k)
                 if hybrid_search.is_relevant(h)]
 
+    def retrieve_org(self, query: str, organization_id: int) -> list[Passage]:
+        """Extraits des documents privés de CETTE organisation (aucune autre)."""
+        from app.orgs import documents as org_documents
+
+        hits = org_documents.search(organization_id, query, embedder=self._embedder,
+                                    reranker=self._reranker)
+        out = []
+        for h in hits:
+            r = h.row
+            if r["organization_id"] != organization_id:
+                raise EngineIsolationError("Extrait d'une autre organisation.")
+            passage = Passage(
+                id=f"org:{h.id}",
+                text=r["text"],
+                source_ref=f"extrait {r['chunk_index'] + 1}",
+                metadata={
+                    "page": str(r["page_number"]) if r["page_number"] else "",
+                    "article_number": None,
+                    "article_label": f"extrait {r['chunk_index'] + 1}",
+                    "chunk_index": 0,
+                    "chunk_count": 1,
+                    "document_title": f"Document interne : {r['document_title']}",
+                    "organization_document_id": r["document_id"],
+                    "organization_id": r["organization_id"],
+                    "legal_status": INTERNAL_STATUS,
+                    "warnings": ["document interne de l'organisation (pas un texte de loi)"],
+                },
+                score=h.relevance,
+                collection=ORG_COLLECTION,
+                distance=None if h.similarity is None else 1 - h.similarity,
+            )
+            self.check_collection(passage.collection)
+            out.append(passage)
+        return out
+
     # --- Génération --------------------------------------------------------
     def _llm(self):
         if self._provider is None:
@@ -229,9 +275,16 @@ class LawEngine(Engine):
 
         k = max(user_ctx.top_k, config.LAW_TOP_K)
         passages = self.retrieve(query, k=k)
+        with_internal = bool(user_ctx.include_org_documents and user_ctx.organization_id)
+        if with_internal:
+            passages = passages + self.retrieve_org(query, user_ctx.organization_id)
         for p in passages:
             if p.collection not in self.collections:
                 raise EngineIsolationError(f"Passage hors corpus : {p.collection}")
+            if p.collection == ORG_COLLECTION and (
+                    not with_internal
+                    or p.metadata.get("organization_id") != user_ctx.organization_id):
+                raise EngineIsolationError("Document privé hors de l'organisation.")
         if not passages:
             return EngineAnswer(text=f"{NO_BASIS[lang]}\n\n{DISCLAIMER[lang]}", citations=[],
                                 engine=self.name, warnings=["no_basis"])
@@ -248,7 +301,8 @@ class LawEngine(Engine):
                 for i, p in enumerate(passages, start=1)]
         by_marker = {r.marker: r for r in refs}
 
-        messages = [{"role": "system", "content": build_system_prompt(lang)}]
+        messages = [{"role": "system", "content": build_system_prompt(
+            lang, with_internal=any(p.collection == ORG_COLLECTION for p in passages))}]
         # Historique : uniquement celui de CETTE conversation, déjà limitée au
         # moteur Droit par chat_flow (jamais un historique Xeer).
         messages.extend(history[-config.MAX_HISTORY_MESSAGES:])

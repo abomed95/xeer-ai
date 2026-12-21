@@ -55,6 +55,9 @@ class AskRequest(BaseModel):
     # de /api/chat/ask (PWA et APK Android). Une valeur inconnue est refusée
     # (422), jamais remplacée en silence par un autre moteur.
     engine: Literal["xeer", "law", "comparison"] | None = None
+    # Phase 6 : moteur Droit seulement. L'organisation n'est JAMAIS fournie par
+    # le client : c'est celle de l'appartenance du compte, lue côté serveur.
+    include_org_documents: bool = False
 
 
 class SourceItem(BaseModel):
@@ -83,6 +86,8 @@ class SourceItem(BaseModel):
     version_id: int | None = None
     article_id: int | None = None
     viewer: bool = False
+    # Extrait d'un document privé de l'organisation (phase 6)
+    organization_document_id: int | None = None
 
 
 class AnswerBlock(BaseModel):

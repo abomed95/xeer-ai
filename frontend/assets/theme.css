@@ -320,3 +320,10 @@ table.data th, table.data td { padding: 8px; border-bottom: 1px solid var(--line
   .sidebar, .topbar, .composer, .msg-actions, .engine-bar .btn { display: none !important; }
   .layout, .main, .chat-scroll { display: block; height: auto; overflow: visible; }
 }
+
+/* Phase 6 : documents de l'organisation (moteur Droit) */
+.org-toggle { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted);
+  margin: 0 0 8px; cursor: pointer; user-select: none; }
+.org-toggle[hidden] { display: none; }
+.org-toggle input { width: 16px; height: 16px; accent-color: var(--navy); }
+[data-theme="dark"] .org-toggle input { accent-color: var(--gold); }

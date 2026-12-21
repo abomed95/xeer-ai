@@ -48,8 +48,11 @@ def client():
     init_db()  # garantit l'existence des tables avant le nettoyage
     # Base vierge : l'ordre de suppression respecte les clés étrangères.
     with get_db() as db:
-        for table in ("messages", "conversations", "questions_log", "payments",
-                      "org_leads", "users"):
+        # Phase 6 : organisations d'abord (les documents privés suivent par
+        # cascade : les actions référentielles ne sont pas soumises à la RLS).
+        for table in ("audit_logs", "organization_invitations", "organization_members",
+                      "organizations", "messages", "conversations", "questions_log",
+                      "payments", "org_leads", "users"):
             db.execute(f"DELETE FROM {table}")
     ratelimit.reset()
 

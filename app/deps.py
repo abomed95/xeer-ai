@@ -38,6 +38,9 @@ def get_current_user(
 
 
 def require_admin(user: dict = Depends(get_current_user)) -> dict:
-    if user["role"] != "admin":
+    # « admin » (historique) et « super_admin » (phase 6) : même rôle AMD Digital.
+    from app.permissions import is_super_admin
+
+    if not is_super_admin(user):
         raise HTTPException(status_code=403, detail="Accès administrateur requis.")
     return user

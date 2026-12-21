@@ -118,3 +118,23 @@ def test_choix_du_moteur_avant_la_question():
     assert 'id="question" rows="1" dir="auto"' in html and "disabled></textarea>" in html
     css = (FRONTEND / "assets/theme.css").read_text(encoding="utf-8")
     assert '.engine-pill[aria-checked="true"] { background: var(--navy)' in css
+
+
+def test_source_document_interne():
+    """Phase 6 : un extrait de document privé n'est jamais présenté comme un texte de loi."""
+    src = {"engine": "law", "organization_document_id": 7, "document": "Document interne : Bail",
+           "article": "extrait 1", "page": "2", "legal_status": "internal"}
+    fields = dict(_js(f"R.sourceFields({json.dumps(src)})"))
+    assert fields["Nature"] == "document interne de l'organisation (pas un texte de loi)"
+    assert "Autorité" not in fields and "Référence" not in fields
+    assert _js(f"R.sourceTitle({json.dumps(src)})") == "Document interne : Bail — extrait 1"
+
+
+def test_case_documents_organisation_et_page_organisation():
+    html = (FRONTEND / "app.html").read_text(encoding="utf-8")
+    assert 'id="org-docs"' in html and "Inclure les documents de mon organisation" in html
+    assert "include_org_documents = true" in html
+    org = (FRONTEND / "org.html").read_text(encoding="utf-8")
+    for route in ("/api/org/documents", "/api/org/members", "/api/org/invitations",
+                  "/api/audit-logs"):
+        assert route in org

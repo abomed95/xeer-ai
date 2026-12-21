@@ -40,8 +40,9 @@ def require_postgres() -> None:
 # Rôles habilités à la Bibliothèque juridique. Le rôle historique « admin »
 # (seul rôle d'administration existant avant la phase 4) vaut super_admin : il
 # n'est jamais renommé, pour ne réécrire aucun compte.
-SUPER_ADMIN_ROLES = ("admin", "super_admin")
-LIBRARY_ROLES = SUPER_ADMIN_ROLES + ("legal_editor",)
+# Rôles globaux : définis dans le module unique de permissions (phase 6).
+from app.permissions import GLOBAL_LIBRARY_ROLES_ORDERED as LIBRARY_ROLES  # noqa: E402
+from app.permissions import SUPER_ADMIN_ROLES_ORDERED as SUPER_ADMIN_ROLES  # noqa: E402
 
 
 def require_library_role(actor: str) -> dict:
