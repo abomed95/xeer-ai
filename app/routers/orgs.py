@@ -244,6 +244,7 @@ class ExportEvent(BaseModel):
     action: str = Field(max_length=20)
     conversation_id: str | None = Field(default=None, max_length=64)
     message_id: int | None = None
+    analysis_id: int | None = None      # export d'une analyse de contrat (phase 7)
     format: str = Field(default="pdf", max_length=10)
 
 
@@ -270,8 +271,11 @@ def client_event(payload: ExportEvent, request: Request, user: dict = Depends(ge
     """Export fait dans le navigateur (PDF d'une réponse ou d'une consultation)."""
     if payload.action not in audit.CLIENT_ACTIONS:
         raise HTTPException(status_code=400, detail="Action non journalisable par le client.")
-    audit.record(payload.action, user=user, target_type="conversation",
-                 target_id=payload.conversation_id,
+    if payload.analysis_id is not None:
+        target_type, target_id = "contract_analysis", payload.analysis_id
+    else:
+        target_type, target_id = "conversation", payload.conversation_id
+    audit.record(payload.action, user=user, target_type=target_type, target_id=target_id,
                  details={"message_id": payload.message_id, "format": payload.format},
                  ip=client_ip(request))
     return Response(status_code=204)

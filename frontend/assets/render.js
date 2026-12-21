@@ -189,8 +189,67 @@
     return String(answer || "");
   }
 
+  /* ---------- Analyse de contrat (phase 7) ----------
+     Deux zones visuellement séparées : « Présent dans le contrat » (chaque
+     élément avec sa citation exacte, vérifiée par le serveur) et « Suggestions
+     de l'IA » (à vérifier par un juriste). Aucun champ n'est complété ici. */
+  const CLAUSE_LABELS = {
+    objet: "Objet", duree_renouvellement: "Durée et renouvellement", resiliation: "Résiliation",
+    paiement: "Paiement", penalites: "Pénalités", responsabilite: "Responsabilité",
+    garantie: "Garantie", confidentialite: "Confidentialité", non_concurrence: "Non-concurrence",
+    force_majeure: "Force majeure", cession: "Cession", droit_applicable: "Droit applicable",
+    litiges: "Règlement des litiges", autre: "Autre",
+  };
+  const TOPIC_LABELS = {
+    clause_absente: "Clause absente des extraits", clause_ambigue: "Clause ambiguë",
+    desequilibre: "Déséquilibre possible", point_a_verifier: "Point à vérifier",
+  };
+
+  function citation(it) {
+    if (!it.quote) return "";
+    const where = [it.chunk_index != null ? `extrait ${it.chunk_index + 1}` : null,
+      it.page ? `p. ${it.page}` : null].filter(Boolean).join(", ");
+    return `<blockquote class="ca-quote" dir="auto">« ${escapeHtml(it.quote)} »` +
+      (where ? `<cite>${escapeHtml(where)}</cite>` : "") + `</blockquote>`;
+  }
+
+  function contractItems(found) {
+    const f = found || {};
+    const rows = [
+      ["Parties", f.parties, (it) => `<b>${escapeHtml(it.name)}</b>${it.role ? ` — ${escapeHtml(it.role)}` : ""}`],
+      ["Obligations", f.obligations, (it) => `${it.party ? `<b>${escapeHtml(it.party)}</b> : ` : ""}${escapeHtml(it.obligation)}`],
+      ["Échéances", f.deadlines, (it) => `<b>${escapeHtml(it.label || "Échéance")}</b> : ${escapeHtml(it.date_text || "non renseignée")}` +
+        (it.date_iso ? ` <span class="chip">${escapeHtml(fmtDate(it.date_iso) || it.date_iso)}</span>` : "")],
+      ["Clauses", f.clauses, (it) => `<b>${escapeHtml(CLAUSE_LABELS[it.type] || it.type)}</b>${it.summary ? ` : ${escapeHtml(it.summary)}` : ""}`],
+    ];
+    return rows.map(([title, items, line]) => `<h4>${title}</h4>` + ((items && items.length)
+      ? `<ul class="ca-list">${items.map((it) => `<li>${line(it)}${citation(it)}</li>`).join("")}</ul>`
+      : `<p class="ca-empty">Aucun élément vérifié.</p>`)).join("");
+  }
+
+  function renderContractAnalysis(analysis) {
+    const r = (analysis && analysis.result) || {};
+    const sugg = r.suggestions || [];
+    const status = { done: "Analyse complète", partial: "Analyse partielle", failed: "Analyse impossible" }[analysis.status] || "";
+    return `<div class="ca">
+      <div class="ca-head"><b>${escapeHtml((r.document && r.document.title) || "Document")}</b>
+        <span class="chip">${escapeHtml(status)}</span></div>
+      <section class="ca-found"><h3>Présent dans le contrat</h3>
+        <p class="ca-help">Chaque élément est accompagné d'un passage recopié du contrat, vérifié automatiquement.</p>
+        ${contractItems(r.found)}</section>
+      <section class="ca-suggestions"><h3>Suggestions de l'IA — à vérifier par un juriste</h3>
+        <p class="ca-help">Ces points ne figurent pas tels quels dans le contrat : ce sont des pistes de relecture.</p>
+        ${sugg.length ? `<ul class="ca-list">${sugg.map((it) => `<li><span class="chip">Suggestion de l'IA</span>
+          <b>${escapeHtml(TOPIC_LABELS[it.topic] || it.topic)}</b> : ${escapeHtml(it.text)}${citation(it)}</li>`).join("")}</ul>`
+          : `<p class="ca-empty">Aucune suggestion.</p>`}</section>
+      <section class="ca-limits"><h3>Limites de l'analyse</h3>
+        <ul>${(r.limits || []).map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul></section>
+      <p class="disclaimer">${escapeHtml(r.notice || "Outil d'aide à la recherche. Ne constitue pas un avis juridique.")}</p>
+    </div>`;
+  }
+
   const api = { escapeHtml, linkRefs, renderAnswer, renderComparison, sourceFields,
-    sourceTitle, plainText, fmtDate, STATUS_LABELS, ENGINE_LABELS };
+    sourceTitle, plainText, fmtDate, renderContractAnalysis, STATUS_LABELS, ENGINE_LABELS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.XeerRender = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -52,6 +52,11 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   `app/routers/orgs.py` (`/api/org/...`, `/api/audit-logs`, `/api/admin/organizations`),
   page `frontend/org.html`. Offres d'organisation = `config.ORG_PLANS` (sans prix).
   Détails : `docs/MULTITENANT.md`.
+- Analyse de contrats (phase 7) : `app/contracts/` (analysis = découpage, prompt JSON, citations
+  vérifiées mot pour mot, suggestions de l'IA séparées, toute référence à une loi écartée ; service
+  = texte sous RLS, enregistrement), routes `app/routers/contracts.py`, table `contract_analyses`
+  (migration 0007, RLS forcée). LLM `registry.get_provider("contracts")` : vLLM, sans secours par
+  défaut. Drapeau d'offre `contract_analysis`. Détails : `docs/CONTRACTS.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

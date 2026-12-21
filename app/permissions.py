@@ -48,6 +48,9 @@ ORG_PERMISSIONS: dict[str, frozenset[str]] = {
     "org.documents.delete": frozenset({"org_admin", "legal_editor"}),
     "org.documents.search": frozenset({"org_admin", "legal_editor", "member"}),
     "chat.ask": frozenset({"org_admin", "legal_editor", "member"}),
+    # Analyse de contrats (phase 7) : lancer consomme du quota ; consulter non.
+    "contracts.analyze": frozenset({"org_admin", "legal_editor", "member"}),
+    "contracts.view": frozenset(ORG_ROLES),
 }
 # Fonctionnalité de l'offre requise par une action (config.ORG_PLANS).
 ACTION_FEATURES = {
@@ -57,6 +60,8 @@ ACTION_FEATURES = {
     "org.documents.delete": "org_documents",
     "org.documents.search": "org_documents",
     "org.audit.view": "audit_logs",
+    "contracts.analyze": "contract_analysis",
+    "contracts.view": "contract_analysis",
 }
 
 
