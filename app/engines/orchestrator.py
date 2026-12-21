@@ -3,6 +3,9 @@
 Aucune bascule automatique : un moteur inconnu ou indisponible lève une
 erreur, jamais un repli silencieux sur un autre moteur.
 """
+import logging
+
+from app import config
 from app.engines.base import (
     Engine,
     EngineIsolationError,
@@ -10,6 +13,8 @@ from app.engines.base import (
     UnknownEngineError,
 )
 from app.engines.xeer_engine import XeerEngine
+
+log = logging.getLogger("xeer.engines")
 
 # Moteurs prévus par la feuille de route, disponibles ou non.
 KNOWN_ENGINES: dict[str, dict] = {
@@ -62,6 +67,17 @@ class Orchestrator:
 def build_default() -> Orchestrator:
     orchestrator = Orchestrator()
     orchestrator.register(XeerEngine())
+    if config.LAW_ENGINE_ENABLED:
+        from app import database
+
+        if database.IS_POSTGRES:
+            from app.engines.law_engine import LawEngine
+
+            orchestrator.register(LawEngine())
+        else:
+            # Le corpus djibouti_law vit dans PostgreSQL (pgvector) : sans lui,
+            # le moteur reste indisponible (501) plutôt que de répondre à vide.
+            log.warning("LAW_ENGINE_ENABLED=1 sans PostgreSQL : moteur Droit non chargé")
     return orchestrator
 
 

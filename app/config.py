@@ -116,6 +116,41 @@ VLLM_TEMPERATURE = float(os.getenv("VLLM_TEMPERATURE", "0.1"))
 # 0 pour un modèle sans gabarit Qwen3 (le paramètre enable_thinking n'est pas envoyé).
 VLLM_THINKING_SUPPORTED = os.getenv("VLLM_THINKING_SUPPORTED", "1") == "1"
 
+# --- Moteur Droit de Djibouti (corpus djibouti_law, PostgreSQL + pgvector) ---
+# Désactivé par défaut : la production ne change pas tant qu'il n'est pas
+# activé explicitement. Exige PostgreSQL avec l'extension « vector ».
+LAW_ENGINE_ENABLED = os.getenv("LAW_ENGINE_ENABLED", "0") == "1"
+# Embeddings du corpus de droit (JAMAIS ceux de la collection Xeer).
+#   local             : sentence-transformers dans le processus (CLI, sur site)
+#   openai_compatible : POST {LAW_EMBEDDING_BASE_URL}/embeddings (vLLM --runner pooling)
+LAW_EMBEDDING_BACKEND = os.getenv("LAW_EMBEDDING_BACKEND", "local").strip()
+LAW_EMBEDDING_MODEL = os.getenv("LAW_EMBEDDING_MODEL", "BAAI/bge-m3").strip()
+LAW_EMBEDDING_BASE_URL = os.getenv("LAW_EMBEDDING_BASE_URL", "").strip()
+LAW_EMBEDDING_API_KEY = os.getenv("LAW_EMBEDDING_API_KEY", "").strip()
+LAW_EMBEDDING_AUTH = os.getenv("LAW_EMBEDDING_AUTH", "api_key").strip()  # api_key | google_id_token | none
+# Préfixe ajouté aux QUESTIONS seulement (ex. consigne d'un Qwen3-Embedding) ;
+# vide pour bge-m3, qui n'en demande pas.
+LAW_EMBEDDING_QUERY_PREFIX = os.getenv("LAW_EMBEDDING_QUERY_PREFIX", "")
+LAW_EMBEDDING_TIMEOUT = float(os.getenv("LAW_EMBEDDING_TIMEOUT", "30"))
+# Reranker (cross-encoder) : none | local | http (POST {base}/rerank, API vLLM).
+LAW_RERANKER_BACKEND = os.getenv("LAW_RERANKER_BACKEND", "none").strip()
+LAW_RERANKER_MODEL = os.getenv("LAW_RERANKER_MODEL", "BAAI/bge-reranker-v2-m3").strip()
+LAW_RERANKER_BASE_URL = os.getenv("LAW_RERANKER_BASE_URL", "").strip()
+LAW_RERANKER_API_KEY = os.getenv("LAW_RERANKER_API_KEY", "").strip()
+LAW_RERANKER_AUTH = os.getenv("LAW_RERANKER_AUTH", "api_key").strip()
+# Seuils en dessous desquels le moteur répond « aucune base trouvée ». Valeurs
+# de départ, À CALIBRER avec tests/eval/law_eval.jsonl (dépendent du modèle).
+LAW_MIN_SIMILARITY = float(os.getenv("LAW_MIN_SIMILARITY", "0.45"))
+LAW_MIN_RERANK_SCORE = float(os.getenv("LAW_MIN_RERANK_SCORE", "0.20"))
+LAW_TOP_K = int(os.getenv("LAW_TOP_K", "6"))
+LAW_CANDIDATES = int(os.getenv("LAW_CANDIDATES", "30"))
+# Ingestion (CLI) : taille maximale d'un PDF, découpage des articles longs,
+# dossier où le PDF original est conservé.
+LAW_MAX_FILE_MB = int(os.getenv("LAW_MAX_FILE_MB", "50"))
+LAW_MAX_ARTICLE_TOKENS = int(os.getenv("LAW_MAX_ARTICLE_TOKENS", "1500"))
+LAW_STORAGE_DIR = os.getenv("LAW_STORAGE_DIR", "data/law/originals")
+LAW_OCR_LANG = os.getenv("LAW_OCR_LANG", "fra")
+
 # --- Compte administrateur initial ---
 ADMIN_EMAIL = os.getenv("XEER_ADMIN_EMAIL", "admin@xeer.ai")
 ADMIN_PASSWORD = os.getenv("XEER_ADMIN_PASSWORD", "").strip()
