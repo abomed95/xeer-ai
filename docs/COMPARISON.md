@@ -5,6 +5,9 @@
 1. **Nouvelle consultation** : trois cartes (Xeer Ciise, Droit de Djibouti, Mode
    comparatif). Une carte est grisée tant que son moteur n'est pas disponible
    (`GET /api/engines`). La saisie reste bloquée tant qu'aucun moteur n'est choisi.
+   **Pastilles au-dessus de la zone de saisie** (« Xeer Ciise », « Droit de Djibouti »,
+   « Comparer les deux ») : le référentiel se choisit AVANT d'écrire. La pastille choisie
+   devient foncée (navy ; or en mode sombre). Rien n'est présélectionné.
 2. Le **moteur actif** reste affiché dans la barre sous l'en-tête, pendant toute la
    consultation. L'historique indique le moteur de chaque consultation.
 3. **Changer de moteur** ouvre une nouvelle consultation. Si la consultation en cours
@@ -43,10 +46,14 @@
   cadres et les objets ; `img-src blob:` est déjà autorisé.
 - Un brouillon, un document rejeté ou un document d'organisation n'est jamais servi
   ici. La bibliothèque (phase 4) reste le seul accès à ces contenus.
-- `data/raw` est exclu de l'image Docker (`.dockerignore`). En production, la visionneuse Xeer
-  affiche donc la **page texte** du corpus, pas l'image du PDF. Pour servir l'image, il faut
-  ajouter le PDF à l'image (78 Mo) ou le monter et pointer `XEER_SOURCE_PDF` dessus.
-  C'est une décision à prendre, posée dans la PR.
+- `data/raw` est exclu de l'image Docker (`.dockerignore`). Le PDF est **monté** depuis un bucket
+  privé : `deploy/gcp/xeer-source-pdf.sh` crée le bucket (accès uniforme, accès public interdit),
+  copie le PDF, donne `roles/storage.objectViewer` sur CE bucket au compte de service, puis :
+  - staging : `STAGING_XEER_SOURCE_PDF="1"` dans `config.env`, et `staging-deploy.sh` monte le
+    volume Cloud Storage en lecture seule (`/mnt/xeer-sources`, environnement gen2) ;
+  - production (`--production --apply`) : nouvelle révision **sans trafic** (tag `pdf`) avec le
+    montage et `XEER_SOURCE_PDF`, à tester puis basculer (`update-traffic --to-tags=pdf=100`).
+  Sans montage, la visionneuse affiche la page texte du corpus (comportement de repli).
 
 ## Moteur comparatif (`app/engines/comparison_engine.py`)
 

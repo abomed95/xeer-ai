@@ -109,3 +109,12 @@ def test_shell_pwa_a_jour():
     sw = (FRONTEND / "sw.js").read_text(encoding="utf-8")
     assert '"/assets/theme.css"' in sw and '"/assets/render.js"' in sw
     assert "/api/" in sw  # l'API n'est jamais mise en cache
+
+
+def test_choix_du_moteur_avant_la_question():
+    """Pastilles au-dessus de la saisie ; saisie désactivée tant qu'aucun moteur n'est choisi."""
+    html = (FRONTEND / "app.html").read_text(encoding="utf-8")
+    assert 'id="engine-pills" role="radiogroup"' in html
+    assert 'id="question" rows="1" dir="auto"' in html and "disabled></textarea>" in html
+    css = (FRONTEND / "assets/theme.css").read_text(encoding="utf-8")
+    assert '.engine-pill[aria-checked="true"] { background: var(--navy)' in css

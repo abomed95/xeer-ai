@@ -248,6 +248,17 @@ table.data th, table.data td { padding: 8px; border-bottom: 1px solid var(--line
 .composer { border-top: 1px solid var(--line); background: var(--surface); }
 .composer-inner { width: min(880px, 100%); margin: 0 auto; padding: 10px 14px 12px; }
 .composer-row { display: flex; gap: 8px; align-items: flex-end; }
+.engine-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.engine-pill {
+  min-height: 36px; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+  font-family: var(--font); font-size: 0.86rem; font-weight: 600;
+}
+.engine-pill:hover:not(:disabled) { border-color: var(--accent); }
+.engine-pill[aria-checked="true"] { background: var(--navy); border-color: var(--navy); color: #FFFFFF; }
+:root[data-theme="dark"] .engine-pill[aria-checked="true"] { background: var(--gold); border-color: var(--gold); color: var(--navy); }
+.engine-pill:disabled { opacity: 0.5; cursor: not-allowed; }
+.engine-pill .pl-short { display: none; }
 .composer textarea {
   flex: 1; resize: none; max-height: 140px; min-height: 44px; padding: 11px 12px; unicode-bidi: plaintext;
   border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--text);
@@ -299,6 +310,10 @@ table.data th, table.data td { padding: 8px; border-bottom: 1px solid var(--line
   .source-item dl { grid-template-columns: 1fr; }
   .source-item dt { margin-top: 4px; }
   .hide-sm { display: none; }
+  .engine-pills { flex-wrap: nowrap; gap: 6px; }
+  .engine-pill { padding: 5px 10px; font-size: 0.8rem; min-height: 34px; white-space: nowrap; flex: 1 1 auto; }
+  .engine-pill .pl-long { display: none; }
+  .engine-pill .pl-short { display: inline; }
 }
 
 @media print {

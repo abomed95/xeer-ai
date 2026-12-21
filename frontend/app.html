@@ -90,9 +90,11 @@
     <div class="composer">
       <div class="composer-inner">
         <div class="alert" id="chat-alert" role="alert"></div>
+        <!-- Choix du moteur AVANT la question : pastille foncée = moteur interrogé. -->
+        <div class="engine-pills" id="engine-pills" role="radiogroup" aria-label="Référentiel interrogé"></div>
         <div class="composer-row">
           <label class="sr-only" for="question">Votre question</label>
-          <textarea id="question" rows="1" dir="auto" placeholder="Choisissez d'abord un moteur" disabled></textarea>
+          <textarea id="question" rows="1" dir="auto" placeholder="Choisissez d'abord : Xeer Ciise ou Droit de Djibouti" disabled></textarea>
           <button class="btn btn-primary btn-send" id="btn-send" type="button" aria-label="Envoyer" disabled>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
           </button>
@@ -259,7 +261,7 @@
       route: "/api/xeer/chat",
       desc: "Droit coutumier somali, d'après le corpus numérisé du Xeer Ciise. Chaque réponse cite les pages du corpus.",
       langs: "SO · FR · AR · EN",
-      placeholder: "Votre question sur le Xeer Ciise… / Su'aashaada…",
+      placeholder: "Votre question sur le Xeer Ciise…",
     },
     law: {
       label: "Droit de Djibouti",
@@ -355,6 +357,7 @@
 
   async function bootstrap() {
     await loadEngines();
+    renderPills();
     newConsultation();
     if (!XeerAPI.getToken()) {
       openAuthModal(params.get("signup") ? "register" : "login");
@@ -381,7 +384,7 @@
       bar.style.display = "none";
       $("question").disabled = true;
       $("btn-send").disabled = true;
-      $("question").placeholder = "Choisissez d'abord un moteur";
+      $("question").placeholder = "Choisissez d'abord : Xeer Ciise ou Droit de Djibouti";
     } else {
       bar.style.display = "";
       $("engine-name").textContent = ENGINES[name].label;
@@ -392,7 +395,35 @@
     }
     document.querySelectorAll(".engine-card").forEach((c) =>
       c.setAttribute("aria-pressed", String(c.dataset.engine === name)));
+    document.querySelectorAll(".engine-pill").forEach((p) =>
+      p.setAttribute("aria-checked", String(p.dataset.engine === name)));
     renderQuotaNote();
+  }
+
+  /* Pastilles au-dessus de la zone de saisie : l'utilisateur choisit le
+     référentiel avant d'écrire. Rien n'est présélectionné. */
+  const PILL_LABELS = { xeer: ["Xeer Ciise", "Xeer Ciise"], law: ["Droit de Djibouti", "Droit djiboutien"],
+    comparison: ["Comparer les deux", "Comparer"] };
+  function renderPills() {
+    const box = $("engine-pills");
+    box.innerHTML = "";
+    for (const name of Object.keys(ENGINES)) {
+      const available = name === "xeer" || !!engineInfo[name]?.available;
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "engine-pill";
+      pill.dataset.engine = name;
+      pill.setAttribute("role", "radio");
+      pill.setAttribute("aria-checked", String(name === activeEngine));
+      pill.disabled = !available;
+      if (!available) pill.title = "Pas encore disponible";
+      pill.innerHTML = `<span class="pl-long">${esc(PILL_LABELS[name][0])}</span><span class="pl-short">${esc(PILL_LABELS[name][1])}</span>`;
+      pill.addEventListener("click", () => {
+        if (name !== activeEngine) requestEngineChange(name);
+        else $("question").focus();
+      });
+      box.appendChild(pill);
+    }
   }
 
   /* Changer de moteur = nouvelle consultation, avec confirmation explicite si
