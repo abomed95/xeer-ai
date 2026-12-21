@@ -178,6 +178,7 @@ class LawEngine(Engine):
                 "document_title": r["document_title"],
                 "official_reference": r["official_reference"],
                 "legal_status": r["legal_status"],
+                "amended_by": r.get("amended_by"),
                 "source_file": r["source_file"],
                 "warnings": list(hit.warnings),
                 "exact_match": hit.exact,
@@ -230,6 +231,7 @@ class LawEngine(Engine):
                           article_number=p.metadata["article_number"],
                           page=int(p.metadata["page"]) if p.metadata["page"] else None,
                           text=p.text, legal_status=p.metadata["legal_status"],
+                          amended_by=p.metadata.get("amended_by") or "",
                           chunk_index=p.metadata["chunk_index"],
                           chunk_count=p.metadata["chunk_count"])
                 for i, p in enumerate(passages, start=1)]

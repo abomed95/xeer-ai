@@ -356,3 +356,18 @@ http://localhost:8081. Compte administrateur du staging : `XEER_ADMIN_EMAIL`, mo
 
 **Coût.** Base : rien de plus (même instance, quelques Mo). Service : instances à 0 hors utilisation ;
 démarrage à froid de 15 à 30 s. Les questions posées au staging sont facturées sur le compte OpenAI.
+
+### Bibliothèque juridique sur le staging (phase 4)
+
+```bash
+./deploy/gcp/law-ingest-job.sh --apply     # Cloud Run Job d'import (même image que le staging)
+# config.env : STAGING_LAW_LIBRARY_ENABLED="1"
+./deploy/gcp/staging-deploy.sh --apply     # LAW_LIBRARY_ENABLED=1, runner cloud_run_job
+```
+
+La migration 0004 (tables `legal_files`, `legal_ingestion_jobs`, `legal_amendments`, colonnes nouvelles)
+est additive : l'ancienne révision fonctionne sur le nouveau schéma. Elle exige, comme 0003, l'extension
+`vector`. Écran : `/library.html` via `gcloud run services proxy`. Le job ne coûte rien entre deux
+imports (`--tasks=1`, 2 vCPU / 4 Gio pendant l'import). En production, la bibliothèque reste désactivée
+(`LAW_LIBRARY_ENABLED` absent = 0) : aucun changement de mémoire ni de coût.
+

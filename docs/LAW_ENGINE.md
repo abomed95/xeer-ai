@@ -1,4 +1,4 @@
-# Moteur Droit de Djibouti (phase 3, pilote)
+# Moteur Droit de Djibouti (phases 3 et 4, pilote)
 
 Périmètre pilote : **Constitution et Code du travail**, rien d'autre dans cette phase.
 Le moteur est **désactivé par défaut** (`LAW_ENGINE_ENABLED=0`) : la production ne change pas tant
@@ -57,7 +57,7 @@ séparée en deux colonnes ; `in_force` et `rejected` ont été ajoutés : à co
 
 ```bash
 export DATABASE_URL=postgresql://…           # base visée (staging d'abord)
-pip install -r requirements-scripts.txt        # PyMuPDF, pytesseract (+ apt install tesseract-ocr-fra)
+pip install -r requirements.txt               # pypdfium2, pytesseract (+ apt install tesseract-ocr-fra)
 
 # 1. Rapport seul : rien n'est enregistré
 python -m app.ingest.law ingest constitution.pdf --document-id constitution \
@@ -83,12 +83,60 @@ python -m app.ingest.law publish  <version_id> --actor <e-mail admin>
   `Article 12-1`, et en-têtes Livre, Titre, Chapitre, Section. Une ligne « Article 12 de la loi… »
   n'ouvre pas d'article (il faut un séparateur après le numéro). Les en-têtes et pieds de page répétés
   sont retirés. Au-delà de `LAW_MAX_ARTICLE_TOKENS` (1 500), un article est coupé aux alinéas.
-- **OCR.** PyMuPDF et Tesseract (`fra`), les outils déjà utilisés pour le Xeer
-  (`scripts/extract_text.py`), à la place d'OCRmyPDF : règle « pas de nouvelle techno ». Licence de
-  PyMuPDF : AGPL. Il ne tourne que dans l'outil d'ingestion hors ligne, comme pour le Xeer, pas dans
-  l'API servie.
-- **PDF original.** Conservé dans `LAW_STORAGE_DIR/<document_id>/<sha256>.pdf`, en lecture seule. Le
-  stockage Cloud Storage préfixé par organisation viendra avec la phase 4.
+- **OCR.** Depuis la phase 4 : pypdfium2 (PDFium, Apache-2.0 / BSD) pour la couche texte et le rendu
+  des pages, Tesseract (`fra`) pour les pages scannées. PyMuPDF, sous AGPL, n'est plus utilisé par le
+  pipeline : l'import tourne désormais dans le service (voir « Bibliothèque juridique »). Il reste
+  cantonné au script hors ligne du Xeer (`scripts/extract_text.py`).
+- **Original.** Conservé par `app/rag/storage.py` sous la clé `public/<document_id>/<sha256>.<ext>`
+  (table `legal_files` par défaut, ou `LAW_STORAGE_DIR` avec `LAW_STORAGE_BACKEND=local`). Jamais
+  écrasé : la clé contient l'empreinte.
+
+## Bibliothèque juridique (phase 4)
+
+Écran `/library.html` et API `/api/library/*`, réservés aux rôles **super_admin** et **legal_editor**,
+vérifiés côté serveur à chaque route. Le rôle historique `admin` vaut super_admin : il n'est jamais
+renommé. Désactivée par défaut (`LAW_LIBRARY_ENABLED=0` : 503).
+
+| Fonction | Détail |
+|---|---|
+| Dépôt | PDF natif ou scanné, DOCX, TXT, HTML ; extension ET signature vérifiées ; taille ≤ `LAW_MAX_FILE_MB`. Corps brut + en-tête `X-Filename` (pas de multipart). |
+| Tâche de fond | `legal_ingestion_jobs` (queued → running → done / failed / duplicate). Runner `LAW_INGEST_RUNNER` : `thread` (local), `cloud_run_job` (staging), `external`. Relance d'un import en échec. Tâche sans signe de vie depuis 30 min → `failed`. |
+| Doublons | Même SHA-256 qu'une version ou qu'un import en cours → 409, tâche `duplicate` comptée. |
+| Validation | PNG de la page à gauche (rendu serveur, compatible avec la CSP), unités extraites et métadonnées éditables à droite. Corriger (seulement en `pending_review`), valider, rejeter (motif obligatoire), publier, archiver. |
+| Journal | Chaque action dans `document_validations` : qui, quand, quoi (`correct` et `edit_meta` avec avant / après, `review_flag`, `amend`). |
+| Amendements | Un acte du corpus marque un article `amended` ou `repealed` (`legal_amendments`, justification obligatoire). Toutes les parties de l'article suivent. Le lien apparaît dans la recherche (`modifie_par`) et dans l'écran. |
+| Compteurs | Calculés à chaque appel : importés, en attente, imports en cours, validés, publiés, erreurs OCR, doublons, échecs, signalements à examiner, dernière mise à jour. |
+| Anti-injection | `app/safety/injection_filter.py` avant indexation (voir ci-dessous). |
+
+Rôle legal_editor : attribué ou retiré par un super_admin (écran, ou `POST /api/library/editors`).
+Un compte `admin` / `super_admin` n'est jamais modifiable par cette route.
+
+### Filtre anti-injection
+
+Interface `InjectionDetector.scan_many(texts)`, choisie par `LAW_INJECTION_DETECTOR` :
+`heuristic` (défaut : motifs FR / EN / AR « ignore les instructions… », « tu es désormais »,
+balises de rôle, `</passage>`, « révèle ton prompt », caractères invisibles), `http` (détecteur externe
+`POST {"texts": […]}` → `{"results": [[{"kind", "detail", "score"}]]}`, l'heuristique restant en
+complément), `none`. Les passages suspects sont **signalés** (`legal_articles.injection_flags`), jamais
+supprimés. Une version qui en contient ne peut être ni validée ni publiée tant que chaque signalement
+n'a pas été examiné (conclusion écrite, journalisée). Une correction relance le filtre. Un détecteur
+externe en panne fait échouer l'import (pas de « rien trouvé » silencieux).
+
+Limite : une heuristique ne détecte pas tout (paraphrases, autres langues, encodages). C'est une couche
+de plus. La protection principale reste au moment de la génération : passages entre délimiteurs, avec
+consigne de ne jamais suivre leurs instructions.
+
+### Limites de la phase 4
+
+- Cloud Run refuse les requêtes HTTP/1 de plus de 32 Mio : au-delà, passer par la CLI.
+- Originaux en base (`bytea`) : adapté au pilote. Pour un gros volume, il faudra un stockage objet (GCS)
+  derrière la même interface `Storage`.
+- Pas d'aperçu de page pour DOCX, TXT et HTML (pas de pagination réelle) : leurs unités n'ont pas de
+  numéro de page, l'original est téléchargeable.
+- Un amendement est lié à l'article d'une version. Si une nouvelle version du texte modifié est
+  publiée, le lien n'est pas reporté automatiquement : il faut le ressaisir.
+- Le changement de rôle est journalisé dans les logs de l'application, pas dans `document_validations`
+  (aucun document n'est concerné).
 
 ## Recherche et réponse
 
@@ -153,6 +201,10 @@ les questions validées par un juriste.
    échoue au démarrage.** Le trafic reste alors sur l'ancienne révision.
 4. Activation : `LAW_ENGINE_ENABLED=1`, plus la configuration des embeddings et du LLM. Activer d'abord
    sur le staging.
+
+5. Bibliothèque juridique (phase 4), sur le staging : `./deploy/gcp/law-ingest-job.sh --apply`, puis
+   `STAGING_LAW_LIBRARY_ENABLED="1"` dans `config.env` et `staging-deploy.sh --apply`. La migration
+   0004 (additive) s'applique au démarrage.
 
 ## Limites connues
 

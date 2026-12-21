@@ -159,6 +159,11 @@ def _details(db, ids: list[int], qvec: str, model: str) -> dict[int, dict]:
         "a.breadcrumb, a.text, a.page_number, a.page_end, a.legal_status, a.effective_from, "
         "a.effective_to, a.amendment_references, a.version_id, d.document_id AS document_slug, "
         "d.title AS document_title, d.official_reference, d.document_type, v.source_file, "
+        # Actes modificatifs enregistrés (phase 4) : « modifié / abrogé par … ».
+        "(SELECT string_agg(md.title || COALESCE(', art. ' || m.amending_article_number, ''), "
+        " ' ; ' ORDER BY m.id) FROM legal_amendments m "
+        " JOIN legal_documents md ON md.id = m.amending_document_id "
+        " WHERE m.target_article_id = a.id) AS amended_by, "
         "CASE WHEN a.embedding_model = ? THEN 1 - (a.embedding <=> ?::vector) END AS similarity "
         "FROM legal_articles a JOIN legal_documents d ON d.id = a.document_id "
         "JOIN legal_document_versions v ON v.id = a.version_id WHERE a.id = ANY(?)",

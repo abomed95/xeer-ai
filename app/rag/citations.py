@@ -24,6 +24,7 @@ class SourceRef:
     legal_status: str
     chunk_index: int = 0
     chunk_count: int = 1
+    amended_by: str = ""     # actes modificatifs enregistrés (phase 4)
 
     def readable(self) -> str:
         label = self.article_label
@@ -56,12 +57,17 @@ def escape_passage(text: str) -> str:
     return MARKER_RE.sub(lambda m: m.group(0).replace("[", "(").replace("]", ")"), text)
 
 
+def _attr(value: str) -> str:
+    return value.replace('"', "'").replace("<", "(").replace(">", ")")
+
+
 def context_block(refs: list[SourceRef]) -> str:
     parts = []
     for r in refs:
         status = "" if r.legal_status in ("in_force",) else f' statut="{r.legal_status}"'
         page = f' page="{r.page}"' if r.page else ""
+        by = f' modifie_par="{_attr(r.amended_by)}"' if r.amended_by else ""
         parts.append(
             f'<passage id="{r.marker}" document="{r.document_title}" '
-            f'article="{r.article_label}"{page}{status}>\n{escape_passage(r.text)}\n</passage>')
+            f'article="{r.article_label}"{page}{status}{by}>\n{escape_passage(r.text)}\n</passage>')
     return "\n\n".join(parts)

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Xeer AI — Bibliothèque juridique</title>
+  <meta name="theme-color" content="#0c1728" />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/xeer.css" />
+  <style>
+    body { padding-bottom: 60px; }
+    .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 8px 0 20px; }
+    .page-head h1 { margin: 0; font-size: 1.5rem; }
+    .tile { padding: 14px 16px; }
+    .tile .label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .tile .value { font-size: 1.6rem; font-weight: 800; margin-top: 2px; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .section-title { margin: 30px 0 12px; font-size: 1.05rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; }
+    .form-grid .field { margin: 0; }
+    .field label { font-size: 0.78rem; }
+    select.input.mini, input.input.mini { width: auto; padding: 6px 10px; font-size: 0.82rem; }
+    .gate { max-width: 420px; margin: 12vh auto; }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 1000px) { .split { grid-template-columns: 1fr; } }
+    .viewer { position: sticky; top: 10px; padding: 12px; }
+    .viewer img { width: 100%; border-radius: 8px; background: #fff; min-height: 200px; }
+    .viewer .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+    .unit { padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; }
+    .unit.flagged { border-color: #c0392b; }
+    .unit.active { outline: 2px solid var(--gold2); }
+    .unit textarea { width: 100%; min-height: 110px; font-family: inherit; font-size: 0.86rem; }
+    .unit .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+    .unit .row input { flex: 1 1 120px; }
+    .flag { background: rgba(192, 57, 43, 0.15); border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; margin: 6px 0; }
+    .muted-sm { font-size: 0.8rem; color: var(--muted); }
+    .history li { font-size: 0.8rem; margin-bottom: 6px; }
+    details > summary { cursor: pointer; font-size: 0.85rem; }
+    pre.report { white-space: pre-wrap; font-size: 0.75rem; max-height: 260px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="nav">
+      <a class="brand" href="/"><span class="brand-badge">⚖️</span>Xeer <span>AI</span> <span class="chip gold" style="margin-left:6px;">Bibliothèque juridique</span></a>
+      <div class="nav-links">
+        <a class="link" href="/app.html">← Application</a>
+        <a class="link" href="/admin.html" id="link-admin" style="display:none;">Administration</a>
+        <button class="btn btn-ghost btn-sm" id="btn-logout">Déconnexion</button>
+      </div>
+    </nav>
+
+    <div class="card gate" id="gate" style="display:none;">
+      <h2 style="margin-top:0;">Bibliothèque juridique</h2>
+      <p class="muted" style="font-size:0.9rem;">Réservé aux rôles super_admin et legal_editor.</p>
+      <div class="field"><label>Email</label><input class="input" id="g-email" type="email" /></div>
+      <div class="field"><label>Mot de passe</label><input class="input" id="g-password" type="password" /></div>
+      <div class="alert" id="g-alert"></div>
+      <button class="btn btn-primary btn-block" id="g-login">Se connecter</button>
+    </div>
+
+    <!-- ================= Liste ================= -->
+    <div id="home" style="display:none;">
+      <div class="page-head">
+        <h1>Bibliothèque juridique — Droit de Djibouti</h1>
+        <span class="muted-sm" id="last-update"></span>
+      </div>
+      <div class="alert show" id="home-alert" style="display:none;"></div>
+      <div class="tiles" id="tiles"></div>
+      <p class="muted-sm">Compteurs calculés à chaque affichage à partir de la base (jamais simulés).
+        « Erreurs OCR » : imports échoués à l'extraction + versions dont des pages sont restées sans texte.</p>
+
+      <h2 class="section-title">⬆️ Déposer un texte</h2>
+      <div class="card" style="padding:16px 18px;">
+        <p class="muted-sm" style="margin-top:0;">PDF natif ou scanné, DOCX, TXT, HTML. Le document
+          doit avoir été obtenu légalement (aucun téléchargement automatique). Dates et références
+          inconnues : laisser vide, ne jamais deviner. Les Actes uniformes OHADA sont refusés
+          (Djibouti n'est pas membre de l'OHADA).</p>
+        <div class="form-grid">
+          <div class="field"><label>Fichier *</label><input class="input" type="file" id="u-file" accept=".pdf,.docx,.txt,.html,.htm" /></div>
+          <div class="field"><label>Identifiant du document * (ex. code-du-travail)</label><input class="input" id="u-document_id" /></div>
+          <div class="field"><label>Titre *</label><input class="input" id="u-title" /></div>
+          <div class="field"><label>Type *</label>
+            <select class="input" id="u-document_type">
+              <option value="constitution">constitution</option><option value="code">code</option>
+              <option value="loi">loi</option><option value="ordonnance">ordonnance</option>
+              <option value="decret">décret</option><option value="arrete">arrêté</option>
+              <option value="traite">traité (statut documenté requis)</option>
+            </select></div>
+          <div class="field"><label>Domaine</label><input class="input" id="u-domain" placeholder="travail, constitutionnel…" /></div>
+          <div class="field"><label>Catégorie</label><input class="input" id="u-category" /></div>
+          <div class="field"><label>Référence officielle (JO…)</label><input class="input" id="u-official_reference" /></div>
+          <div class="field"><label>Autorité émettrice</label><input class="input" id="u-issuing_authority" /></div>
+          <div class="field"><label>Date de publication</label><input class="input" type="date" id="u-publication_date" /></div>
+          <div class="field"><label>En vigueur depuis</label><input class="input" type="date" id="u-effective_from" /></div>
+          <div class="field"><label>En vigueur jusqu'au</label><input class="input" type="date" id="u-effective_to" /></div>
+          <div class="field"><label>URL de la source</label><input class="input" id="u-source_url" /></div>
+          <div class="field"><label>Libellé de version</label><input class="input" id="u-version_label" /></div>
+          <div class="field"><label>Langue du texte</label>
+            <select class="input" id="u-language"><option value="fr">fr</option><option value="ar">ar</option><option value="en">en</option></select></div>
+          <div class="field"><label><input type="checkbox" id="u-allow_ocr" checked /> OCR des pages scannées</label></div>
+        </div>
+        <div class="alert" id="u-alert" style="margin-top:10px;"></div>
+        <button class="btn btn-primary" id="u-send" style="margin-top:10px;">Déposer et lancer l'import</button>
+      </div>
+
+      <h2 class="section-title">⏳ Imports <button class="btn btn-ghost btn-sm" id="jobs-refresh">Actualiser</button></h2>
+      <div class="card table-wrap" style="padding:8px 18px;">
+        <table class="data" id="jobs-table">
+          <thead><tr><th>#</th><th>Date</th><th>Fichier</th><th>Document</th><th>État</th><th>Détail</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <h2 class="section-title">📚 Documents
+        <select class="input mini" id="f-status">
+          <option value="">Tous statuts</option>
+          <option value="pending_review">En attente</option><option value="validated">Validés</option>
+          <option value="published">Publiés</option><option value="rejected">Rejetés</option>
+          <option value="archived">Archivés</option>
+        </select>
+        <select class="input mini" id="f-domain"><option value="">Tous domaines</option></select>
+      </h2>
+      <div class="card table-wrap" style="padding:8px 18px;">
+        <table class="data" id="docs-table">
+          <thead><tr><th>Document</th><th>Version</th><th>Domaine</th><th>Format</th><th>Unités</th><th>Statut</th><th>Signalements</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div id="roles" style="display:none;">
+        <h2 class="section-title">👤 Rôle legal_editor (super_admin)</h2>
+        <div class="card" style="padding:14px 18px;">
+          <div class="row" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input class="input mini" id="r-email" placeholder="email du compte" style="width:260px;" />
+            <select class="input mini" id="r-role"><option value="legal_editor">legal_editor</option><option value="user">user (retirer)</option></select>
+            <button class="btn btn-ghost btn-sm" id="r-save">Appliquer</button>
+          </div>
+          <div class="alert" id="r-alert" style="margin-top:8px;"></div>
+          <ul id="editors" class="muted-sm"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= Validation ================= -->
+    <div id="review" style="display:none;">
+      <div class="page-head">
+        <h1 id="rv-title"></h1>
+        <button class="btn btn-ghost btn-sm" id="rv-back">← Retour à la liste</button>
+      </div>
+      <div class="alert" id="rv-alert"></div>
+      <div class="split">
+        <div class="card viewer">
+          <div class="bar">
+            <button class="btn btn-ghost btn-sm" id="pg-prev">◀</button>
+            <span>Page <input class="input mini" id="pg-num" type="number" min="1" style="width:70px;" /> / <span id="pg-count">?</span></span>
+            <button class="btn btn-ghost btn-sm" id="pg-next">▶</button>
+            <button class="btn btn-ghost btn-sm" id="dl-original">Télécharger l'original</button>
+          </div>
+          <img id="pg-img" alt="Page du document original" />
+          <p class="muted-sm" id="pg-note"></p>
+        </div>
+        <div>
+          <div class="card" style="padding:14px 16px; margin-bottom:14px;">
+            <div class="muted-sm" id="rv-status"></div>
+            <div class="row" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <button class="btn btn-primary btn-sm" data-action="validate">Valider</button>
+              <button class="btn btn-primary btn-sm" data-action="publish">Publier</button>
+              <input class="input mini" id="rv-reason" placeholder="motif (obligatoire pour rejeter)" style="flex:1 1 200px;" />
+              <button class="btn btn-ghost btn-sm" data-action="reject">Rejeter</button>
+              <button class="btn btn-ghost btn-sm" data-action="archive">Archiver</button>
+            </div>
+            <details style="margin-top:10px;"><summary>Métadonnées (modifiables)</summary>
+              <div class="form-grid" id="meta-form" style="margin-top:10px;"></div>
+              <button class="btn btn-ghost btn-sm" id="meta-save" style="margin-top:8px;">Enregistrer les métadonnées</button>
+            </details>
+            <details style="margin-top:8px;"><summary>Rapport d'ingestion</summary><pre class="report" id="rv-report"></pre></details>
+          </div>
+          <h3 style="margin:6px 0 10px;">Articles extraits <span class="muted-sm" id="rv-units"></span></h3>
+          <div id="units"></div>
+          <h3>Historique (qui, quand, quoi)</h3>
+          <ul class="history" id="history"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/api.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const ROLES = ["admin", "super_admin", "legal_editor"];
+    const STATUS_FR = { pending_review: "en attente", validated: "validé", published: "publié", rejected: "rejeté", archived: "archivé", draft: "brouillon" };
+    const JOB_FR = { queued: "en file", running: "en cours", done: "terminé", failed: "échec", duplicate: "doublon" };
+    let me = null, current = null, page = 1, jobTimer = null;
+
+    function showAlert(id, msg, kind = "error") {
+      const box = $(id);
+      box.textContent = msg; box.className = `alert ${kind} show`; box.style.display = "";
+    }
+    function clearAlert(id) { $(id).className = "alert"; }
+
+    async function authFetch(path, opts = {}) {
+      const headers = Object.assign({}, opts.headers || {}, { Authorization: `Bearer ${XeerAPI.getToken()}` });
+      const resp = await fetch(path, Object.assign({}, opts, { headers }));
+      if (!resp.ok) {
+        let detail = `Erreur ${resp.status}`;
+        try { const d = await resp.json(); detail = typeof d.detail === "string" ? d.detail : (d.detail?.message || JSON.stringify(d.detail)); } catch { }
+        const err = new Error(detail); err.status = resp.status; throw err;
+      }
+      return resp;
+    }
+
+    /* ---------- Accès ---------- */
+    function showGate(message) {
+      $("gate").style.display = ""; $("home").style.display = "none"; $("review").style.display = "none";
+      if (message) showAlert("g-alert", message);
+    }
+    async function bootstrap() {
+      if (!XeerAPI.getToken()) return showGate();
+      try {
+        me = await XeerAPI.refreshUser();
+        if (!ROLES.includes(me.role)) return showGate("Ce compte n'a pas accès à la bibliothèque juridique.");
+        const st = await XeerAPI.request("/api/library/status");
+        $("link-admin").style.display = st.can_manage_roles ? "" : "none";
+        $("roles").style.display = st.can_manage_roles ? "" : "none";
+        showHome();
+      } catch (err) { showGate(err.status === 401 ? "" : err.message); }
+    }
+    $("g-login").addEventListener("click", async () => {
+      clearAlert("g-alert");
+      try {
+        const data = await XeerAPI.request("/api/auth/login", { method: "POST", auth: false,
+          body: { email: $("g-email").value.trim(), password: $("g-password").value } });
+        if (!ROLES.includes(data.user.role)) return showGate("Ce compte n'a pas accès à la bibliothèque juridique.");
+        XeerAPI.setSession(data.token, data.user);
+        $("gate").style.display = "none";
+        bootstrap();
+      } catch (err) { showAlert("g-alert", err.message); }
+    });
+    $("btn-logout").addEventListener("click", () => { XeerAPI.clearSession(); location.href = "/"; });
+
+    /* ---------- Accueil ---------- */
+    async function showHome() {
+      $("gate").style.display = "none"; $("review").style.display = "none"; $("home").style.display = "";
+      await Promise.all([loadCounters(), loadJobs(), loadDocs(), loadEditors()]);
+    }
+    async function loadCounters() {
+      const c = await XeerAPI.request("/api/library/counters");
+      const tiles = [["Importés", c.imported], ["En attente", c.pending], ["Imports en cours", c.in_progress],
+        ["Validés", c.validated], ["Publiés", c.published], ["Articles publiés", c.published_units],
+        ["Erreurs OCR", c.ocr_errors], ["Doublons", c.duplicates], ["Imports en échec", c.failed],
+        ["Signalements à examiner", c.flagged_units], ["Rejetés", c.rejected]];
+      $("tiles").innerHTML = tiles.map(([l, v]) => `<div class="card tile"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join("");
+      $("last-update").textContent = c.last_update ? `Dernière mise à jour : ${new Date(c.last_update).toLocaleString("fr-FR")}` : "Aucune activité";
+    }
+    async function loadJobs() {
+      const { jobs } = await XeerAPI.request("/api/library/jobs");
+      $("jobs-table").querySelector("tbody").innerHTML = jobs.map((j) => {
+        let detail = "";
+        if (j.status === "running") detail = `étape : ${esc(j.stage || "démarrage")}`;
+        if (j.status === "failed") detail = `${esc(j.error_stage || "")} — ${esc(j.error)}`;
+        if (j.status === "duplicate") detail = esc(j.error) + (j.duplicate_of ? ` (version ${esc(j.duplicate_of)})` : "");
+        if (j.status === "done") detail = `<a href="#" data-open="${esc(j.version_id)}">ouvrir la version ${esc(j.version_id)}</a>`;
+        const retry = j.status === "failed" ? `<button class="btn btn-ghost btn-sm" data-retry="${esc(j.id)}">Relancer</button>` : "";
+        return `<tr><td>${esc(j.id)}</td><td>${esc(new Date(j.created_at).toLocaleString("fr-FR"))}</td><td>${esc(j.original_filename)}</td><td>${esc(j.document_id)}</td><td>${esc(JOB_FR[j.status] || j.status)}</td><td>${detail}</td><td>${retry}</td></tr>`;
+      }).join("") || `<tr><td colspan="7" class="muted">Aucun import.</td></tr>`;
+      clearTimeout(jobTimer);
+      if (jobs.some((j) => j.status === "queued" || j.status === "running")) {
+        jobTimer = setTimeout(async () => { if ($("home").style.display === "") { await loadJobs(); await loadCounters(); await loadDocs(); } }, 4000);
+      }
+    }
+    $("jobs-refresh").addEventListener("click", () => { loadJobs(); loadCounters(); });
+    $("jobs-table").addEventListener("click", async (e) => {
+      const open = e.target.closest("[data-open]");
+      if (open) { e.preventDefault(); return openVersion(open.dataset.open); }
+      const r = e.target.closest("[data-retry]");
+      if (r) {
+        try { await XeerAPI.request(`/api/library/jobs/${r.dataset.retry}/retry`, { method: "POST" }); loadJobs(); }
+        catch (err) { showAlert("u-alert", err.message); }
+      }
+    });
+    async function loadDocs() {
+      const qs = new URLSearchParams();
+      if ($("f-status").value) qs.set("status", $("f-status").value);
+      if ($("f-domain").value) qs.set("domain", $("f-domain").value);
+      const { documents, domains } = await XeerAPI.request(`/api/library/documents?${qs}`);
+      const keep = $("f-domain").value;
+      $("f-domain").innerHTML = `<option value="">Tous domaines</option>` + domains.map((d) => `<option ${d === keep ? "selected" : ""}>${esc(d)}</option>`).join("");
+      $("docs-table").querySelector("tbody").innerHTML = documents.map((d) => `<tr>
+        <td><b>${esc(d.title)}</b><div class="muted-sm">${esc(d.document_id)} · ${esc(d.document_type)}</div></td>
+        <td>${esc(d.version_label || "—")}<div class="muted-sm">#${esc(d.version_id)}</div></td>
+        <td>${esc(d.domain || "—")}</td><td>${esc(d.file_format || "pdf")}</td><td>${esc(d.units)}</td>
+        <td>${esc(STATUS_FR[d.validation_status] || d.validation_status)}</td>
+        <td>${d.flagged_units ? `<span class="chip warn">${esc(d.flagged_units)} à examiner</span>` : "—"}</td>
+        <td><button class="btn btn-ghost btn-sm" data-open="${esc(d.version_id)}">Ouvrir</button></td></tr>`).join("")
+        || `<tr><td colspan="8" class="muted">Aucun document.</td></tr>`;
+    }
+    $("f-status").addEventListener("change", loadDocs);
+    $("f-domain").addEventListener("change", loadDocs);
+    $("docs-table").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openVersion(b.dataset.open); });
+
+    $("u-send").addEventListener("click", async () => {
+      clearAlert("u-alert");
+      const file = $("u-file").files[0];
+      if (!file) return showAlert("u-alert", "Choisir un fichier.");
+      const qs = new URLSearchParams();
+      for (const k of ["document_id", "title", "document_type", "domain", "category", "official_reference", "issuing_authority",
+        "publication_date", "effective_from", "effective_to", "source_url", "version_label", "language"]) {
+        const v = $(`u-${k}`).value.trim(); if (v) qs.set(k, v);
+      }
+      qs.set("allow_ocr", $("u-allow_ocr").checked ? "true" : "false");
+      $("u-send").disabled = true;
+      try {
+        const resp = await authFetch(`/api/library/upload?${qs}`, { method: "POST", body: file,
+          headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(file.name) } });
+        const job = await resp.json();
+        showAlert("u-alert", `Import n° ${job.id} en file (${job.runner}). Suivi ci-dessous.`, "success");
+        $("u-file").value = "";
+        loadJobs(); loadCounters();
+      } catch (err) {
+        showAlert("u-alert", err.message);
+        loadJobs(); loadCounters();
+      } finally { $("u-send").disabled = false; }
+    });
+
+    async function loadEditors() {
+      if ($("roles").style.display === "none") return;
+      const { editors } = await XeerAPI.request("/api/library/editors");
+      $("editors").innerHTML = editors.map((u) => `<li>${esc(u.email)} ${u.full_name ? "— " + esc(u.full_name) : ""}</li>`).join("") || "<li>Aucun legal_editor.</li>";
+    }
+    $("r-save").addEventListener("click", async () => {
+      clearAlert("r-alert");
+      try {
+        const out = await XeerAPI.request("/api/library/editors", { method: "POST", body: { email: $("r-email").value.trim(), role: $("r-role").value } });
+        showAlert("r-alert", `${out.email} : ${out.role}`, "success"); loadEditors();
+      } catch (err) { showAlert("r-alert", err.message); }
+    });
+
+    /* ---------- Validation ---------- */
+    const META_FIELDS = [["title", "Titre"], ["document_type", "Type"], ["domain", "Domaine"], ["category", "Catégorie"],
+      ["official_reference", "Référence officielle"], ["issuing_authority", "Autorité émettrice"],
+      ["publication_date", "Publication", "date"], ["effective_from", "En vigueur depuis", "date"],
+      ["effective_to", "En vigueur jusqu'au", "date"], ["source_url", "URL source"], ["version_label", "Libellé de version"]];
+
+    async function openVersion(id) {
+      clearAlert("rv-alert");
+      current = await XeerAPI.request(`/api/library/versions/${id}`);
+      $("home").style.display = "none"; $("review").style.display = "";
+      $("rv-title").textContent = `${current.title} — version #${current.version_id}`;
+      $("rv-status").innerHTML = `Statut : <b>${esc(STATUS_FR[current.validation_status] || current.validation_status)}</b> · statut juridique du document : ${esc(current.legal_status)} · format ${esc(current.file_format || "pdf")} · déposé par ${esc(current.created_by)} le ${esc(new Date(current.created_at).toLocaleString("fr-FR"))}` + (current.validated_by ? ` · validé par ${esc(current.validated_by)}` : "");
+      $("meta-form").innerHTML = META_FIELDS.map(([k, label, type]) => `<div class="field"><label>${esc(label)}</label><input class="input" data-meta="${k}" type="${type || "text"}" value="${esc(current[k] ?? "")}" /></div>`).join("");
+      $("rv-report").textContent = JSON.stringify(current.ingestion_report, null, 2);
+      $("rv-units").textContent = `(${current.articles.length} unités)`;
+      renderUnits(); renderHistory();
+      const isPdf = !current.file_format || current.file_format === "pdf";
+      $("pg-count").textContent = current.page_count ?? "—";
+      $("pg-note").textContent = isPdf ? "" : "Aperçu de page disponible pour les PDF seulement : comparer avec l'original téléchargé.";
+      ["pg-prev", "pg-next", "pg-num"].forEach((i) => { $(i).disabled = !isPdf; });
+      $("pg-img").style.display = isPdf ? "" : "none";
+      if (isPdf) showPage(current.articles[0]?.page_number || 1);
+      window.scrollTo(0, 0);
+    }
+    async function showPage(n) {
+      const max = current.page_count || 1;
+      page = Math.min(Math.max(1, Number(n) || 1), max);
+      $("pg-num").value = page;
+      try {
+        const resp = await authFetch(`/api/library/versions/${current.version_id}/pages/${page}.png`);
+        const url = URL.createObjectURL(await resp.blob());
+        const img = $("pg-img"); if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+        img.src = url; img.dataset.url = url;
+      } catch (err) { $("pg-note").textContent = err.message; }
+    }
+    $("pg-prev").addEventListener("click", () => showPage(page - 1));
+    $("pg-next").addEventListener("click", () => showPage(page + 1));
+    $("pg-num").addEventListener("change", () => showPage($("pg-num").value));
+    $("dl-original").addEventListener("click", async () => {
+      try {
+        const resp = await authFetch(`/api/library/versions/${current.version_id}/original`);
+        const a = document.createElement("a"); a.href = URL.createObjectURL(await resp.blob());
+        a.download = current.original_filename || "original"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      } catch (err) { showAlert("rv-alert", err.message); }
+    });
+    $("rv-back").addEventListener("click", showHome);
+
+    function renderUnits() {
+      const editable = current.validation_status === "pending_review";
+      $("units").innerHTML = current.articles.map((a) => {
+        const flags = (a.injection_flags || []);
+        const flagHtml = flags.length ? `<div class="flag"><b>⚠ Filtre anti-injection</b> : ${flags.map((f) => `${esc(f.kind)} — « ${esc(f.detail)} »`).join("<br>")}
+          ${a.injection_reviewed_at ? `<div class="muted-sm">Examiné par ${esc(a.injection_reviewed_by)} le ${esc(new Date(a.injection_reviewed_at).toLocaleString("fr-FR"))}</div>`
+          : `<div class="row"><input class="input mini" data-review-note="${a.id}" placeholder="conclusion de l'examen (faux positif, texte corrigé…)" /><button class="btn btn-ghost btn-sm" data-review="${a.id}">Marquer comme examiné</button></div>`}</div>` : "";
+        const amended = (a.amended_by || []).map((m) => `<div class="muted-sm">${m.effect === "repealed" ? "Abrogé" : "Modifié"} par ${esc(m.title)}${m.article ? ", art. " + esc(m.article) : ""}${m.effective_date ? " (" + esc(m.effective_date) + ")" : ""} — ${esc(m.note)}</div>`).join("");
+        const ro = editable ? "" : "readonly";
+        return `<div class="unit ${flags.length && !a.injection_reviewed_at ? "flagged" : ""}" data-unit="${a.id}">
+          <div class="muted-sm">${esc(a.breadcrumb)} · ${a.page_number ? "p. " + esc(a.page_number) : "sans page"} · statut juridique : <b>${esc(a.legal_status)}</b></div>
+          ${amended}${flagHtml}
+          <div class="row">
+            <input class="input mini" data-f="article_number" value="${esc(a.article_number)}" placeholder="numéro" ${ro} />
+            <input class="input mini" data-f="article_label" value="${esc(a.article_label)}" placeholder="libellé" ${ro} />
+            <input class="input mini" data-f="page_number" value="${esc(a.page_number)}" placeholder="page" ${ro} />
+          </div>
+          <textarea class="input" data-f="text" ${ro}>${esc(a.text)}</textarea>
+          <div class="row">
+            ${editable ? `<button class="btn btn-ghost btn-sm" data-save="${a.id}">Enregistrer la correction</button>` : `<span class="muted-sm">Correction possible uniquement en attente de validation.</span>`}
+            ${a.page_number ? `<button class="btn btn-ghost btn-sm" data-goto="${esc(a.page_number)}">Voir la page</button>` : ""}
+          </div>
+          <details><summary>Marquer modifié / abrogé par un autre acte</summary>
+            <div class="row">
+              <input class="input mini" data-am="amending_document_id" placeholder="identifiant de l'acte modificatif (déjà déposé)" />
+              <input class="input mini" data-am="amending_article_number" placeholder="article de l'acte" />
+              <select class="input mini" data-am="effect"><option value="amended">modifié</option><option value="repealed">abrogé</option></select>
+              <input class="input mini" data-am="effective_date" type="date" />
+            </div>
+            <div class="row"><input class="input mini" data-am="note" placeholder="justification / référence (obligatoire)" />
+              <button class="btn btn-ghost btn-sm" data-amend="${a.id}">Enregistrer</button></div>
+          </details>
+        </div>`;
+      }).join("");
+    }
+    function renderHistory() {
+      $("history").innerHTML = current.history.map((h) => `<li><b>${esc(h.action)}</b> par ${esc(h.actor)} — ${esc(new Date(h.created_at).toLocaleString("fr-FR"))}
+        ${h.from_status || h.to_status ? ` · ${esc(h.from_status || "")} → ${esc(h.to_status || "")}` : ""}${h.article_id ? ` · unité ${esc(h.article_id)}` : ""}
+        <details><summary>détail</summary><pre class="report">${esc(JSON.stringify(h.details, null, 2))}</pre></details></li>`).join("");
+    }
+    async function act(fn, okMsg) {
+      clearAlert("rv-alert");
+      try { await fn(); await openVersion(current.version_id); showAlert("rv-alert", okMsg, "success"); }
+      catch (err) { showAlert("rv-alert", err.message); }
+    }
+    $("units").addEventListener("click", (e) => {
+      const unit = e.target.closest("[data-unit]");
+      if (!unit) return;
+      document.querySelectorAll(".unit.active").forEach((u) => u.classList.remove("active"));
+      unit.classList.add("active");
+      const id = unit.dataset.unit;
+      const go = e.target.closest("[data-goto]");
+      if (go) return showPage(go.dataset.goto);
+      if (e.target.closest("[data-save]")) {
+        const a = current.articles.find((x) => String(x.id) === id), changes = {};
+        unit.querySelectorAll("[data-f]").forEach((el) => { const v = el.value; if (String(a[el.dataset.f] ?? "") !== v) changes[el.dataset.f] = v; });
+        if (!Object.keys(changes).length) return showAlert("rv-alert", "Aucune modification.", "success");
+        return act(() => XeerAPI.request(`/api/library/articles/${id}`, { method: "PATCH", body: { changes } }), "Correction enregistrée (texte réindexé, filtre relancé).");
+      }
+      if (e.target.closest("[data-review]")) {
+        const note = unit.querySelector("[data-review-note]").value.trim();
+        return act(() => XeerAPI.request(`/api/library/articles/${id}/review-flags`, { method: "POST", body: { note } }), "Signalement examiné.");
+      }
+      if (e.target.closest("[data-amend]")) {
+        const body = {}; unit.querySelectorAll("[data-am]").forEach((el) => { if (el.value.trim()) body[el.dataset.am] = el.value.trim(); });
+        return act(() => XeerAPI.request(`/api/library/articles/${id}/amendments`, { method: "POST", body }), "Amendement enregistré.");
+      }
+    });
+    document.querySelectorAll("[data-action]").forEach((b) => b.addEventListener("click", () => {
+      const action = b.dataset.action;
+      const labels = { validate: "valider", publish: "publier", reject: "rejeter", archive: "archiver" };
+      if (!confirm(`Confirmer : ${labels[action]} cette version ?`)) return;
+      act(() => XeerAPI.request(`/api/library/versions/${current.version_id}/${action}`, { method: "POST", body: { reason: $("rv-reason").value.trim() || null } }), `Action « ${labels[action]} » enregistrée.`);
+    }));
+    $("meta-save").addEventListener("click", () => {
+      const changes = {};
+      document.querySelectorAll("[data-meta]").forEach((el) => { const k = el.dataset.meta; if (String(current[k] ?? "") !== el.value.trim()) changes[k] = el.value.trim(); });
+      if (!Object.keys(changes).length) return showAlert("rv-alert", "Aucune modification.", "success");
+      act(() => XeerAPI.request(`/api/library/documents/${current.document_pk}`, { method: "PATCH", body: { changes, version_id: current.version_id } }), "Métadonnées enregistrées.");
+    });
+
+    bootstrap();
+  </script>
+</body>
+</html>

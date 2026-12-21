@@ -59,3 +59,30 @@ def identity_token(audience: str, fetcher=fetch_identity_token) -> str:
 def clear_cache() -> None:
     with _lock:
         _cache.clear()
+        _access.clear()
+
+
+# --------------------------------------------------------------------------
+# Jeton d'ACCÈS OAuth (API Google, ex. déclencher un Cloud Run Job)
+# --------------------------------------------------------------------------
+TOKEN_URL = ("http://metadata.google.internal/computeMetadata/v1/instance/"
+             "service-accounts/default/token")
+_access: dict[str, float | str] = {}
+
+
+def fetch_access_token() -> tuple[str, float]:
+    response = requests.get(TOKEN_URL, headers={"Metadata-Flavor": "Google"}, timeout=5)
+    response.raise_for_status()
+    data = response.json()
+    return data["access_token"], time.time() + float(data.get("expires_in", 600))
+
+
+def access_token(fetcher=fetch_access_token) -> str:
+    now = time.time()
+    with _lock:
+        if _access and float(_access["exp"]) - REFRESH_MARGIN_SECONDS > now:
+            return str(_access["token"])
+    token, exp = fetcher()
+    with _lock:
+        _access.update(token=token, exp=exp)
+    return token

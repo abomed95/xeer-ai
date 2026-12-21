@@ -33,6 +33,11 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   (PostgreSQL + pgvector, migration 0003), jamais ChromaDB. Désactivé par défaut
   (`LAW_ENGINE_ENABLED=0`). Extension `vector` installée par `deploy/gcp/enable-pgvector.sh`.
   Détails : `docs/LAW_ENGINE.md`.
+- Bibliothèque juridique (phase 4) : `frontend/library.html` + `app/routers/library.py`
+  (rôles admin/super_admin/legal_editor, `LAW_LIBRARY_ENABLED=0` par défaut), pipeline commun
+  CLI/worker `app/ingest/pipeline.py`, file `app/ingest/worker.py` (Cloud Run Job sur le staging),
+  filtre anti-injection `app/safety/injection_filter.py` (pas `app/security/` : `app/security.py`
+  existe déjà). Migration 0004. PDF : pypdfium2 (PyMuPDF est AGPL, hors du service).
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

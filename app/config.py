@@ -150,6 +150,26 @@ LAW_MAX_FILE_MB = int(os.getenv("LAW_MAX_FILE_MB", "50"))
 LAW_MAX_ARTICLE_TOKENS = int(os.getenv("LAW_MAX_ARTICLE_TOKENS", "1500"))
 LAW_STORAGE_DIR = os.getenv("LAW_STORAGE_DIR", "data/law/originals")
 LAW_OCR_LANG = os.getenv("LAW_OCR_LANG", "fra")
+# Bibliothèque juridique (phase 4, écrans super_admin / legal_editor). Désactivée
+# par défaut : avec le runner « thread », l'import charge bge-m3 dans l'API
+# (≈ 2,1 Go), à n'activer que là où la mémoire est prévue (staging 4Gi).
+LAW_LIBRARY_ENABLED = os.getenv("LAW_LIBRARY_ENABLED", "0") == "1"
+# Où sont conservés les fichiers originaux : database (table legal_files,
+# partagée entre l'API et le job d'ingestion) | local (LAW_STORAGE_DIR, sur site).
+LAW_STORAGE_BACKEND = os.getenv("LAW_STORAGE_BACKEND", "database").strip()
+# Exécution des imports déposés par l'interface (phase 4) :
+#   thread        : fil de fond dans l'API (local, sur site, ou Cloud Run avec
+#                   CPU toujours alloué) ;
+#   cloud_run_job : l'API déclenche le Cloud Run Job LAW_INGEST_JOB, qui vide la file ;
+#   external      : l'API met en file seulement (python -m app.ingest.worker --drain).
+LAW_INGEST_RUNNER = os.getenv("LAW_INGEST_RUNNER", "thread").strip()
+LAW_INGEST_JOB = os.getenv("LAW_INGEST_JOB", "").strip()          # nom du Cloud Run Job
+GCP_PROJECT_ID = os.getenv("GCP_PROJECT_ID", "").strip()
+GCP_REGION = os.getenv("GCP_REGION", "europe-west1").strip()
+# Filtre anti-injection avant indexation : heuristic | http | none.
+LAW_INJECTION_DETECTOR = os.getenv("LAW_INJECTION_DETECTOR", "heuristic").strip()
+LAW_INJECTION_DETECTOR_URL = os.getenv("LAW_INJECTION_DETECTOR_URL", "").strip()
+LAW_INJECTION_DETECTOR_API_KEY = os.getenv("LAW_INJECTION_DETECTOR_API_KEY", "").strip()
 
 # --- Compte administrateur initial ---
 ADMIN_EMAIL = os.getenv("XEER_ADMIN_EMAIL", "admin@xeer.ai")
