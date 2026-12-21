@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from app import config, database
 from app.database import get_db, init_db, utcnow
 from app.logging_config import setup_logging
-from app.routers import admin, auth, billing, chat
+from app.routers import admin, auth, billing, chat, engines
 from app.security import hash_password
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -93,6 +93,7 @@ async def security_headers(request: Request, call_next):
 
 app.include_router(auth.router)
 app.include_router(chat.router)
+app.include_router(engines.router)
 app.include_router(billing.router)
 app.include_router(admin.router)
 

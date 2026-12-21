@@ -1,0 +1,220 @@
+{
+  "description": "Non-régression du retrieval Xeer : pour chaque question, identifiants des passages renvoyés par rag.search_xeer sur main (commit 07d532e), AVANT l'introduction des moteurs. Les questions sont des requêtes de recherche, pas des affirmations sur le Xeer. Régénérer avec scripts/record_xeer_regression.py uniquement si le corpus ou l'index changent volontairement.",
+  "k": 5,
+  "recorded_from": "07d532e",
+  "cases": [
+    {
+      "id": "fr-01",
+      "lang": "fr",
+      "question": "Quel est le rôle des anciens dans le règlement des conflits ?",
+      "expected_ids": [
+        "so_page_004_chunk_001",
+        "so_page_118_chunk_003",
+        "so_page_018_chunk_001"
+      ]
+    },
+    {
+      "id": "fr-02",
+      "lang": "fr",
+      "question": "Comment se calcule la compensation (mag) en cas de meurtre ?",
+      "expected_ids": [
+        "so_page_010_chunk_001",
+        "so_page_118_chunk_001",
+        "so_page_103_chunk_001",
+        "so_page_004_chunk_001"
+      ]
+    },
+    {
+      "id": "fr-03",
+      "lang": "fr",
+      "question": "Que prévoit le Xeer Ciise en cas de vol de chameaux ?",
+      "expected_ids": [
+        "so_page_010_chunk_001",
+        "so_page_108_chunk_001",
+        "so_page_004_chunk_001"
+      ]
+    },
+    {
+      "id": "fr-04",
+      "lang": "fr",
+      "question": "Quelles sont les règles du mariage selon le Xeer ?",
+      "expected_ids": [
+        "so_page_118_chunk_003",
+        "so_page_010_chunk_001",
+        "so_page_004_chunk_001"
+      ]
+    },
+    {
+      "id": "fr-05",
+      "lang": "fr",
+      "question": "Comment le Xeer organise-t-il l'accès aux puits et à l'eau ?",
+      "expected_ids": [
+        "so_page_004_chunk_001",
+        "so_page_108_chunk_001"
+      ]
+    },
+    {
+      "id": "fr-06",
+      "lang": "fr",
+      "question": "Quelle est la place de la femme dans le Xeer Ciise ?",
+      "expected_ids": [
+        "so_page_010_chunk_001",
+        "so_page_108_chunk_001",
+        "so_page_004_chunk_001",
+        "so_page_118_chunk_003"
+      ]
+    },
+    {
+      "id": "fr-07",
+      "lang": "fr",
+      "question": "Que dit le Xeer sur les blessures et leur réparation ?",
+      "expected_ids": [
+        "so_page_018_chunk_001",
+        "so_page_004_chunk_001",
+        "so_page_010_chunk_001",
+        "so_page_118_chunk_001"
+      ]
+    },
+    {
+      "id": "fr-08",
+      "lang": "fr",
+      "question": "Quel est le rôle des témoins et du serment ?",
+      "expected_ids": [
+        "so_page_078_chunk_003",
+        "so_page_118_chunk_003",
+        "so_page_004_chunk_001",
+        "so_page_010_chunk_001"
+      ]
+    },
+    {
+      "id": "so-01",
+      "lang": "so",
+      "question": "Waa maxay doorka odayaasha ee xallinta khilaafaadka?",
+      "expected_ids": [
+        "so_page_078_chunk_003",
+        "so_page_105_chunk_002",
+        "so_page_118_chunk_004",
+        "so_page_008_chunk_002",
+        "so_page_096_chunk_003"
+      ]
+    },
+    {
+      "id": "so-02",
+      "lang": "so",
+      "question": "Sidee loo bixiyaa magta marka qof la dilo?",
+      "expected_ids": [
+        "so_page_118_chunk_003",
+        "so_page_010_chunk_001",
+        "so_page_108_chunk_001",
+        "so_page_004_chunk_001"
+      ]
+    },
+    {
+      "id": "so-03",
+      "lang": "so",
+      "question": "Maxay tahay xeerka guurka ee beesha Ciise?",
+      "expected_ids": [
+        "so_page_004_chunk_001",
+        "so_page_118_chunk_003",
+        "so_page_105_chunk_002",
+        "so_page_078_chunk_003"
+      ]
+    },
+    {
+      "id": "so-04",
+      "lang": "so",
+      "question": "Xeerka dhaxalka sidee buu u shaqeeyaa?",
+      "expected_ids": [
+        "so_page_118_chunk_003",
+        "so_page_004_chunk_001",
+        "so_page_010_chunk_001",
+        "so_page_105_chunk_002"
+      ]
+    },
+    {
+      "id": "so-05",
+      "lang": "so",
+      "question": "Muxuu xeerku ka yidhi xatooyada geela?",
+      "expected_ids": [
+        "so_page_105_chunk_002",
+        "so_page_118_chunk_003",
+        "so_page_011_chunk_003",
+        "so_page_008_chunk_002",
+        "so_page_014_chunk_001"
+      ]
+    },
+    {
+      "id": "en-01",
+      "lang": "en",
+      "question": "What is the role of the elders in resolving disputes?",
+      "expected_ids": [
+        "so_page_004_chunk_001",
+        "so_page_018_chunk_001",
+        "so_page_118_chunk_003"
+      ]
+    },
+    {
+      "id": "en-02",
+      "lang": "en",
+      "question": "How is blood compensation paid after a killing?",
+      "expected_ids": [
+        "so_page_010_chunk_001",
+        "so_page_118_chunk_001",
+        "so_page_108_chunk_001",
+        "so_page_103_chunk_001",
+        "so_page_004_chunk_001"
+      ]
+    },
+    {
+      "id": "en-03",
+      "lang": "en",
+      "question": "What does the Xeer say about land and grazing rights?",
+      "expected_ids": [
+        "so_page_018_chunk_001",
+        "so_page_004_chunk_001",
+        "so_page_118_chunk_003",
+        "so_page_051_chunk_001"
+      ]
+    },
+    {
+      "id": "en-04",
+      "lang": "en",
+      "question": "How are insults punished under customary law?",
+      "expected_ids": [
+        "so_page_118_chunk_003",
+        "so_page_010_chunk_001",
+        "so_page_105_chunk_002",
+        "so_page_096_chunk_002"
+      ]
+    },
+    {
+      "id": "ar-01",
+      "lang": "ar",
+      "question": "ما هو دور الشيوخ في حل النزاعات؟",
+      "expected_ids": [
+        "so_page_004_chunk_001",
+        "so_page_118_chunk_003",
+        "so_page_018_chunk_001"
+      ]
+    },
+    {
+      "id": "ar-02",
+      "lang": "ar",
+      "question": "كيف تدفع الدية في حالة القتل؟",
+      "expected_ids": [
+        "so_page_118_chunk_001",
+        "so_page_010_chunk_001",
+        "so_page_004_chunk_001"
+      ]
+    },
+    {
+      "id": "ar-03",
+      "lang": "ar",
+      "question": "ما هي قواعد الزواج في قانون عيسى العرفي؟",
+      "expected_ids": [
+        "so_page_118_chunk_003",
+        "so_page_078_chunk_003"
+      ]
+    }
+  ]
+}
