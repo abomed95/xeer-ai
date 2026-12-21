@@ -31,6 +31,17 @@ COPY data/pages/clean ./data/pages/clean
 # première question. Les dossiers existent même en démo (COPY plus bas).
 RUN mkdir -p chroma_db .model_cache \
     && if [ "$FLAVOR" = "full" ]; then python scripts/build_vector_store.py ; fi
+# Modèle d'embeddings du moteur Droit (option A : calcul dans l'API, sans
+# service externe). Embarqué pour la même raison que celui du Xeer : aucun
+# téléchargement à l'exécution (HF_HUB_OFFLINE=1). ~2,3 Go de plus dans l'image ;
+# chargé en mémoire (~2,1 Go) SEULEMENT si LAW_ENGINE_ENABLED=1.
+# --build-arg LAW_EMBEDDING_MODEL= (vide) pour ne pas l'embarquer.
+ARG LAW_EMBEDDING_MODEL=BAAI/bge-m3
+RUN if [ "$FLAVOR" = "full" ] && [ -n "$LAW_EMBEDDING_MODEL" ]; then \
+      HF_HOME=/app/.model_cache python -c "import sys; from huggingface_hub import snapshot_download; \
+snapshot_download(sys.argv[1], allow_patterns=['*.json', '*.safetensors', 'pytorch_model.bin', \
+'sentencepiece.bpe.model', 'tokenizer*', '1_Pooling/*'], ignore_patterns=['onnx/*'])" "$LAW_EMBEDDING_MODEL" ; \
+    fi
 
 # ---- Exécution : ni compilateur, ni scripts de build, ni corpus source.
 FROM python:${PYTHON_VERSION}-slim AS runtime

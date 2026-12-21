@@ -123,8 +123,16 @@ pas l'accueillir : c'est le risque R3 de l'audit.
 
 Le reranker `bge-reranker-v2-m3` (~2,3 Go) est **désactivé par défaut**
 (`LAW_RERANKER_BACKEND=none`). Il est activable en `http` (API `/rerank` de vLLM, vérifiée dans le
-code de vLLM 0.35) ou en `local`. **Recommandation pour le pilote : option A**, reranker désactivé, puis
-mesure avec l'évaluation avant d'aller plus loin.
+code de vLLM 0.35) ou en `local`.
+
+**Décision (retenue) : option A**, reranker désactivé.
+- Le `Dockerfile` embarque `BAAI/bge-m3` dans l'image (build-arg `LAW_EMBEDDING_MODEL`, vide pour
+  ne pas l'embarquer). Coût : environ 2,3 Go de plus dans l'image. Aucun téléchargement à l'exécution.
+- Le modèle n'est chargé en mémoire que si `LAW_ENGINE_ENABLED=1`, en tâche de fond au démarrage.
+- Staging : `STAGING_MEMORY=4Gi` par défaut. `STAGING_LAW_ENGINE_ENABLED=1` active le moteur et
+  configure le serveur vLLM dans `staging-deploy.sh`, sans secours OpenAI pendant l'évaluation.
+- Production : reste à `SERVICE_MEMORY=2Gi` tant que le moteur n'y est pas activé. À l'activation :
+  `gcloud run services update xeer-ai --memory=4Gi --update-env-vars=LAW_ENGINE_ENABLED=1,…`.
 
 ## Seuil « aucune base trouvée »
 

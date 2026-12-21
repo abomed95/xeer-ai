@@ -40,17 +40,38 @@ else
     --tag="$IMAGE" --machine-type=e2-highcpu-8 --timeout=3000s
 fi
 
+# Moteur Droit (option A : embeddings bge-m3 calculés dans l'API, d'où 4Gi).
+# Tout est passé ici : --set-env-vars REMPLACE les variables existantes, une
+# configuration ajoutée à la main par `services update` serait perdue au
+# déploiement suivant.
+LAW_ENV=""
+LAW_SECRETS=""
+if [[ "${STAGING_LAW_ENGINE_ENABLED:-0}" == "1" ]]; then
+  if (( APPLY )); then
+    LLM_URL="$(gcloud run services describe "${LLM_SERVICE:-xeer-llm}" --project="$PROJECT_ID" \
+      --region="$REGION" --format='value(status.url)')"
+    [[ -n "$LLM_URL" ]] || { echo "   Service ${LLM_SERVICE:-xeer-llm} introuvable : lancer deploy/vllm/deploy.sh" >&2; exit 1; }
+  else
+    LLM_URL="https://<url-de-${LLM_SERVICE:-xeer-llm}>"
+  fi
+  LAW_ENV=",LAW_ENGINE_ENABLED=1,LAW_EMBEDDING_BACKEND=local,LAW_EMBEDDING_MODEL=BAAI/bge-m3"
+  LAW_ENV+=",LLM_PROVIDER_LAW=vllm,VLLM_BASE_URL=$LLM_URL/v1,VLLM_AUTH=google_id_token"
+  LAW_ENV+=",VLLM_MODEL=${LLM_MODEL_ID:-Qwen/Qwen3-8B-FP8},LLM_FALLBACK_LAW="
+  LAW_SECRETS=",VLLM_API_KEY=xeer-llm-api-key:latest"
+  note "Moteur Droit activé sur le staging (LLM : $LLM_URL, secours OpenAI coupé pour l'évaluation)"
+fi
+
 step "2. Déploiement sur $STAGING_SERVICE (privé)"
 run gcloud run deploy "$STAGING_SERVICE" --project="$PROJECT_ID" --region="$REGION" \
   --image="$IMAGE" \
   --service-account="$STAGING_SA_EMAIL" \
   --no-allow-unauthenticated \
-  --port=8080 --cpu=1 --memory=2Gi --cpu-boost \
+  --port=8080 --cpu=1 --memory="${STAGING_MEMORY:-4Gi}" --cpu-boost \
   --min-instances=0 --max-instances=1 \
   --concurrency=20 --timeout=120 \
   --add-cloudsql-instances="$CONNECTION" \
-  --set-env-vars="XEER_DEMO_MODE=0,XEER_PAYMENTS_MODE=sandbox,XEER_SANDBOX_CONFIRM=1,OPENAI_MODEL=$OPENAI_MODEL,XEER_ADMIN_EMAIL=$ADMIN_EMAIL,XEER_TRUSTED_PROXY_HOPS=1,XEER_DB_POOL_SIZE=3,XEER_DAILY_QUESTION_CAP=50" \
-  --set-secrets="XEER_SECRET_KEY=xeer-staging-secret-key:latest,OPENAI_API_KEY=xeer-openai-api-key:latest,DATABASE_URL=xeer-staging-database-url:latest,XEER_ADMIN_PASSWORD=xeer-staging-admin-password:latest" \
+  --set-env-vars="XEER_DEMO_MODE=0,XEER_PAYMENTS_MODE=sandbox,XEER_SANDBOX_CONFIRM=1,OPENAI_MODEL=$OPENAI_MODEL,XEER_ADMIN_EMAIL=$ADMIN_EMAIL,XEER_TRUSTED_PROXY_HOPS=1,XEER_DB_POOL_SIZE=3,XEER_DAILY_QUESTION_CAP=50$LAW_ENV" \
+  --set-secrets="XEER_SECRET_KEY=xeer-staging-secret-key:latest,OPENAI_API_KEY=xeer-openai-api-key:latest,DATABASE_URL=xeer-staging-database-url:latest,XEER_ADMIN_PASSWORD=xeer-staging-admin-password:latest$LAW_SECRETS" \
   --startup-probe="httpGet.path=/api/health/ready,initialDelaySeconds=0,periodSeconds=5,timeoutSeconds=5,failureThreshold=48" \
   --liveness-probe="httpGet.path=/api/health,periodSeconds=30,timeoutSeconds=5,failureThreshold=3"
 

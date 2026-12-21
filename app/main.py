@@ -153,6 +153,21 @@ def startup():
 
         threading.Thread(target=rag.warm, name="rag-warmup", daemon=True).start()
 
+    # Moteur Droit activé avec embeddings locaux (option A) : modèle chargé en
+    # tâche de fond, pour que la première question ne paie pas ~10 s.
+    if config.LAW_ENGINE_ENABLED and config.LAW_EMBEDDING_BACKEND == "local":
+        threading.Thread(target=_warm_law_embedder, name="law-warmup", daemon=True).start()
+
+
+def _warm_law_embedder() -> None:
+    try:
+        from app.rag.embeddings import get_embedder
+
+        get_embedder().embed_query("préchauffage")
+        log.info("Modèle d'embeddings du moteur Droit préchargé")
+    except Exception:  # noqa: BLE001 — diagnostic, ne doit rien casser
+        log.exception("Préchargement du modèle d'embeddings du moteur Droit impossible")
+
 
 @app.get("/api/health")
 def health():
