@@ -65,6 +65,12 @@ class SourceItem(BaseModel):
     distance: float
     score: int
     excerpt: str
+    # Moteur Droit uniquement ; null pour Xeer. Champs AJOUTÉS : la PWA et
+    # l'APK ignorent les clés qu'elles ne connaissent pas.
+    article: str | None = None
+    document: str | None = None
+    legal_status: str | None = None
+    warnings: list[str] | None = None
 
 
 class AskResponse(BaseModel):

@@ -25,7 +25,7 @@ run gcloud run deploy "$SERVICE" --project="$PROJECT_ID" --region="$REGION" \
   --image="$IMAGE" \
   --service-account="$SA_EMAIL" \
   --allow-unauthenticated \
-  --port=8080 --cpu=1 --memory=2Gi --cpu-boost \
+  --port=8080 --cpu=1 --memory="${SERVICE_MEMORY:-2Gi}" --cpu-boost \
   --min-instances="$MIN_INSTANCES" --max-instances="$MAX_INSTANCES" \
   --concurrency=20 --timeout=120 \
   --add-cloudsql-instances="$CONNECTION" \

@@ -27,3 +27,17 @@ def xeer_chat(
             detail=f"Cette route interroge le moteur « xeer », pas « {payload.engine} ».",
         )
     return chat_flow.ask(user, payload, "xeer")
+
+
+@router.post("/law/chat", response_model=AskResponse)
+def law_chat(
+    payload: AskRequest,
+    user: dict = Depends(rate_limit_user("ask", limit=20, window_seconds=60)),
+):
+    """Moteur Droit de Djibouti (authentification requise). 501 tant qu'il n'est pas activé."""
+    if payload.engine not in (None, "law"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cette route interroge le moteur « law », pas « {payload.engine} ».",
+        )
+    return chat_flow.ask(user, payload, "law")

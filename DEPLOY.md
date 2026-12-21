@@ -288,7 +288,10 @@ l'ancienne.
 **Première fois sur la base existante.** La révision `0001_baseline` reprend à l'identique l'ancien
 `CREATE TABLE IF NOT EXISTS` : elle ne recrée rien et ne touche à aucune donnée, elle marque seulement la
 version. `0002_conversations_engine` ajoute `conversations.engine` (défaut `'xeer'`, instantané sur
-PostgreSQL 16).
+PostgreSQL 16). `0003_law_corpus` crée les quatre tables du corpus `djibouti_law` (moteur Droit) et
+**exige l'extension `vector`** : lancer `./deploy/gcp/enable-pgvector.sh --apply` (staging), puis
+`--apply --target=prod`, AVANT de déployer cette version. Sans l'extension, la révision candidate échoue au
+démarrage avec un message explicite et le trafic reste sur l'ancienne (voir `docs/LAW_ENGINE.md`).
 
 **Règles pour toute nouvelle migration**, parce que la révision candidate migre la base AVANT la bascule :
 

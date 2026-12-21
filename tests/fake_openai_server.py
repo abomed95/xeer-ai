@@ -21,6 +21,14 @@ class FakeOpenAIServer:
             def log_message(self, *args):  # silence
                 pass
 
+            def _json(self, obj):
+                payload = json.dumps(obj).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(length) or b"{}")
@@ -37,6 +45,20 @@ class FakeOpenAIServer:
                     self.end_headers()
                     self.wfile.write(payload)
                     return
+                if self.path.endswith("/embeddings"):
+                    # Vecteur déterministe, non normalisé (le client normalise).
+                    data = [{"object": "embedding", "index": i,
+                             "embedding": [float(len(t)), 1.0, 0.0]}
+                            for i, t in enumerate(body["input"])]
+                    return self._json({"object": "list", "model": body["model"], "data": data})
+                if self.path.endswith("/rerank"):
+                    words = set(body["query"].lower().split())
+                    results = [{"index": i, "relevance_score":
+                                min(1.0, len(words & set(d.lower().split())) / max(len(words), 1))}
+                               for i, d in enumerate(body["documents"])]
+                    results.sort(key=lambda r: -r["relevance_score"])
+                    return self._json({"id": "r", "model": body["model"], "results": results,
+                                       "usage": {"prompt_tokens": 1, "total_tokens": 1}})
                 if body.get("stream"):
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")

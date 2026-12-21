@@ -51,15 +51,25 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
+HEAD = "0003_law_corpus"
+
+
+def _tables(db_path):
+    with sqlite3.connect(db_path) as conn:
+        return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
 def test_tete_unique():
-    assert migrate.head_revision() == "0002_conversations_engine"
+    assert migrate.head_revision() == HEAD
 
 
 def test_base_vierge_jusqu_a_la_tete(sqlite_url):
     url, path = sqlite_url
     migrate.upgrade("head", url=url)
-    assert migrate.current_revision(url) == "0002_conversations_engine"
+    assert migrate.current_revision(url) == HEAD
     assert "engine" in _columns(path, "conversations")
+    # 0003 (corpus djibouti_law) ne concerne que PostgreSQL : rien sur SQLite.
+    assert not {t for t in _tables(path) if t.startswith(("legal_", "document_validations"))}
 
 
 def test_descente_et_remontee_sans_perte(sqlite_url):
@@ -97,7 +107,7 @@ def test_reprise_d_une_base_d_avant_alembic(sqlite_url):
     assert migrate.current_revision(url) is None
 
     migrate.upgrade("head", url=url)
-    assert migrate.current_revision(url) == "0002_conversations_engine"
+    assert migrate.current_revision(url) == HEAD
     assert _counts(path) == {"users": 1, "conversations": 1, "messages": 1, "payments": 1}
     with sqlite3.connect(path) as conn:
         assert conn.execute("SELECT engine FROM conversations WHERE id='c1'").fetchone()[0] == "xeer"
@@ -130,16 +140,47 @@ def test_postgresql_montee_descente():
 
     url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
     engine = create_engine(url)
+    # Remise à zéro table par table : DROP SCHEMA emporterait aussi l'extension
+    # « vector », que le rôle de test (comme xeer_rt en production) ne peut pas
+    # recréer.
     with engine.begin() as conn:
-        conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
     try:
         migrate.upgrade("head", url=url)
-        cols = [c["name"] for c in inspect(engine).get_columns("conversations")]
-        assert "engine" in cols
+        insp = inspect(engine)
+        assert "engine" in [c["name"] for c in insp.get_columns("conversations")]
+        law_tables = {"legal_documents", "legal_document_versions", "legal_articles",
+                      "document_validations"}
+        assert law_tables <= set(insp.get_table_names())
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO users (email, password_hash, created_at) "
+                              "VALUES ('a@b.c', 'x', '2026-01-01')"))
+            doc = conn.execute(text("INSERT INTO legal_documents (document_id, title, document_type) "
+                                    "VALUES ('d', 'Doc', 'code') RETURNING id")).scalar()
+            ver = conn.execute(text(
+                "INSERT INTO legal_document_versions (document_id, source_file, checksum, file_size) "
+                "VALUES (:d, 'f', 'c', 1) RETURNING id"), {"d": doc}).scalar()
+            conn.execute(text(
+                "INSERT INTO legal_articles (version_id, document_id, position, breadcrumb, text, "
+                "indexed_text, checksum, embedding) VALUES (:v, :d, 0, 'b', 't', "
+                "'congé annuel payé', 'c', '[1,0,0]')"), {"v": ver, "d": doc})
+            row = conn.execute(text(
+                "SELECT legal_status, validation_status, tsv @@ to_tsquery('french', 'congés') "
+                "FROM legal_articles")).one()
+            assert tuple(row) == ("to_verify", "draft", True)
+
+        migrate.downgrade("0002_conversations_engine", url=url)
+        engine.dispose()
+        insp = inspect(engine)
+        assert not law_tables & set(insp.get_table_names())
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM users")).scalar() == 1
         migrate.downgrade("0001_baseline", url=url)
         engine.dispose()
         cols = [c["name"] for c in inspect(engine).get_columns("conversations")]
         assert "engine" not in cols
         migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
     finally:
         engine.dispose()

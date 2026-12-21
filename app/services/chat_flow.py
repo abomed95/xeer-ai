@@ -112,12 +112,17 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
     sources = [
         SourceItem(
             id=p.id,
-            page=p.source_ref,
+            # Xeer : metadata['page'] == source_ref. Droit : source_ref est l'article.
+            page=str(p.metadata.get("page", p.source_ref)),
             chunk_index=p.metadata.get("chunk_index"),
             source_file=p.metadata.get("source_file"),
             distance=p.distance if p.distance is not None else 0.0,
             score=int(p.score),
             excerpt=rag.clean_excerpt(p.text),
+            article=p.metadata.get("article_label"),
+            document=p.metadata.get("document_title"),
+            legal_status=p.metadata.get("legal_status"),
+            warnings=p.metadata.get("warnings") or None,
         )
         for p in result.citations
     ]

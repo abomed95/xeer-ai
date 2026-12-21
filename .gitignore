@@ -197,3 +197,6 @@ xeer.db
 
 # Paramètres locaux du déploiement Google Cloud
 deploy/gcp/config.env
+
+# Corpus de droit : PDF originaux conservés par la CLI d'ingestion (hors dépôt)
+data/law/
