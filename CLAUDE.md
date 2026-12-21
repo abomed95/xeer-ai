@@ -25,6 +25,9 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   passer d'abord par le staging (`deploy/gcp/staging-*.sh`, DEPLOY.md §13-14).
 - Moteurs : `app/engines/` (base, xeer_engine, orchestrator). Parcours commun d'une
   question : `app/services/chat_flow.py`.
+- LLM : `app/llm/` (provider, registry). Les nouveaux moteurs obtiennent leur LLM par
+  `registry.get_provider(<moteur>)`. Xeer reste sur son appel OpenAI de `rag.py`
+  (`LLM_PROVIDER_XEER=current` uniquement). Serveur Qwen/vLLM : `deploy/vllm/`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

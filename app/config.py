@@ -89,6 +89,33 @@ OPENAI_TIMEOUT_SECONDS = float(os.getenv("XEER_OPENAI_TIMEOUT", "30"))
 # compte Premium (ou volé) peut générer des dizaines de milliers d'appels payants.
 DAILY_QUESTION_CAP = int(os.getenv("XEER_DAILY_QUESTION_CAP", "200"))
 
+# --- Fournisseurs LLM par moteur (voir app/llm/) ---
+# Noms : « current » (API OpenAI ci-dessus) ou « vllm » (serveur compatible
+# OpenAI, Qwen). Le moteur Xeer reste sur « current » : son appel vit dans
+# app/services/rag.py, que la règle du projet interdit de réécrire.
+LLM_PROVIDER_XEER = os.getenv("LLM_PROVIDER_XEER", "current").strip()
+LLM_PROVIDER_LAW = os.getenv("LLM_PROVIDER_LAW", "vllm").strip()
+# Secours si le principal est indisponible. Vide = aucun : obligatoire pour un
+# déploiement sur site (banques), où aucune donnée ne doit sortir du réseau.
+LLM_FALLBACK_LAW = os.getenv("LLM_FALLBACK_LAW", "").strip()
+# 3e appel du mode comparatif : même fournisseur que le droit par défaut.
+LLM_PROVIDER_COMPARISON = os.getenv("LLM_PROVIDER_COMPARISON", LLM_PROVIDER_LAW).strip()
+LLM_FALLBACK_COMPARISON = os.getenv("LLM_FALLBACK_COMPARISON", LLM_FALLBACK_LAW).strip()
+# Mode « thinking » de Qwen : coupé pour les réponses RAG (coût et latence),
+# activable pour la synthèse du mode comparatif.
+LLM_THINKING_COMPARISON = os.getenv("LLM_THINKING_COMPARISON", "0") == "1"
+
+# Serveur vLLM (compatible OpenAI). VLLM_BASE_URL se termine par /v1.
+VLLM_BASE_URL = os.getenv("VLLM_BASE_URL", "").strip()
+VLLM_MODEL = os.getenv("VLLM_MODEL", "Qwen/Qwen3-8B-FP8").strip()
+VLLM_API_KEY = os.getenv("VLLM_API_KEY", "").strip()
+VLLM_AUTH = os.getenv("VLLM_AUTH", "api_key").strip()  # api_key | google_id_token | none
+VLLM_TIMEOUT_SECONDS = float(os.getenv("VLLM_TIMEOUT", "60"))
+VLLM_MAX_TOKENS = int(os.getenv("VLLM_MAX_TOKENS", "1024"))
+VLLM_TEMPERATURE = float(os.getenv("VLLM_TEMPERATURE", "0.1"))
+# 0 pour un modèle sans gabarit Qwen3 (le paramètre enable_thinking n'est pas envoyé).
+VLLM_THINKING_SUPPORTED = os.getenv("VLLM_THINKING_SUPPORTED", "1") == "1"
+
 # --- Compte administrateur initial ---
 ADMIN_EMAIL = os.getenv("XEER_ADMIN_EMAIL", "admin@xeer.ai")
 ADMIN_PASSWORD = os.getenv("XEER_ADMIN_PASSWORD", "").strip()
