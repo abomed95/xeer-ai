@@ -152,8 +152,8 @@ Le fichier `.gcloudignore` fixe ce qui part au build. **Ne le supprime pas** : s
 ./deploy/gcp/rollback.sh xeer-ai-00012-abc --apply    # tout le trafic sur cette révision, en quelques secondes
 ```
 
-**Base de données.** Cette version ne modifie pas le schéma : une révision précédente fonctionne sur la même
-base. En dernier recours, restauration d'une sauvegarde (elle **écrase** les données postérieures) :
+**Base de données.** Les migrations sont additives et rétrocompatibles (voir §13) : une révision précédente
+fonctionne sur le schéma migré, la bascule de trafic suffit. En dernier recours, restauration d'une sauvegarde (elle **écrase** les données postérieures) :
 
 ```bash
 gcloud sql backups list --instance=xeer-pg
@@ -276,3 +276,80 @@ read -rsp "Mot de passe essayé : " P; echo
 ```bash
 gcloud secrets versions access latest --secret=xeer-admin-password; echo
 ```
+
+## 13. Migrations de schéma — Alembic
+
+Le schéma est versionné dans `app/migrations/versions/` (Alembic). SQLAlchemy ne sert qu'à Alembic : le code
+métier garde son SQL brut. Au démarrage, l'application applique les migrations en attente
+(`database.init_db`), sous verrou consultatif PostgreSQL et avec `lock_timeout = 10s` : une migration qui ne
+peut pas prendre son verrou fait échouer le démarrage de la révision candidate, et le trafic reste sur
+l'ancienne.
+
+**Première fois sur la base existante.** La révision `0001_baseline` reprend à l'identique l'ancien
+`CREATE TABLE IF NOT EXISTS` : elle ne recrée rien et ne touche à aucune donnée, elle marque seulement la
+version. `0002_conversations_engine` ajoute `conversations.engine` (défaut `'xeer'`, instantané sur
+PostgreSQL 16).
+
+**Règles pour toute nouvelle migration**, parce que la révision candidate migre la base AVANT la bascule :
+
+1. additive et rétrocompatible : l'ancienne révision doit continuer à tourner sur le nouveau schéma ;
+   une suppression ou un renommage se fait en deux déploiements (le code cesse d'utiliser, puis on supprime) ;
+2. `downgrade()` écrit et testé (`tests/test_migrations.py`), sauf la référence `0001`, qui ne supprime
+   jamais les tables de production ;
+3. éprouvée sur le staging (§14) avant la production.
+
+Commandes, depuis la racine du dépôt (la base visée est `DATABASE_URL`, sinon le SQLite local) :
+
+```bash
+alembic current                 # révision appliquée
+alembic upgrade head            # appliquer
+alembic downgrade -1            # annuler la dernière
+alembic upgrade head --sql      # afficher le SQL sans l'exécuter
+```
+
+Sur Cloud SQL depuis Cloud Shell : `cloud-sql-proxy <connexion> --port 6543 &`, puis
+`DATABASE_URL=postgresql://xeer_rt:…@127.0.0.1:6543/xeer alembic current`. Pour appliquer les migrations à la
+main plutôt qu'au démarrage : `XEER_AUTO_MIGRATE=0` sur le service.
+
+**Retour arrière d'une migration.** 1) bascule de trafic vers l'ancienne révision (`rollback.sh`), qui
+fonctionne sur le nouveau schéma ; 2) seulement si nécessaire, `alembic downgrade <révision>` sur la base.
+Avant toute migration destructive en production : sauvegarde à la demande
+(`gcloud sql backups create --instance=xeer-pg`).
+
+## 14. Staging — `staging-setup.sh`, `staging-deploy.sh`
+
+Un service Cloud Run **privé** (`xeer-ai-staging`) et une base séparée (`xeer_staging`) sur la même instance
+Cloud SQL : aucune instance de plus à payer, mais une isolation réelle.
+
+| | Production | Staging |
+|---|---|---|
+| Base | `xeer` (rôle `xeer_rt`) | `xeer_staging` (rôle ordinaire `xeer_staging_rt`, sans accès à `xeer`) |
+| Compte de service | `xeer-run` | `xeer-run-staging` (ne lit aucun secret de production) |
+| Secrets | `xeer-*` | `xeer-staging-*`, sauf la clé OpenAI, partagée |
+| Accès | public | privé (IAM Cloud Run) |
+| Paiements | selon `config.env` | `sandbox`, confirmation simulée autorisée |
+| Plafond | 200 questions/jour/compte | 50 |
+
+```bash
+./deploy/gcp/staging-setup.sh --apply      # une fois
+./deploy/gcp/staging-deploy.sh --apply     # construit la branche courante et la déploie
+IMAGE_TAG=latest ./deploy/gcp/staging-deploy.sh --apply   # redéploie une image existante
+```
+
+`staging-setup.sh` vérifie que le rôle de staging ne peut pas se connecter à la base de production ; si
+c'est possible (base de production pas encore fermée au public), il le signale : lance alors `harden-db.sh`.
+
+Accès au staging : les requêtes portent un jeton d'identité Google dans `X-Serverless-Authorization`, ce qui
+laisse l'en-tête `Authorization` aux jetons de session de l'application :
+
+```bash
+URL=$(gcloud run services describe xeer-ai-staging --region=europe-west1 --format='value(status.url)')
+curl -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/api/engines"
+```
+
+Navigateur : `gcloud run services proxy xeer-ai-staging --region=europe-west1 --port=8081`, puis
+http://localhost:8081. Compte administrateur du staging : `XEER_ADMIN_EMAIL`, mot de passe dans
+`gcloud secrets versions access latest --secret=xeer-staging-admin-password`.
+
+**Coût.** Base : rien de plus (même instance, quelques Mo). Service : instances à 0 hors utilisation ;
+démarrage à froid de 15 à 30 s. Les questions posées au staging sont facturées sur le compte OpenAI.

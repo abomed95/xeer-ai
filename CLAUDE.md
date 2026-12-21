@@ -17,9 +17,14 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   lire `backend/engines/*` comme `app/engines/*`, `backend/rag/*` comme `app/rag/*`, etc.
 - La collection ChromaDB du Xeer s'appelle `xeer_chunks` (config.COLLECTION_NAME),
   pas `xeer_ciise`. On ne la renomme pas.
-- Aucun outil de migration n'existe : le schéma est un `CREATE TABLE IF NOT EXISTS`
-  joué au démarrage (`app/database.py`). Pas d'ORM : SQL brut + couche de traduction
-  SQLite → PostgreSQL maison.
+- Migrations : Alembic (phase 1), révisions dans `app/migrations/versions/`, appliquées
+  au démarrage. SQLAlchemy ne sert QU'À Alembic : le code métier reste en SQL brut avec
+  la couche de traduction SQLite → PostgreSQL maison (`app/database.py`). Pas d'ORM.
+- Pas d'environnement isolé historique : la révision Cloud Run candidate migre la base de
+  prod avant la bascule. Toute migration doit donc être additive et rétrocompatible, et
+  passer d'abord par le staging (`deploy/gcp/staging-*.sh`, DEPLOY.md §13-14).
+- Moteurs : `app/engines/` (base, xeer_engine, orchestrator). Parcours commun d'une
+  question : `app/services/chat_flow.py`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 
@@ -28,8 +33,8 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   branche imposée par la session Claude Code), puis une PR.
 - Ne jamais supprimer ni réécrire des données, comptes, historiques, abonnements, tarifs
   ou configurations de paiement existants.
-- Toute évolution de schéma passe par une migration réversible (downgrade testé), avec
-  l'outil retenu en phase 1 (aucun n'existe à ce jour).
+- Toute évolution de schéma passe par une migration Alembic réversible (downgrade testé
+  dans `tests/test_migrations.py`).
 - Ne pas modifier la logique du moteur Xeer Ciise (retrieval, embeddings, prompt, collection
   ChromaDB). On l'enveloppe, on ne le réécrit pas.
 - Ne pas introduire une nouvelle techno si une équivalente existe déjà dans le projet.
