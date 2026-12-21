@@ -371,3 +371,19 @@ est additive : l'ancienne révision fonctionne sur le nouveau schéma. Elle exig
 imports (`--tasks=1`, 2 vCPU / 4 Gio pendant l'import). En production, la bibliothèque reste désactivée
 (`LAW_LIBRARY_ENABLED` absent = 0) : aucun changement de mémoire ni de coût.
 
+
+## 15. PDF source du Xeer (visionneuse) — `xeer-source-pdf.sh`
+
+`data/raw` n'est pas dans l'image. Le PDF du Xeer est monté depuis un bucket privé, en lecture seule,
+pour que la visionneuse affiche l'image de la page citée (sinon : page texte du corpus).
+
+```bash
+./deploy/gcp/xeer-source-pdf.sh --apply                 # bucket, copie, droits (staging)
+# config.env : STAGING_XEER_SOURCE_PDF="1"
+./deploy/gcp/staging-deploy.sh --apply                  # montage /mnt/xeer-sources + XEER_SOURCE_PDF
+./deploy/gcp/xeer-source-pdf.sh --production --apply    # révision SANS trafic, tag « pdf »
+gcloud run services update-traffic xeer-ai --region=europe-west1 --to-tags=pdf=100
+```
+
+Le montage impose l'environnement d'exécution **gen2** (volumes Cloud Storage). Retour arrière :
+`rollback.sh`, puis `--remove-volume-mount`, `--remove-volume`, `--remove-env-vars=XEER_SOURCE_PDF`.

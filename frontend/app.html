@@ -2,853 +2,1020 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Xeer AI — Assistant</title>
-  <meta name="theme-color" content="#0c1728" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Xeer AI — Consultation</title>
+  <meta name="theme-color" content="#101B2D" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/xeer.css" />
-  <style>
-    body { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
-
-    /* ---- Panneau historique ---- */
-    .sidebar {
-      width: 272px; flex-shrink: 0; display: flex; flex-direction: column;
-      border-right: 1px solid var(--line2); background: rgba(6, 17, 31, 0.6);
-      transition: margin-left 0.2s ease;
-    }
-    .sidebar.hidden { margin-left: -272px; }
-    .sidebar-head { padding: 14px; border-bottom: 1px solid var(--line2); }
-    .conv-list { flex: 1; overflow-y: auto; padding: 8px; }
-    .conv-item {
-      display: flex; align-items: center; gap: 8px; width: 100%;
-      padding: 10px 12px; margin-bottom: 4px; border-radius: 12px;
-      border: 1px solid transparent; background: transparent; color: var(--muted);
-      font-family: var(--font); font-size: 0.85rem; cursor: pointer; text-align: left;
-    }
-    .conv-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
-    .conv-item.active { background: rgba(212, 175, 55, 0.1); border-color: var(--line); color: var(--gold2); }
-    .conv-item .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .conv-item .del { opacity: 0; border: none; background: none; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 6px; }
-    .conv-item:hover .del { opacity: 1; }
-    .conv-item .del:hover { color: var(--bad); }
-    .sidebar-foot { padding: 12px 14px; border-top: 1px solid var(--line2); font-size: 0.78rem; color: var(--muted); }
-    .sidebar-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
-    .sidebar-legal a { color: var(--muted); text-decoration: none; font-size: 0.74rem; }
-    .sidebar-legal a:hover { color: var(--gold2); text-decoration: underline; }
-    .sidebar-credit { display: block; margin-top: 8px; font-size: 0.74rem; }
-    .sidebar-credit strong { color: var(--gold2); }
-
-    @media (max-width: 760px) {
-      .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 60; background: #081527; box-shadow: var(--shadow); }
-      .sidebar.hidden { margin-left: -280px; }
-    }
-
-    /* Sur petit écran, la barre d'outils tenait sur trois lignes et mangeait
-       le fifth de la hauteur utile. Elle reste sur une seule ligne : libellés
-       raccourcis, boutons resserrés. */
-    @media (max-width: 640px) {
-      .app-nav { padding: 8px 12px; gap: 8px; flex-wrap: nowrap; }
-      .app-nav .brand { font-size: 0.98rem; }
-      .app-nav .brand-badge { width: 34px; height: 34px; border-radius: 11px; font-size: 1rem; }
-      .app-nav .nav-links { flex-wrap: nowrap; gap: 4px; }
-      .app-nav .nav-links .btn { min-height: 38px; padding: 7px 9px; }
-      .app-nav #plan-chip { font-size: 0.68rem; padding: 3px 8px; white-space: nowrap; }
-    }
-    @media (max-width: 480px) {
-      /* La pastille de plan fait doublon avec la note de quota sous le
-         composer : on la retire pour que la barre tienne sur une ligne. */
-      .app-nav #plan-chip { display: none; }
-      .app-nav .brand { font-size: 0; gap: 0; }
-      .app-nav .brand-badge { font-size: 1rem; }
-      /* Le libellé « PDF » est superflu à côté de son icône. */
-      .app-nav #btn-export { font-size: 0; gap: 0; }
-      .app-nav #btn-export svg { width: 16px; height: 16px; }
-    }
-
-    /* ---- Zone chat ---- */
-    .app-shell { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-    .app-nav { padding: 10px 16px; border-bottom: 1px solid var(--line2); }
-    .chat-scroll {
-      flex: 1; overflow-y: auto; padding: 20px 16px;
-      display: flex; flex-direction: column; gap: 14px;
-      width: min(860px, 100%); margin: 0 auto;
-    }
-    .msg { max-width: 86%; padding: 14px 17px; border-radius: 18px; font-size: 0.95rem; line-height: 1.55; }
-    .msg .content { white-space: pre-wrap; unicode-bidi: plaintext; }
-    .msg.user { align-self: flex-end; background: linear-gradient(135deg, #1b3157, #16294a); border: 1px solid var(--line2); border-bottom-right-radius: 6px; }
-    .msg.bot { align-self: flex-start; background: rgba(212, 175, 55, 0.07); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
-    .msg.bot.typing .content { color: var(--muted); font-style: italic; }
-
-    .msg-actions { display: flex; gap: 4px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
-    .icon-btn {
-      display: inline-flex; align-items: center; gap: 5px;
-      border: none; background: none; color: var(--muted); cursor: pointer;
-      padding: 5px 8px; border-radius: 8px; font-family: var(--font); font-size: 0.76rem; font-weight: 600;
-    }
-    .icon-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
-    .icon-btn.active-up { color: var(--good); }
-    .icon-btn.active-down { color: var(--bad); }
-    .icon-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
-
-    .sources { margin-top: 8px; }
-    .sources summary { cursor: pointer; font-size: 0.8rem; color: var(--gold2); font-weight: 700; }
-    .source-item { margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
-    .source-item b { color: var(--gold2); }
-
-    .welcome { text-align: center; margin: auto; max-width: 32rem; }
-    .welcome .icon { font-size: 2.6rem; }
-    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
-    .suggestions button { cursor: pointer; }
-
-    .composer { padding: 12px 16px 16px; width: min(860px, 100%); margin: 0 auto; }
-    .composer-row { display: flex; gap: 10px; align-items: flex-end; }
-    .composer textarea {
-      flex: 1; resize: none; max-height: 130px; unicode-bidi: plaintext;
-      padding: 13px 16px; border-radius: 16px;
-      border: 1px solid var(--line2); background: rgba(255,255,255,0.05);
-      color: var(--text); font-family: var(--font); font-size: 0.95rem; outline: none;
-    }
-    .composer textarea:focus { border-color: var(--gold); }
-    .btn-send {
-      width: 48px; height: 48px; border-radius: 15px; flex-shrink: 0;
-      display: grid; place-items: center; border: none; cursor: pointer;
-      background: linear-gradient(90deg, var(--gold), var(--gold2)); color: #0b1420;
-      box-shadow: 0 10px 26px rgba(212, 175, 55, 0.25); transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-    .btn-send:hover { transform: translateY(-1px); }
-    .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-send svg { width: 20px; height: 20px; }
-    .quota-note { font-size: 0.78rem; color: var(--muted); margin-top: 8px; text-align: center; }
-    .quota-note b { color: var(--gold2); }
-
-    .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
-    .tabs button {
-      flex: 1; padding: 10px; border-radius: 12px; border: 1px solid var(--line2);
-      background: transparent; color: var(--muted); font-weight: 700; font-family: var(--font); cursor: pointer;
-    }
-    .tabs button.active { background: rgba(212, 175, 55, 0.12); color: var(--gold2); border-color: var(--line); }
-
-    .provider-list { display: grid; gap: 10px; margin: 14px 0; }
-    .provider-btn {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line2);
-      background: rgba(255,255,255,0.04); color: var(--text); font-family: var(--font);
-      font-weight: 700; font-size: 0.92rem; cursor: pointer; text-align: left;
-    }
-    .provider-btn small { display: block; color: var(--muted); font-weight: 500; }
-    .provider-btn.selected { border-color: var(--gold); background: rgba(212, 175, 55, 0.1); }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    /* Thème appliqué avant le premier rendu (pas de flash). */
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("xeer_theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") {
+        t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css" />
 </head>
 <body>
-  <!-- ===== Panneau historique ===== -->
-  <aside class="sidebar hidden" id="sidebar">
+<div class="layout">
+  <!-- ===== Historique ===== -->
+  <aside class="sidebar hidden" id="sidebar" aria-label="Historique des consultations">
     <div class="sidebar-head">
-      <button class="btn btn-secondary btn-block btn-sm" id="btn-new-conv">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        Nouvelle conversation
-      </button>
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 6a3 3 0 0 0 6 0L7 7zM17 7l-3 6a3 3 0 0 0 6 0l-3-6zM8 21h8"/></svg>
+      </span>Xeer <span>AI</span></a>
+      <button class="btn btn-sm btn-block" id="btn-new-conv" type="button">Nouvelle consultation</button>
     </div>
-    <div class="conv-list" id="conv-list"></div>
+    <nav class="conv-list" id="conv-list" aria-label="Consultations enregistrées"></nav>
     <div class="sidebar-foot">
-      🗂 Vos conversations sont enregistrées et synchronisées sur tous vos appareils.
-      <!-- Les mentions doivent rester à portée de clic depuis l'espace client.
-           Elles vivent dans la barre latérale : le corps de cette page est une
-           rangée flex de hauteur fixe, un pied de page classique y casserait
-           la mise en page. -->
-      <nav class="sidebar-legal">
-        <a href="/conditions.html">Conditions</a>
-        <a href="/confidentialite.html">Confidentialité</a>
-        <a href="/mentions-legales.html">Mentions légales</a>
-      </nav>
-      <span class="sidebar-credit">Créé par <strong>AMD Digital</strong></span>
+      <p style="margin:0 0 8px;">Vos consultations sont enregistrées et synchronisées sur vos appareils.</p>
+      <a href="/conditions.html">Conditions</a>
+      <a href="/confidentialite.html">Confidentialité</a>
+      <a href="/mentions-legales.html">Mentions légales</a>
+      <p style="margin:8px 0 0;">Créé par AMD Digital</p>
     </div>
   </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
-  <div class="app-shell">
-    <nav class="nav app-nav">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <button class="btn btn-ghost btn-sm" id="btn-toggle-sidebar" title="Historique" aria-label="Historique des conversations">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-ghost btn-sm" id="btn-toggle-sidebar" type="button" aria-label="Historique des consultations" aria-controls="sidebar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
         </button>
-        <a class="brand" href="/"><span class="brand-badge">⚖️</span>Xeer <span>AI</span></a>
+        <a class="brand" href="/"><span class="brand-text">Xeer <span>AI</span></span></a>
       </div>
-      <div class="nav-links" id="nav-user" style="display:none;">
-        <span class="chip gold" id="plan-chip">…</span>
-        <button class="btn btn-primary btn-sm" id="btn-upgrade" style="display:none;">✦ Premium</button>
-        <button class="btn btn-ghost btn-sm" id="btn-export" style="display:none;" title="Exporter la conversation en PDF" aria-label="Exporter la conversation en PDF">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          PDF
+      <div class="topbar-right" id="nav-user" style="display:none;">
+        <span class="chip gold" id="plan-chip"></span>
+        <button class="btn btn-primary btn-sm" id="btn-upgrade" type="button" style="display:none;">Premium</button>
+        <button class="btn btn-ghost btn-sm" id="btn-export" type="button" style="display:none;" aria-label="Exporter la consultation en PDF">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="txt">PDF</span>
         </button>
-        <button class="btn btn-ghost btn-sm" id="btn-profile" title="Mon profil" aria-label="Mon profil">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <button class="btn btn-ghost btn-sm" id="btn-theme" type="button" aria-label="Basculer le thème clair ou sombre">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         </button>
-        <a class="link" href="/admin.html" id="link-admin" style="display:none;">Admin</a>
-        <button class="btn btn-ghost btn-sm" id="btn-logout" title="Déconnexion" aria-label="Déconnexion">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        <button class="btn btn-ghost btn-sm" id="btn-profile" type="button" aria-label="Mon profil">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </button>
+        <a class="btn btn-ghost btn-sm" href="/admin.html" id="link-admin" style="display:none;"><span class="txt">Admin</span><span class="sr-only">Administration</span></a>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button" aria-label="Déconnexion">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
         </button>
       </div>
-    </nav>
+    </header>
 
-    <div style="width:min(860px,100%); margin:0 auto; padding:0 16px;">
-      <div class="alert" id="expiry-banner"></div>
+    <!-- Moteur actif : toujours visible dans l'en-tête de la conversation. -->
+    <div class="engine-bar" id="engine-bar" style="display:none;">
+      <div class="engine-current" aria-live="polite">
+        <span class="engine-dot" id="engine-dot"></span>
+        <span class="label">Moteur :</span>
+        <strong id="engine-name"></strong>
+      </div>
+      <button class="btn btn-sm" id="btn-change-engine" type="button">Changer de moteur</button>
     </div>
 
-    <main class="chat-scroll" id="chat"></main>
+    <main class="chat-scroll" id="chat-scroll">
+      <div class="chat-inner" id="chat">
+        <div class="alert" id="expiry-banner"></div>
+      </div>
+    </main>
 
     <div class="composer">
-      <div class="alert" id="chat-alert"></div>
-      <div class="composer-row">
-        <textarea id="question" rows="1" dir="auto" placeholder="Votre question sur le Xeer… / سؤالك عن نظام الحير…"></textarea>
-        <button class="btn-send" id="btn-send" title="Envoyer" aria-label="Envoyer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-        </button>
-      </div>
-      <div class="quota-note" id="quota-note"></div>
-    </div>
-  </div>
-
-  <!-- ===== Modale Auth ===== -->
-  <div class="modal-backdrop" id="auth-modal">
-    <div class="modal">
-      <h2>Xeer <span class="gold-text">AI</span></h2>
-      <p class="sub">Connectez-vous ou créez un compte gratuit (3 questions/mois).</p>
-      <div class="tabs">
-        <button id="tab-login" class="active">Connexion</button>
-        <button id="tab-register">Inscription</button>
-      </div>
-      <div class="field" id="f-name" style="display:none;">
-        <label>Nom complet</label>
-        <input class="input" id="auth-name" placeholder="Votre nom" />
-      </div>
-      <div class="field">
-        <label>Email</label>
-        <input class="input" id="auth-email" type="email" placeholder="vous@email.com" />
-      </div>
-      <div class="field">
-        <label>Mot de passe</label>
-        <input class="input" id="auth-password" type="password" placeholder="8 caractères minimum" />
-      </div>
-      <div class="alert" id="auth-alert"></div>
-      <button class="btn btn-primary btn-block" id="btn-auth">Se connecter</button>
-    </div>
-  </div>
-
-  <!-- ===== Modale Paiement / Premium ===== -->
-  <div class="modal-backdrop" id="pay-modal">
-    <div class="modal">
-      <div id="pay-step-1">
-        <h2>Passer à <span class="gold-text">Premium</span></h2>
-        <p class="sub">10 $ / mois — questions illimitées, mémoire de conversation, support prioritaire.</p>
-        <div class="provider-list" id="provider-list">
-          <button class="provider-btn" data-provider="waafi" data-method="waafi">
-            <span>Waafi<small>Mobile money — Djibouti, Somalie, diaspora</small></span><span>📱</span>
-          </button>
-          <button class="provider-btn" data-provider="cacbank" data-method="cacpay">
-            <span>CAC Bank<small>CAC Pay / compte CAC International Bank</small></span><span>🏦</span>
-          </button>
-          <button class="provider-btn" data-provider="card" data-method="visa">
-            <span>Visa<small>Carte bancaire Visa</small></span><span>💳</span>
-          </button>
-          <button class="provider-btn" data-provider="card" data-method="mastercard">
-            <span>MasterCard<small>Carte bancaire MasterCard</small></span><span>💳</span>
+      <div class="composer-inner">
+        <div class="alert" id="chat-alert" role="alert"></div>
+        <!-- Choix du moteur AVANT la question : pastille foncée = moteur interrogé. -->
+        <div class="engine-pills" id="engine-pills" role="radiogroup" aria-label="Référentiel interrogé"></div>
+        <div class="composer-row">
+          <label class="sr-only" for="question">Votre question</label>
+          <textarea id="question" rows="1" dir="auto" placeholder="Choisissez d'abord : Xeer Ciise ou Droit de Djibouti" disabled></textarea>
+          <button class="btn btn-primary btn-send" id="btn-send" type="button" aria-label="Envoyer" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
           </button>
         </div>
-        <div class="field" id="f-phone" style="display:none;">
-          <label>Numéro Waafi</label>
-          <input class="input" id="pay-phone" placeholder="+253 77 00 00 00" />
-        </div>
-        <div class="alert" id="pay-alert"></div>
-        <button class="btn btn-primary btn-block" id="btn-checkout" disabled>Payer 10 $ / mois</button>
-        <button class="btn btn-ghost btn-block" id="btn-pay-close" style="margin-top:8px;">Plus tard</button>
-      </div>
-      <div id="pay-step-2" style="display:none;">
-        <h2>Confirmation du paiement</h2>
-        <p class="sub" id="pay-instructions"></p>
-        <div class="alert info show" id="pay-ref"></div>
-        <div class="alert" id="pay-alert-2"></div>
-        <button class="btn btn-primary btn-block" id="btn-confirm">J'ai payé — activer Premium</button>
-        <button class="btn btn-ghost btn-block" id="btn-pay-cancel" style="margin-top:8px;">Annuler</button>
-      </div>
-      <div id="pay-step-3" style="display:none; text-align:center;">
-        <div style="font-size:2.6rem;">🎉</div>
-        <h2>Bienvenue dans Premium !</h2>
-        <p class="sub">Votre abonnement est actif pour 30 jours. Vos questions sont désormais illimitées.</p>
-        <button class="btn btn-primary btn-block" id="btn-pay-done">Continuer</button>
+        <div class="quota-note" id="quota-note"></div>
       </div>
     </div>
   </div>
+</div>
 
-  <!-- ===== Modale Profil ===== -->
-  <div class="modal-backdrop" id="profile-modal">
-    <div class="modal" style="width:min(540px,100%);">
-      <h2>Mon <span class="gold-text">profil</span></h2>
-      <p class="sub" id="pr-email"></p>
-
-      <div class="field">
-        <label>Nom complet</label>
-        <div style="display:flex; gap:8px;">
-          <input class="input" id="pr-name" placeholder="Votre nom" />
-          <button class="btn btn-secondary btn-sm" id="pr-save-name" style="flex-shrink:0;">Enregistrer</button>
-        </div>
-      </div>
-
-      <div class="card" style="padding:16px; margin:16px 0; box-shadow:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div>
-            <div style="font-weight:800;" id="pr-plan">…</div>
-            <div class="muted" style="font-size:0.82rem;" id="pr-plan-detail"></div>
-          </div>
-          <button class="btn btn-primary btn-sm" id="pr-renew" style="display:none;">Renouveler</button>
-        </div>
-      </div>
-
-      <details style="margin:14px 0;">
-        <summary style="cursor:pointer; font-weight:700; color:var(--gold2); font-size:0.9rem;">🔒 Changer mon mot de passe</summary>
-        <div style="margin-top:12px;">
-          <div class="field"><label>Mot de passe actuel</label><input class="input" id="pr-pass-old" type="password" /></div>
-          <div class="field"><label>Nouveau mot de passe (8 caractères min.)</label><input class="input" id="pr-pass-new" type="password" /></div>
-          <button class="btn btn-secondary btn-block btn-sm" id="pr-save-pass">Mettre à jour le mot de passe</button>
-        </div>
-      </details>
-
-      <details style="margin:14px 0;">
-        <summary style="cursor:pointer; font-weight:700; color:var(--gold2); font-size:0.9rem;">💳 Historique de mes paiements</summary>
-        <div class="table-wrap" style="margin-top:12px;">
-          <table class="data"><thead><tr><th>Date</th><th>Moyen</th><th>Montant</th><th>Statut</th></tr></thead>
-          <tbody id="pr-payments"></tbody></table>
-        </div>
-      </details>
-
-      <div class="alert" id="pr-alert"></div>
-      <button class="btn btn-ghost btn-block" id="pr-close" style="margin-top:6px;">Fermer</button>
+<!-- ===== Confirmation : changer de moteur ===== -->
+<div class="modal-backdrop" id="switch-modal" role="dialog" aria-modal="true" aria-labelledby="switch-title">
+  <div class="modal">
+    <h2 id="switch-title">Changer de moteur</h2>
+    <p class="sub" id="switch-text"></p>
+    <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+      <button class="btn" id="switch-cancel" type="button">Rester ici</button>
+      <button class="btn btn-primary" id="switch-ok" type="button">Nouvelle consultation</button>
     </div>
   </div>
+</div>
 
-  <script src="/assets/api.js"></script>
-  <script>
-    const $ = (id) => document.getElementById(id);
-    const params = new URLSearchParams(location.search);
-    let conversationId = null;
-    let authMode = "login";
-    let selectedProvider = null;
-    let selectedMethod = null;
-    let pendingReference = null;
+<!-- ===== Visionneuse de source ===== -->
+<div class="modal-backdrop" id="viewer-modal" role="dialog" aria-modal="true" aria-labelledby="viewer-title">
+  <div class="modal viewer">
+    <div class="viewer-head">
+      <div>
+        <h2 id="viewer-title"></h2>
+        <div class="viewer-meta" id="viewer-meta"></div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="viewer-close" type="button" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="viewer-nav" id="viewer-nav" style="display:none;">
+      <button class="btn btn-sm" id="viewer-prev" type="button">Page précédente</button>
+      <span id="viewer-page-label"></span>
+      <button class="btn btn-sm" id="viewer-next" type="button">Page suivante</button>
+    </div>
+    <div class="viewer-page" id="viewer-page" style="display:none;"><img id="viewer-img" alt="" /></div>
+    <h3 style="font-size:0.9rem; margin:14px 0 6px;" id="viewer-text-title"></h3>
+    <div class="viewer-text" id="viewer-text" dir="auto"></div>
+    <div class="alert" id="viewer-alert"></div>
+  </div>
+</div>
 
-    const ICONS = {
-      copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-      check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
-      thumbUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>',
-      thumbDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>',
-      trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>',
-      chat: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
-    };
+<!-- ===== Auth ===== -->
+<div class="modal-backdrop" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+  <div class="modal">
+    <h2 id="auth-title">Xeer <span class="gold-text">AI</span></h2>
+    <p class="sub">Connectez-vous ou créez un compte gratuit (3 questions/mois).</p>
+    <div class="tabs">
+      <button id="tab-login" class="active" type="button">Connexion</button>
+      <button id="tab-register" type="button">Inscription</button>
+    </div>
+    <div class="field" id="f-name" style="display:none;">
+      <label for="auth-name">Nom complet</label>
+      <input class="input" id="auth-name" placeholder="Votre nom" />
+    </div>
+    <div class="field">
+      <label for="auth-email">Email</label>
+      <input class="input" id="auth-email" type="email" placeholder="vous@email.com" />
+    </div>
+    <div class="field">
+      <label for="auth-password">Mot de passe</label>
+      <input class="input" id="auth-password" type="password" placeholder="8 caractères minimum" />
+    </div>
+    <div class="alert" id="auth-alert"></div>
+    <button class="btn btn-primary btn-block" id="btn-auth" type="button">Se connecter</button>
+  </div>
+</div>
 
-    /* ---------- Session / entête ---------- */
-    function renderUser(user) {
-      $("nav-user").style.display = "flex";
-      const chip = $("plan-chip");
-      if (user.plan === "premium") {
-        chip.textContent = "✦ Premium";
-      } else if (user.plan === "organization") {
-        chip.textContent = `🏛 ${user.org_name || "Organisation"}`;
-      } else {
-        chip.textContent = `Gratuit · ${user.questions_remaining}/${user.quota} restantes`;
-      }
-      $("btn-upgrade").style.display = user.plan === "free" ? "" : "none";
-      $("link-admin").style.display = user.role === "admin" ? "" : "none";
-      $("quota-note").innerHTML = user.plan === "free"
-        ? `Plan gratuit : <b>${user.questions_remaining}</b> question(s) restante(s) ce mois-ci — <a href="#" id="note-upgrade" style="color:var(--gold2)">passer à Premium (10 $/mois)</a>`
-        : "Questions illimitées · Merci de votre confiance ✦";
-      const note = $("note-upgrade");
-      if (note) note.addEventListener("click", (e) => { e.preventDefault(); openPayModal(); });
-      renderExpiryBanner(user);
+<!-- ===== Paiement / Premium ===== -->
+<div class="modal-backdrop" id="pay-modal" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+  <div class="modal">
+    <div id="pay-step-1">
+      <h2 id="pay-title">Passer à <span class="gold-text">Premium</span></h2>
+      <p class="sub">10 $ / mois — questions illimitées, mémoire de conversation, support prioritaire.</p>
+      <div class="provider-list" id="provider-list">
+        <button class="provider-btn" type="button" data-provider="waafi" data-method="waafi">Waafi<small>Mobile money — Djibouti, Somalie, diaspora</small></button>
+        <button class="provider-btn" type="button" data-provider="cacbank" data-method="cacpay">CAC Bank<small>CAC Pay / compte CAC International Bank</small></button>
+        <button class="provider-btn" type="button" data-provider="card" data-method="visa">Visa<small>Carte bancaire Visa</small></button>
+        <button class="provider-btn" type="button" data-provider="card" data-method="mastercard">MasterCard<small>Carte bancaire MasterCard</small></button>
+      </div>
+      <div class="field" id="f-phone" style="display:none;">
+        <label for="pay-phone">Numéro Waafi</label>
+        <input class="input" id="pay-phone" placeholder="+253 77 00 00 00" />
+      </div>
+      <div class="alert" id="pay-alert"></div>
+      <button class="btn btn-primary btn-block" id="btn-checkout" type="button" disabled>Payer 10 $ / mois</button>
+      <button class="btn btn-ghost btn-block" id="btn-pay-close" type="button" style="margin-top:8px;">Plus tard</button>
+    </div>
+    <div id="pay-step-2" style="display:none;">
+      <h2>Confirmation du paiement</h2>
+      <p class="sub" id="pay-instructions"></p>
+      <div class="alert info show" id="pay-ref"></div>
+      <div class="alert" id="pay-alert-2"></div>
+      <button class="btn btn-primary btn-block" id="btn-confirm" type="button">J'ai payé — activer Premium</button>
+      <button class="btn btn-ghost btn-block" id="btn-pay-cancel" type="button" style="margin-top:8px;">Annuler</button>
+    </div>
+    <div id="pay-step-3" style="display:none; text-align:center;">
+      <h2>Bienvenue dans Premium</h2>
+      <p class="sub">Votre abonnement est actif pour 30 jours. Vos questions sont désormais illimitées.</p>
+      <button class="btn btn-primary btn-block" id="btn-pay-done" type="button">Continuer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Profil ===== -->
+<div class="modal-backdrop" id="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+  <div class="modal" style="width:min(540px,100%);">
+    <h2 id="profile-title">Mon <span class="gold-text">profil</span></h2>
+    <p class="sub" id="pr-email"></p>
+    <div class="field">
+      <label for="pr-name">Nom complet</label>
+      <div style="display:flex; gap:8px;">
+        <input class="input" id="pr-name" placeholder="Votre nom" />
+        <button class="btn btn-secondary btn-sm" id="pr-save-name" type="button">Enregistrer</button>
+      </div>
+    </div>
+    <div class="card" style="margin:14px 0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:700;" id="pr-plan"></div>
+          <div class="muted" style="font-size:0.82rem;" id="pr-plan-detail"></div>
+        </div>
+        <button class="btn btn-primary btn-sm" id="pr-renew" type="button" style="display:none;">Renouveler</button>
+      </div>
+    </div>
+    <details style="margin:12px 0;">
+      <summary style="cursor:pointer; font-weight:600;">Changer mon mot de passe</summary>
+      <div style="margin-top:12px;">
+        <div class="field"><label for="pr-pass-old">Mot de passe actuel</label><input class="input" id="pr-pass-old" type="password" /></div>
+        <div class="field"><label for="pr-pass-new">Nouveau mot de passe (8 caractères min.)</label><input class="input" id="pr-pass-new" type="password" /></div>
+        <button class="btn btn-secondary btn-block btn-sm" id="pr-save-pass" type="button">Mettre à jour le mot de passe</button>
+      </div>
+    </details>
+    <details style="margin:12px 0;">
+      <summary style="cursor:pointer; font-weight:600;">Historique de mes paiements</summary>
+      <div class="table-wrap" style="margin-top:12px;">
+        <table class="data"><thead><tr><th>Date</th><th>Moyen</th><th>Montant</th><th>Statut</th></tr></thead>
+        <tbody id="pr-payments"></tbody></table>
+      </div>
+    </details>
+    <div class="alert" id="pr-alert"></div>
+    <button class="btn btn-ghost btn-block" id="pr-close" type="button" style="margin-top:6px;">Fermer</button>
+  </div>
+</div>
+
+<script src="/assets/api.js"></script>
+<script src="/assets/render.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const R = window.XeerRender;
+  const esc = R.escapeHtml;
+  const params = new URLSearchParams(location.search);
+  const MOBILE = () => window.innerWidth <= 760;
+
+  /* Les trois moteurs. Les textes décrivent le périmètre réel de chacun :
+     aucune promesse de couverture ni chiffre. */
+  const ENGINES = {
+    xeer: {
+      label: "Xeer Ciise",
+      route: "/api/xeer/chat",
+      desc: "Droit coutumier somali, d'après le corpus numérisé du Xeer Ciise. Chaque réponse cite les pages du corpus.",
+      langs: "SO · FR · AR · EN",
+      placeholder: "Votre question sur le Xeer Ciise…",
+    },
+    law: {
+      label: "Droit de Djibouti",
+      route: "/api/law/chat",
+      desc: "Textes de droit djiboutien publiés dans la bibliothèque. Citations en français, avec article, statut et page.",
+      langs: "FR · AR · EN",
+      placeholder: "Votre question sur le droit de Djibouti…",
+    },
+    comparison: {
+      label: "Mode comparatif",
+      route: "/api/comparison/chat",
+      desc: "Les deux moteurs, interrogés séparément, puis une analyse comparative. Compte pour 3 questions.",
+      langs: "FR · AR · EN",
+      placeholder: "Votre question à comparer (Xeer Ciise et droit de Djibouti)…",
+    },
+  };
+
+  let engineInfo = {};          // disponibilité, depuis /api/engines
+  let activeEngine = null;      // moteur de la consultation en cours
+  let conversationId = null;
+  let messageCount = 0;
+  let currentUser = null;
+  let authMode = "login";
+  let selectedProvider = null, selectedMethod = null, pendingReference = null;
+
+  const ICONS = {
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>',
+  };
+
+  /* ---------- Thème ---------- */
+  $("btn-theme").addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("xeer_theme", next); } catch { /* stockage indisponible */ }
+  });
+
+  /* ---------- Session / en-tête ---------- */
+  function renderUser(user) {
+    currentUser = user;
+    $("nav-user").style.display = "flex";
+    const chip = $("plan-chip");
+    if (user.plan === "premium") chip.textContent = "Premium";
+    else if (user.plan === "organization") chip.textContent = user.org_name || "Organisation";
+    else chip.textContent = `Gratuit · ${user.questions_remaining}/${user.quota}`;
+    $("btn-upgrade").style.display = user.plan === "free" ? "" : "none";
+    $("link-admin").style.display = ["admin", "super_admin"].includes(user.role) ? "" : "none";
+    renderQuotaNote();
+    renderExpiryBanner(user);
+  }
+
+  function renderQuotaNote() {
+    const user = currentUser;
+    const note = $("quota-note");
+    if (!user) { note.textContent = ""; return; }
+    const parts = [];
+    if (user.quota) {
+      parts.push(`<b>${esc(user.questions_remaining)}</b> question(s) restante(s) ce mois-ci`);
     }
+    if (activeEngine === "comparison") parts.push("le mode comparatif compte pour 3 questions");
+    if (user.plan === "free") parts.push(`<a href="#" id="note-upgrade">passer à Premium (10 $/mois)</a>`);
+    // Rappelée dans chaque réponse juridique : masquée ici sur petit écran.
+    const disclaimer = "Outil d'aide à la recherche. Ne constitue pas un avis juridique.";
+    note.innerHTML = parts.length
+      ? `${parts.join(" · ")}<span class="hide-sm"> · ${disclaimer}</span>`
+      : disclaimer;
+    const link = $("note-upgrade");
+    if (link) link.addEventListener("click", (e) => { e.preventDefault(); openPayModal(); });
+  }
 
-    /* ---------- Alerte d'expiration d'abonnement ---------- */
-    function daysUntil(iso) {
-      if (!iso) return null;
-      return Math.ceil((new Date(iso) - Date.now()) / 86400000);
+  function renderExpiryBanner(user) {
+    const banner = $("expiry-banner");
+    banner.className = "alert";
+    banner.textContent = "";
+    if (user.plan === "free" || !user.plan_expires_at) return;
+    const days = Math.ceil((new Date(user.plan_expires_at) - Date.now()) / 86400000);
+    if (isNaN(days) || days > 5) return;
+    banner.innerHTML = `${days <= 0 ? "Votre abonnement a expiré." : `Votre abonnement expire dans ${days} jour(s).`} <a href="#" id="banner-renew">Renouveler (10 $/mois)</a>`;
+    banner.className = "alert info show";
+    $("banner-renew").addEventListener("click", (e) => { e.preventDefault(); openPayModal(); });
+  }
+
+  async function loadEngines() {
+    try {
+      const data = await XeerAPI.request("/api/engines", { auth: false });
+      engineInfo = Object.fromEntries(data.engines.map((e) => [e.id, e]));
+    } catch { engineInfo = { xeer: { available: true } }; }
+  }
+
+  async function bootstrap() {
+    await loadEngines();
+    renderPills();
+    newConsultation();
+    if (!XeerAPI.getToken()) {
+      openAuthModal(params.get("signup") ? "register" : "login");
+      return;
     }
-    function renderExpiryBanner(user) {
-      const banner = $("expiry-banner");
-      banner.className = "alert";
-      banner.innerHTML = "";
-      if (user.plan === "free" || !user.plan_expires_at) return;
-      const days = daysUntil(user.plan_expires_at);
-      if (days === null || days > 5) return;
-      const label = days <= 0
-        ? "Votre abonnement a expiré."
-        : `Votre abonnement expire dans ${days} jour(s).`;
-      banner.innerHTML = `⏳ ${label} <a href="#" id="banner-renew" style="color:var(--gold2); font-weight:700;">Renouveler maintenant (10 $/mois)</a>`;
-      banner.className = "alert info show";
-      $("banner-renew").addEventListener("click", (e) => { e.preventDefault(); openPayModal(); });
-    }
-
-    async function bootstrap() {
-      showWelcome();
-      if (!XeerAPI.getToken()) {
-        openAuthModal(params.get("signup") ? "register" : "login");
-        return;
-      }
-      try {
-        const user = await XeerAPI.refreshUser();
-        renderUser(user);
-        loadConversations();
-        if (window.innerWidth > 760) $("sidebar").classList.remove("hidden");
-        if (params.get("upgrade") && user.plan === "free") openPayModal();
-      } catch {
-        XeerAPI.clearSession();
-        openAuthModal("login");
-      }
-    }
-
-    /* ---------- Historique des conversations ---------- */
-    $("btn-toggle-sidebar").addEventListener("click", () =>
-      $("sidebar").classList.toggle("hidden"));
-    $("btn-new-conv").addEventListener("click", () => {
-      conversationId = null;
-      clearChat();
-      showWelcome();
-      highlightActiveConv();
-      updateExportBtn();
-      if (window.innerWidth <= 760) $("sidebar").classList.add("hidden");
-    });
-
-    async function loadConversations() {
-      try {
-        const data = await XeerAPI.request("/api/chat/conversations");
-        const list = $("conv-list");
-        list.innerHTML = "";
-        for (const c of data.conversations) {
-          const item = document.createElement("button");
-          item.className = "conv-item";
-          item.dataset.cid = c.id;
-          item.innerHTML = `${ICONS.chat}<span class="title"></span><span class="del" title="Supprimer">${ICONS.trash}</span>`;
-          item.querySelector(".title").textContent = c.title || "Conversation";
-          item.addEventListener("click", () => openConversation(c.id));
-          item.querySelector(".del").addEventListener("click", async (e) => {
-            e.stopPropagation();
-            await XeerAPI.request(`/api/chat/conversations/${c.id}`, { method: "DELETE" });
-            if (conversationId === c.id) { conversationId = null; clearChat(); showWelcome(); }
-            loadConversations();
-          });
-          list.appendChild(item);
-        }
-        highlightActiveConv();
-      } catch { /* non bloquant */ }
-    }
-
-    function highlightActiveConv() {
-      document.querySelectorAll(".conv-item").forEach(el =>
-        el.classList.toggle("active", el.dataset.cid === conversationId));
-    }
-
-    async function openConversation(cid) {
-      const data = await XeerAPI.request(`/api/chat/conversations/${cid}`);
-      conversationId = cid;
-      clearChat();
-      for (const m of data.messages) {
-        if (m.role === "user") {
-          addMessage(m.content, "user");
-        } else {
-          const div = addMessage(m.content, "bot");
-          decorateBotMessage(div, m.id, m.sources, m.feedback);
-        }
-      }
-      highlightActiveConv();
-      updateExportBtn();
-      if (window.innerWidth <= 760) $("sidebar").classList.add("hidden");
-      $("chat").scrollTop = $("chat").scrollHeight;
-    }
-
-    /* ---------- Auth ---------- */
-    function openAuthModal(mode) { setAuthMode(mode); $("auth-modal").classList.add("open"); }
-    function setAuthMode(mode) {
-      authMode = mode;
-      $("tab-login").classList.toggle("active", mode === "login");
-      $("tab-register").classList.toggle("active", mode === "register");
-      $("f-name").style.display = mode === "register" ? "" : "none";
-      $("btn-auth").textContent = mode === "register" ? "Créer mon compte gratuit" : "Se connecter";
-    }
-    $("tab-login").addEventListener("click", () => setAuthMode("login"));
-    $("tab-register").addEventListener("click", () => setAuthMode("register"));
-
-    $("btn-auth").addEventListener("click", async () => {
-      const alertBox = $("auth-alert");
-      alertBox.className = "alert";
-      $("btn-auth").disabled = true;
-      try {
-        const body = {
-          email: $("auth-email").value.trim(),
-          password: $("auth-password").value,
-        };
-        if (authMode === "register") body.full_name = $("auth-name").value.trim();
-        const data = await XeerAPI.request(`/api/auth/${authMode}`, { method: "POST", body, auth: false });
-        XeerAPI.setSession(data.token, data.user);
-        $("auth-modal").classList.remove("open");
-        renderUser(data.user);
-        loadConversations();
-        if (window.innerWidth > 760) $("sidebar").classList.remove("hidden");
-        if (params.get("upgrade") && data.user.plan === "free") openPayModal();
-      } catch (err) {
-        alertBox.textContent = err.message;
-        alertBox.className = "alert error show";
-      } finally {
-        $("btn-auth").disabled = false;
-      }
-    });
-
-    $("btn-logout").addEventListener("click", () => {
+    try {
+      renderUser(await XeerAPI.refreshUser());
+      loadConversations();
+      if (!MOBILE()) $("sidebar").classList.remove("hidden");
+      if (params.get("upgrade") && currentUser.plan === "free") openPayModal();
+      const wanted = params.get("engine");
+      if (wanted && ENGINES[wanted] && engineInfo[wanted]?.available) setEngine(wanted);
+    } catch {
       XeerAPI.clearSession();
-      location.href = "/";
-    });
-
-    /* ---------- Chat ---------- */
-    function clearChat() { $("chat").innerHTML = ""; }
-
-    function showWelcome() {
-      clearChat();
-      const div = document.createElement("div");
-      div.className = "welcome";
-      div.id = "welcome";
-      div.innerHTML = `
-        <div class="icon">⚖️</div>
-        <h2 style="margin:10px 0 6px;">Salaan! Bienvenue sur Xeer AI</h2>
-        <p class="muted" style="font-size:0.92rem;">
-          Posez votre question sur le Xeer Ciise en somali, arabe, français ou anglais.
-          Chaque réponse cite ses pages sources.
-        </p>
-        <div class="suggestions">
-          <button class="chip">Waa maxay Xeerka Ciise?</button>
-          <button class="chip" dir="rtl">ما هو نظام حير عيسى؟</button>
-          <button class="chip">Comment les litiges sont-ils réglés ?</button>
-          <button class="chip">What is the role of elders?</button>
-        </div>`;
-      $("chat").appendChild(div);
-      div.querySelectorAll(".suggestions .chip").forEach(btn =>
-        btn.addEventListener("click", () => { $("question").value = btn.textContent; sendQuestion(); }));
+      openAuthModal("login");
     }
+  }
 
-    function addMessage(text, who) {
-      $("welcome")?.remove();
-      const div = document.createElement("div");
-      div.className = `msg ${who}`;
-      const content = document.createElement("div");
-      content.className = "content";
-      content.setAttribute("dir", "auto");
-      content.textContent = text;
-      div.appendChild(content);
-      $("chat").appendChild(div);
-      $("chat").scrollTop = $("chat").scrollHeight;
-      return div;
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, c =>
-        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    }
-
-    /* Icônes copier / 👍 / 👎 + sources sous une réponse. */
-    function decorateBotMessage(msgDiv, messageId, sources, feedback) {
-      if (sources && sources.length) {
-        const details = document.createElement("details");
-        details.className = "sources";
-        details.innerHTML = `<summary>📌 ${sources.length} source(s) — pages citées</summary>` +
-          sources.map(s =>
-            `<div class="source-item"><b>Page ${escapeHtml(s.page)}</b> — ${escapeHtml(s.excerpt)}</div>`
-          ).join("");
-        msgDiv.appendChild(details);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "msg-actions";
-
-      const btnCopy = document.createElement("button");
-      btnCopy.className = "icon-btn";
-      btnCopy.innerHTML = `${ICONS.copy}<span>Copier</span>`;
-      btnCopy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(msgDiv.querySelector(".content").textContent);
-          btnCopy.innerHTML = `${ICONS.check}<span>Copié !</span>`;
-          setTimeout(() => { btnCopy.innerHTML = `${ICONS.copy}<span>Copier</span>`; }, 1800);
-        } catch { /* clipboard indisponible */ }
-      });
-      actions.appendChild(btnCopy);
-
-      if (messageId) {
-        const btnUp = document.createElement("button");
-        const btnDown = document.createElement("button");
-        btnUp.className = "icon-btn" + (feedback === 1 ? " active-up" : "");
-        btnDown.className = "icon-btn" + (feedback === -1 ? " active-down" : "");
-        btnUp.innerHTML = ICONS.thumbUp;
-        btnDown.innerHTML = ICONS.thumbDown;
-        btnUp.title = "Réponse utile";
-        btnDown.title = "Réponse à améliorer";
-        const send = async (rating) => {
-          await XeerAPI.request(`/api/chat/messages/${messageId}/feedback`, {
-            method: "POST", body: { rating },
-          });
-          btnUp.classList.toggle("active-up", rating === 1);
-          btnDown.classList.toggle("active-down", rating === -1);
-        };
-        btnUp.addEventListener("click", () => send(1).catch(() => {}));
-        btnDown.addEventListener("click", () => send(-1).catch(() => {}));
-        actions.appendChild(btnUp);
-        actions.appendChild(btnDown);
-      }
-
-      msgDiv.appendChild(actions);
-    }
-
-    async function sendQuestion() {
-      const input = $("question");
-      const question = input.value.trim();
-      if (!question) return;
-      if (!XeerAPI.getToken()) { openAuthModal("login"); return; }
-
-      const alertBox = $("chat-alert");
-      alertBox.className = "alert";
-      addMessage(question, "user");
-      input.value = "";
-      const typing = addMessage("Xeer AI réfléchit…", "bot");
-      typing.classList.add("typing");
+  /* ---------- Moteur actif ---------- */
+  function setEngine(name) {
+    activeEngine = name;
+    const bar = $("engine-bar");
+    if (!name) {
+      bar.style.display = "none";
+      $("question").disabled = true;
       $("btn-send").disabled = true;
-
-      try {
-        const data = await XeerAPI.request("/api/chat/ask", {
-          method: "POST",
-          body: { question, conversation_id: conversationId },
-        });
-        const isNewConv = !conversationId;
-        conversationId = data.conversation_id;
-        updateExportBtn();
-        typing.classList.remove("typing");
-        typing.querySelector(".content").textContent = data.answer;
-        decorateBotMessage(typing, data.message_id, data.sources, null);
-        if (isNewConv) loadConversations();
-        const user = await XeerAPI.refreshUser();
-        renderUser(user);
-      } catch (err) {
-        typing.remove();
-        if (err.status === 402) {
-          openPayModal();
-          alertBox.textContent = err.message;
-          alertBox.className = "alert info show";
-        } else {
-          alertBox.textContent = err.message;
-          alertBox.className = "alert error show";
-        }
-      } finally {
-        $("btn-send").disabled = false;
-        $("chat").scrollTop = $("chat").scrollHeight;
-      }
+      $("question").placeholder = "Choisissez d'abord : Xeer Ciise ou Droit de Djibouti";
+    } else {
+      bar.style.display = "";
+      $("engine-name").textContent = ENGINES[name].label;
+      $("engine-dot").className = `engine-dot ${name}`;
+      $("question").disabled = false;
+      $("btn-send").disabled = false;
+      $("question").placeholder = ENGINES[name].placeholder;
     }
+    document.querySelectorAll(".engine-card").forEach((c) =>
+      c.setAttribute("aria-pressed", String(c.dataset.engine === name)));
+    document.querySelectorAll(".engine-pill").forEach((p) =>
+      p.setAttribute("aria-checked", String(p.dataset.engine === name)));
+    renderQuotaNote();
+  }
 
-    $("btn-send").addEventListener("click", sendQuestion);
-    $("question").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendQuestion(); }
-    });
-
-    /* ---------- Export PDF ---------- */
-    function updateExportBtn() {
-      $("btn-export").style.display = conversationId ? "" : "none";
-    }
-
-    $("btn-export").addEventListener("click", () => {
-      const msgs = [...document.querySelectorAll("#chat .msg")];
-      if (!msgs.length) return;
-      const rows = msgs.map(m => {
-        const who = m.classList.contains("user") ? "q" : "a";
-        const text = escapeHtml(m.querySelector(".content").textContent);
-        return `<div class="m ${who}" dir="auto">${text}</div>`;
-      }).join("");
-      const win = window.open("", "_blank");
-      if (!win) return;
-      win.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
-        <title>Xeer AI — Conversation</title>
-        <style>
-          body { font-family: Georgia, "Times New Roman", serif; color: #111; margin: 40px auto; max-width: 720px; line-height: 1.6; }
-          header { border-bottom: 3px double #b8941f; padding-bottom: 12px; margin-bottom: 24px; }
-          h1 { font-size: 1.3rem; margin: 0; } h1 span { color: #8a6d13; }
-          .date { color: #666; font-size: 0.85rem; }
-          .m { margin: 14px 0; padding: 12px 16px; border-radius: 10px; white-space: pre-wrap; unicode-bidi: plaintext; }
-          .m.q { background: #eef2f8; border: 1px solid #d5deeb; font-weight: 600; }
-          .m.a { background: #fdf9ee; border: 1px solid #ecdfb8; }
-          footer { margin-top: 28px; border-top: 1px solid #ddd; padding-top: 10px; color: #777; font-size: 0.8rem; }
-          @media print { body { margin: 10mm; } }
-        </style></head><body>
-        <header><h1>⚖️ Xeer <span>AI</span> — Conversation</h1>
-        <div class="date">Exportée le ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</div></header>
-        ${rows}
-        <footer>Xeer AI — Assistant du Xeer Ciise (droit coutumier somali) · Les réponses citent le corpus numérisé.</footer>
-        <${"script"}>window.onload = () => setTimeout(() => window.print(), 300);</${"script"}>
-        </body></html>`);
-      win.document.close();
-    });
-
-    /* ---------- Profil ---------- */
-    const fmtDateFr = (iso) => iso ? new Date(iso).toLocaleDateString("fr-FR") : "—";
-
-    async function openProfile() {
-      const user = XeerAPI.getUser() || await XeerAPI.refreshUser();
-      $("pr-email").textContent = user.email;
-      $("pr-name").value = user.full_name || "";
-      const planNames = { free: "Plan Gratuit", premium: "Plan Premium ✦", organization: `Plan Organisation 🏛${user.org_name ? " — " + user.org_name : ""}` };
-      $("pr-plan").textContent = planNames[user.plan] || user.plan;
-      $("pr-plan-detail").textContent = user.plan === "free"
-        ? `${user.questions_remaining}/${user.quota} questions restantes ce mois-ci`
-        : user.plan_expires_at
-          ? `Actif jusqu'au ${fmtDateFr(user.plan_expires_at)}${user.quota ? ` · ${user.questions_remaining}/${user.quota} questions restantes` : " · questions illimitées"}`
-          : "Actif · questions illimitées";
-      $("pr-renew").style.display = user.plan === "organization" ? "none" : "";
-      $("pr-renew").textContent = user.plan === "free" ? "Passer à Premium" : "Renouveler";
-      $("pr-alert").className = "alert";
-      $("profile-modal").classList.add("open");
-      try {
-        const data = await XeerAPI.request("/api/billing/history");
-        $("pr-payments").innerHTML = data.payments.length
-          ? data.payments.map(p => `<tr><td>${fmtDateFr(p.created_at)}</td><td>${escapeHtml(p.method || p.provider)}</td><td>${p.amount_usd.toFixed(2)} $</td><td>${p.status === "completed" ? "✅ réussi" : p.status === "failed" ? "❌ échoué" : "⏳ en attente"}</td></tr>`).join("")
-          : '<tr><td colspan="4" class="muted">Aucun paiement.</td></tr>';
-      } catch { /* non bloquant */ }
-    }
-    $("btn-profile").addEventListener("click", openProfile);
-    $("pr-close").addEventListener("click", () => $("profile-modal").classList.remove("open"));
-    $("pr-renew").addEventListener("click", () => {
-      $("profile-modal").classList.remove("open");
-      openPayModal();
-    });
-
-    $("pr-save-name").addEventListener("click", async () => {
-      const alertBox = $("pr-alert");
-      alertBox.className = "alert";
-      try {
-        const user = await XeerAPI.request("/api/auth/profile", {
-          method: "PUT", body: { full_name: $("pr-name").value.trim() },
-        });
-        XeerAPI.setUser(user);
-        renderUser(user);
-        alertBox.textContent = "Nom mis à jour ✓";
-        alertBox.className = "alert success show";
-      } catch (err) {
-        alertBox.textContent = err.message;
-        alertBox.className = "alert error show";
-      }
-    });
-
-    $("pr-save-pass").addEventListener("click", async () => {
-      const alertBox = $("pr-alert");
-      alertBox.className = "alert";
-      try {
-        const data = await XeerAPI.request("/api/auth/password", {
-          method: "PUT",
-          body: { current_password: $("pr-pass-old").value, new_password: $("pr-pass-new").value },
-        });
-        $("pr-pass-old").value = "";
-        $("pr-pass-new").value = "";
-        // L'ancien jeton n'est plus valable : on adopte celui que renvoie l'API.
-        if (data.token) XeerAPI.setSession(data.token, XeerAPI.getUser());
-        alertBox.textContent = data.message;
-        alertBox.className = "alert success show";
-      } catch (err) {
-        alertBox.textContent = err.message;
-        alertBox.className = "alert error show";
-      }
-    });
-
-    /* ---------- Paiement ---------- */
-    function openPayModal() {
-      $("pay-step-1").style.display = "";
-      $("pay-step-2").style.display = "none";
-      $("pay-step-3").style.display = "none";
-      $("pay-modal").classList.add("open");
-    }
-    $("btn-upgrade").addEventListener("click", openPayModal);
-    $("btn-pay-close").addEventListener("click", () => $("pay-modal").classList.remove("open"));
-    $("btn-pay-cancel").addEventListener("click", () => $("pay-modal").classList.remove("open"));
-
-    document.querySelectorAll(".provider-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".provider-btn").forEach(b => b.classList.remove("selected"));
-        btn.classList.add("selected");
-        selectedProvider = btn.dataset.provider;
-        selectedMethod = btn.dataset.method;
-        $("f-phone").style.display = selectedProvider === "waafi" ? "" : "none";
-        $("btn-checkout").disabled = false;
+  /* Pastilles au-dessus de la zone de saisie : l'utilisateur choisit le
+     référentiel avant d'écrire. Rien n'est présélectionné. */
+  const PILL_LABELS = { xeer: ["Xeer Ciise", "Xeer Ciise"], law: ["Droit de Djibouti", "Droit djiboutien"],
+    comparison: ["Comparer les deux", "Comparer"] };
+  function renderPills() {
+    const box = $("engine-pills");
+    box.innerHTML = "";
+    for (const name of Object.keys(ENGINES)) {
+      const available = name === "xeer" || !!engineInfo[name]?.available;
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "engine-pill";
+      pill.dataset.engine = name;
+      pill.setAttribute("role", "radio");
+      pill.setAttribute("aria-checked", String(name === activeEngine));
+      pill.disabled = !available;
+      if (!available) pill.title = "Pas encore disponible";
+      pill.innerHTML = `<span class="pl-long">${esc(PILL_LABELS[name][0])}</span><span class="pl-short">${esc(PILL_LABELS[name][1])}</span>`;
+      pill.addEventListener("click", () => {
+        if (name !== activeEngine) requestEngineChange(name);
+        else $("question").focus();
       });
-    });
+      box.appendChild(pill);
+    }
+  }
 
-    $("btn-checkout").addEventListener("click", async () => {
-      const alertBox = $("pay-alert");
-      alertBox.className = "alert";
-      if (selectedProvider === "waafi" && !$("pay-phone").value.trim()) {
-        alertBox.textContent = "Entrez votre numéro Waafi.";
-        alertBox.className = "alert error show";
-        return;
-      }
-      $("btn-checkout").disabled = true;
-      try {
-        const data = await XeerAPI.request("/api/billing/checkout", {
-          method: "POST",
-          body: {
-            provider: selectedProvider,
-            method: selectedMethod,
-            phone: $("pay-phone").value.trim(),
-            plan: "premium",
-          },
+  /* Changer de moteur = nouvelle consultation, avec confirmation explicite si
+     la consultation en cours contient déjà des échanges. */
+  function requestEngineChange(target) {
+    if (!messageCount) {
+      if (target) { setEngine(target); $("question").focus(); } else newConsultation();
+      return;
+    }
+    $("switch-text").textContent = target
+      ? `La consultation en cours utilise le moteur « ${ENGINES[activeEngine].label} ». ` +
+        `Passer à « ${ENGINES[target].label} » ouvre une nouvelle consultation ; l'actuelle reste dans l'historique.`
+      : `Changer de moteur ouvre une nouvelle consultation ; l'actuelle (« ${ENGINES[activeEngine].label} ») reste dans l'historique.`;
+    $("switch-modal").classList.add("open");
+    $("switch-ok").onclick = () => {
+      $("switch-modal").classList.remove("open");
+      newConsultation();
+      if (target) setEngine(target);
+    };
+    $("switch-ok").focus();
+  }
+  $("switch-cancel").addEventListener("click", () => $("switch-modal").classList.remove("open"));
+  $("btn-change-engine").addEventListener("click", () => requestEngineChange(null));
+
+  /* ---------- Nouvelle consultation : trois cartes ---------- */
+  function clearChat() {
+    const banner = $("expiry-banner");
+    $("chat").innerHTML = "";
+    $("chat").appendChild(banner);
+    messageCount = 0;
+  }
+
+  function newConsultation() {
+    conversationId = null;
+    clearChat();
+    setEngine(null);
+    highlightActiveConv();
+    updateExportBtn();
+    const wrap = document.createElement("section");
+    wrap.className = "welcome";
+    wrap.id = "welcome";
+    wrap.innerHTML = `<h1>Nouvelle consultation</h1>
+      <p>Choisissez le référentiel à interroger. Le moteur reste fixé pour toute la consultation.</p>
+      <div class="engine-cards" role="group" aria-label="Moteurs disponibles"></div>`;
+    const cards = wrap.querySelector(".engine-cards");
+    for (const [name, e] of Object.entries(ENGINES)) {
+      const available = name === "xeer" || !!engineInfo[name]?.available;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "engine-card";
+      card.dataset.engine = name;
+      card.setAttribute("aria-pressed", "false");
+      card.disabled = !available;
+      card.innerHTML = `<h2><span class="engine-dot ${name}" aria-hidden="true"></span>${esc(e.label)}</h2>
+        <p>${esc(e.desc)}</p>
+        <div class="meta"><span class="chip">${esc(e.langs)}</span>${available ? "" : '<span class="chip">Pas encore disponible</span>'}</div>`;
+      card.addEventListener("click", () => { setEngine(name); $("question").focus(); });
+      cards.appendChild(card);
+    }
+    $("chat").appendChild(wrap);
+    if (MOBILE()) closeSidebar();
+  }
+  $("btn-new-conv").addEventListener("click", () => {
+    if (messageCount) requestEngineChange(null); else newConsultation();
+  });
+
+  /* ---------- Historique ---------- */
+  function closeSidebar() { $("sidebar").classList.add("hidden"); }
+  $("btn-toggle-sidebar").addEventListener("click", () => $("sidebar").classList.toggle("hidden"));
+  $("sidebar-backdrop").addEventListener("click", closeSidebar);
+
+  async function loadConversations() {
+    try {
+      const data = await XeerAPI.request("/api/chat/conversations");
+      const list = $("conv-list");
+      list.innerHTML = "";
+      for (const c of data.conversations) {
+        const item = document.createElement("div");
+        item.className = "conv-item";
+        item.dataset.cid = c.id;
+        item.innerHTML = `<button type="button" class="title" style="all:unset; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;"></button>
+          <span class="tag">${esc((ENGINES[c.engine] || ENGINES.xeer).label)}</span>
+          <button type="button" class="del" aria-label="Supprimer la consultation">${ICONS.trash}</button>`;
+        item.querySelector(".title").textContent = c.title || "Consultation";
+        item.querySelector(".title").addEventListener("click", () => openConversation(c.id));
+        item.querySelector(".del").addEventListener("click", async (e) => {
+          e.stopPropagation();
+          if (!confirm("Supprimer cette consultation ?")) return;
+          await XeerAPI.request(`/api/chat/conversations/${c.id}`, { method: "DELETE" });
+          if (conversationId === c.id) newConsultation();
+          loadConversations();
         });
-        pendingReference = data.reference;
-        $("pay-instructions").textContent = data.instructions;
-        $("pay-ref").textContent = `Référence : ${data.reference} · Montant : ${data.amount_usd} $`;
-        $("pay-step-1").style.display = "none";
-        $("pay-step-2").style.display = "";
-        if (data.status === "completed") showPaySuccess();
-      } catch (err) {
-        alertBox.textContent = err.message;
-        alertBox.className = "alert error show";
-      } finally {
-        $("btn-checkout").disabled = false;
+        list.appendChild(item);
       }
-    });
+      highlightActiveConv();
+    } catch { /* non bloquant */ }
+  }
 
-    $("btn-confirm").addEventListener("click", async () => {
-      const alertBox = $("pay-alert-2");
-      alertBox.className = "alert";
-      $("btn-confirm").disabled = true;
+  function highlightActiveConv() {
+    document.querySelectorAll(".conv-item").forEach((el) =>
+      el.classList.toggle("active", el.dataset.cid === conversationId));
+  }
+
+  async function openConversation(cid) {
+    const data = await XeerAPI.request(`/api/chat/conversations/${cid}`);
+    clearChat();
+    conversationId = cid;
+    setEngine(ENGINES[data.engine] ? data.engine : "xeer");
+    for (const m of data.messages) {
+      if (m.role === "user") addUserMessage(m.content);
+      else renderBot(addPending(), { answer: m.content, sources: m.sources, blocks: m.blocks,
+        message_id: m.id, feedback: m.feedback, engine: data.engine });
+    }
+    highlightActiveConv();
+    updateExportBtn();
+    if (MOBILE()) closeSidebar();
+    $("chat-scroll").scrollTop = $("chat-scroll").scrollHeight;
+  }
+
+  /* ---------- Messages ---------- */
+  function addUserMessage(text) {
+    $("welcome")?.remove();
+    const div = document.createElement("div");
+    div.className = "msg user";
+    div.setAttribute("dir", "auto");
+    div.textContent = text;
+    $("chat").appendChild(div);
+    messageCount += 1;
+    return div;
+  }
+
+  function addPending() {
+    const div = document.createElement("article");
+    div.className = "msg bot pending";
+    div.innerHTML = `<div class="answer"><p>${activeEngine === "comparison"
+      ? "Interrogation séparée des deux moteurs, puis analyse comparative…"
+      : "Recherche dans le corpus et rédaction de la réponse…"}</p></div>`;
+    $("chat").appendChild(div);
+    $("chat-scroll").scrollTop = $("chat-scroll").scrollHeight;
+    return div;
+  }
+
+  function sourcesHtml(sources, offset) {
+    if (!sources || !sources.length) return "";
+    const items = sources.map((s, i) => {
+      const fields = R.sourceFields(s).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+      const status = s.engine === "law" && s.legal_status
+        ? `<span class="status ${esc(s.legal_status)}">${esc(R.STATUS_LABELS[s.legal_status] || s.legal_status)}</span>` : "";
+      const open = s.viewer
+        ? `<button type="button" class="btn btn-sm" data-src="${offset + i}">Ouvrir la source${s.engine === "law" || s.page ? " à la page" : ""}</button>` : "";
+      return `<li class="source-item"><div class="head"><span class="title">${esc(R.sourceTitle(s))}</span>${status}</div>
+        <dl>${fields}</dl><p class="excerpt" dir="auto">${esc(s.excerpt || "")}</p>${open}</li>`;
+    }).join("");
+    return `<details class="sources"><summary>${sources.length} source(s) citée(s)</summary><ul class="source-list">${items}</ul></details>`;
+  }
+
+  /* Affiche une réponse : un bloc (Xeer, Droit) ou trois (comparatif). Toutes
+     les sources du message sont indexées dans msg._sources pour les liens. */
+  function renderBot(div, data) {
+    div.classList.remove("pending");
+    const engine = data.engine || activeEngine;
+    let html = "";
+    let all = [];
+    if (data.blocks && data.blocks.length) {
+      for (const b of data.blocks) {
+        const offset = all.length;
+        all = all.concat(b.sources || []);
+        const body = b.engine === "comparison"
+          ? R.renderComparison(b.answer)
+          : R.renderAnswer(b.answer, b.sources, b.engine)
+              .replace(/data-src="(\d+)"/g, (_, n) => `data-src="${offset + Number(n)}"`);
+        html += `<section class="block ${esc(b.engine)}" aria-label="${esc(b.title)}">
+          <header><span class="engine-dot ${esc(b.engine)}" aria-hidden="true"></span><h3>${esc(b.title)}</h3></header>
+          <div class="answer" dir="auto">${body}</div>${sourcesHtml(b.sources, offset)}</section>`;
+      }
+    } else {
+      all = data.sources || [];
+      html = `<div class="answer" dir="auto">${R.renderAnswer(data.answer, all, engine)}</div>${sourcesHtml(all, 0)}`;
+    }
+    div.innerHTML = html;
+    div._sources = all;
+    div._plain = R.plainText(data.answer, data.blocks);
+    div._engine = engine;
+    div.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-src], [data-xeer-page]");
+      if (!el || !div.contains(el)) return;
+      if (el.dataset.src !== undefined) openSource(div._sources[Number(el.dataset.src)]);
+      else openSource({ engine: "xeer", page: el.dataset.xeerPage, viewer: true });
+    });
+    addActions(div, data.message_id, data.feedback);
+    messageCount += 1;
+  }
+
+  function addActions(div, messageId, feedback) {
+    const bar = document.createElement("div");
+    bar.className = "msg-actions";
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "icon-btn";
+    copy.innerHTML = `${ICONS.copy}<span>Copier</span>`;
+    copy.addEventListener("click", async () => {
       try {
-        await XeerAPI.request("/api/billing/confirm", {
-          method: "POST",
-          body: { reference: pendingReference },
-        });
-        showPaySuccess();
-      } catch (err) {
-        alertBox.textContent = err.message;
-        alertBox.className = "alert error show";
-      } finally {
-        $("btn-confirm").disabled = false;
-      }
+        await navigator.clipboard.writeText(div._plain);
+        copy.innerHTML = `${ICONS.check}<span>Copié</span>`;
+        setTimeout(() => { copy.innerHTML = `${ICONS.copy}<span>Copier</span>`; }, 1800);
+      } catch { /* presse-papiers indisponible */ }
     });
+    const pdf = document.createElement("button");
+    pdf.type = "button";
+    pdf.className = "icon-btn";
+    pdf.innerHTML = `${ICONS.pdf}<span>Exporter en PDF</span>`;
+    pdf.addEventListener("click", () => exportPdf([div]));
+    bar.append(copy, pdf);
+    if (messageId) {
+      const up = document.createElement("button"), down = document.createElement("button");
+      up.type = down.type = "button";
+      up.className = "icon-btn" + (feedback === 1 ? " active-up" : "");
+      down.className = "icon-btn" + (feedback === -1 ? " active-down" : "");
+      up.innerHTML = ICONS.up; down.innerHTML = ICONS.down;
+      up.setAttribute("aria-label", "Réponse utile");
+      down.setAttribute("aria-label", "Réponse à améliorer");
+      const send = async (rating) => {
+        await XeerAPI.request(`/api/chat/messages/${messageId}/feedback`, { method: "POST", body: { rating } });
+        up.classList.toggle("active-up", rating === 1);
+        down.classList.toggle("active-down", rating === -1);
+      };
+      up.addEventListener("click", () => send(1).catch(() => {}));
+      down.addEventListener("click", () => send(-1).catch(() => {}));
+      bar.append(up, down);
+    }
+    div.appendChild(bar);
+  }
 
-    async function showPaySuccess() {
+  async function sendQuestion() {
+    const input = $("question");
+    const question = input.value.trim();
+    if (!question || !activeEngine) return;
+    if (!XeerAPI.getToken()) { openAuthModal("login"); return; }
+    const alertBox = $("chat-alert");
+    alertBox.className = "alert";
+    addUserMessage(question);
+    input.value = "";
+    autoGrow();
+    const pending = addPending();
+    $("btn-send").disabled = true;
+    try {
+      const data = await XeerAPI.request(ENGINES[activeEngine].route, {
+        method: "POST", body: { question, conversation_id: conversationId },
+      });
+      const isNew = !conversationId;
+      conversationId = data.conversation_id;
+      updateExportBtn();
+      renderBot(pending, data);
+      if (isNew) loadConversations();
+      renderUser(await XeerAPI.refreshUser());
+    } catch (err) {
+      pending.remove();
+      alertBox.textContent = err.message;
+      alertBox.className = err.status === 402 ? "alert info show" : "alert error show";
+      if (err.status === 402) openPayModal();
+    } finally {
+      $("btn-send").disabled = !activeEngine;
+      $("chat-scroll").scrollTop = $("chat-scroll").scrollHeight;
+    }
+  }
+
+  function autoGrow() {
+    const t = $("question");
+    t.style.height = "auto";
+    t.style.height = Math.min(t.scrollHeight, 140) + "px";
+  }
+  $("question").addEventListener("input", autoGrow);
+  $("btn-send").addEventListener("click", sendQuestion);
+  $("question").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !MOBILE()) { e.preventDefault(); sendQuestion(); }
+  });
+
+  /* ---------- Visionneuse de source ----------
+     Les images de page sont rendues par le serveur (PNG) et chargées avec le
+     jeton : la CSP interdit cadres et objets, img-src accepte blob:. */
+  const viewer = { src: null, page: null, url: null, max: null };
+
+  async function fetchBlobUrl(path) {
+    const resp = await fetch(path, { headers: { Authorization: `Bearer ${XeerAPI.getToken()}` } });
+    if (!resp.ok) throw new Error(resp.status === 404 ? "Image de la page indisponible sur ce serveur." : `Erreur ${resp.status}`);
+    return URL.createObjectURL(await resp.blob());
+  }
+
+  async function showPage(page) {
+    const src = viewer.src;
+    const path = src.engine === "law"
+      ? `/api/sources/law/versions/${src.version_id}/pages/${page}.png`
+      : `/api/sources/xeer/pages/${page}.png`;
+    $("viewer-page-label").textContent = `Page ${page}`;
+    $("viewer-prev").disabled = page <= 1;
+    try {
+      const url = await fetchBlobUrl(path);
+      if (viewer.url) URL.revokeObjectURL(viewer.url);
+      viewer.url = url;
+      viewer.page = page;
+      $("viewer-img").src = url;
+      $("viewer-img").alt = `Page ${page} du document source`;
+      $("viewer-page").style.display = "";
+      $("viewer-nav").style.display = "";
+    } catch (err) {
+      if (viewer.page === null) {
+        $("viewer-page").style.display = "none";
+        $("viewer-nav").style.display = "none";
+      }
+      showViewerAlert(err.message);
+    }
+    if (src.engine === "xeer") {
+      try {
+        const data = await XeerAPI.request(`/api/sources/xeer/pages/${page}`);
+        $("viewer-text").textContent = data.text;
+        $("viewer-title").textContent = `Xeer Ciise — page ${page}`;
+      } catch (err) { showViewerAlert(err.message); }
+    }
+  }
+
+  function showViewerAlert(msg) {
+    $("viewer-alert").textContent = msg;
+    $("viewer-alert").className = "alert info show";
+  }
+
+  async function openSource(src) {
+    if (!src) return;
+    viewer.src = src; viewer.page = null;
+    $("viewer-alert").className = "alert";
+    $("viewer-img").removeAttribute("src");
+    $("viewer-page").style.display = "none";
+    $("viewer-nav").style.display = "none";
+    $("viewer-text").textContent = "Chargement…";
+    $("viewer-modal").classList.add("open");
+    $("viewer-close").focus();
+    if (src.engine === "law") {
+      $("viewer-title").textContent = R.sourceTitle(src);
+      $("viewer-text-title").textContent = "Texte de l'article (langue originale)";
+      try {
+        const a = await XeerAPI.request(`/api/sources/law/articles/${src.article_id}`);
+        const status = R.STATUS_LABELS[a.legal_status] || a.legal_status;
+        $("viewer-meta").textContent = [a.official_reference, a.issuing_authority, status,
+          a.page_number ? `page ${a.page_number}` : null].filter(Boolean).join(" · ");
+        $("viewer-text").textContent = a.text;
+        viewer.src = { ...src, version_id: a.version_id };
+        if (a.image) await showPage(a.page_number);
+        else showViewerAlert("Aperçu de page disponible uniquement pour les originaux PDF.");
+      } catch (err) {
+        $("viewer-text").textContent = "";
+        showViewerAlert(err.message);
+      }
+    } else {
+      const page = parseInt(src.page, 10);
+      $("viewer-title").textContent = `Xeer Ciise — page ${page}`;
+      $("viewer-meta").textContent = "Corpus numérisé du Xeer Ciise · droit coutumier, ce n'est pas une loi étatique";
+      $("viewer-text-title").textContent = "Texte de la page dans le corpus";
+      await showPage(page);
+    }
+  }
+  $("viewer-prev").addEventListener("click", () => viewer.page > 1 && showPage(viewer.page - 1));
+  $("viewer-next").addEventListener("click", () => viewer.page && showPage(viewer.page + 1));
+  function closeViewer() {
+    $("viewer-modal").classList.remove("open");
+    if (viewer.url) { URL.revokeObjectURL(viewer.url); viewer.url = null; }
+  }
+  $("viewer-close").addEventListener("click", closeViewer);
+  $("viewer-modal").addEventListener("click", (e) => { if (e.target === $("viewer-modal")) closeViewer(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    closeViewer();
+    $("switch-modal").classList.remove("open");
+  });
+
+  /* ---------- Export PDF (impression du navigateur) ---------- */
+  function updateExportBtn() { $("btn-export").style.display = conversationId ? "" : "none"; }
+
+  function exportPdf(nodes) {
+    const parts = nodes.map((n) => {
+      if (n.classList.contains("user")) return `<div class="q" dir="auto">${esc(n.textContent)}</div>`;
+      const clone = n.cloneNode(true);
+      clone.querySelectorAll(".msg-actions, button.btn").forEach((b) => b.remove());
+      clone.querySelectorAll("details").forEach((d) => d.setAttribute("open", ""));
+      clone.querySelectorAll("button.ref-link").forEach((b) => b.replaceWith(document.createTextNode(b.textContent)));
+      return `<div class="a">${clone.innerHTML}</div>`;
+    }).join("");
+    const win = window.open("", "_blank");
+    if (!win) return;
+    const engine = activeEngine ? ENGINES[activeEngine].label : "";
+    win.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+      <title>Xeer AI — ${esc(engine)}</title>
+      <style>
+        body { font-family: Georgia, "Times New Roman", serif; color: #202B3C; margin: 32px auto; max-width: 720px; line-height: 1.55; font-size: 11pt; }
+        header { border-bottom: 1px solid #C5A46D; padding-bottom: 10px; margin-bottom: 18px; }
+        h1 { font-size: 15pt; margin: 0; color: #101B2D; }
+        .date { color: #5B6778; font-size: 9pt; }
+        .q { margin: 16px 0 8px; padding: 8px 12px; border-left: 3px solid #101B2D; font-weight: 600; white-space: pre-wrap; }
+        .a { margin: 0 0 16px; }
+        h3 { font-size: 11pt; color: #8A6A33; margin: 12px 0 4px; }
+        .block { border: 1px solid #D9DEE6; padding: 10px 12px; margin: 10px 0; }
+        .notice { border-left: 3px solid #C5A46D; padding: 6px 10px; background: #F5F7FA; }
+        .source-item { border-top: 1px solid #D9DEE6; padding: 6px 0; font-size: 9pt; list-style: none; }
+        .source-list { padding: 0; }
+        dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 10px; margin: 4px 0; }
+        dt { color: #5B6778; } dd { margin: 0; }
+        summary { font-weight: 600; }
+        .disclaimer, footer { color: #5B6778; font-size: 9pt; }
+        footer { margin-top: 24px; border-top: 1px solid #D9DEE6; padding-top: 8px; }
+        .engine-dot { display: none; }
+        @media print { body { margin: 12mm; } }
+      </style></head><body>
+      <header><h1>Xeer AI — ${esc(engine)}</h1>
+      <div class="date">Exporté le ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</div></header>
+      ${parts}
+      <footer>Outil d'aide à la recherche. Ne constitue pas un avis juridique. Le droit coutumier (Xeer Ciise) n'est pas une loi étatique.</footer>
+      <${"script"}>window.onload = () => setTimeout(() => window.print(), 300);</${"script"}>
+      </body></html>`);
+    win.document.close();
+  }
+  $("btn-export").addEventListener("click", () => {
+    const nodes = [...document.querySelectorAll("#chat .msg:not(.pending)")];
+    if (nodes.length) exportPdf(nodes);
+  });
+
+  /* ---------- Auth ---------- */
+  function openAuthModal(mode) { setAuthMode(mode); $("auth-modal").classList.add("open"); }
+  function setAuthMode(mode) {
+    authMode = mode;
+    $("tab-login").classList.toggle("active", mode === "login");
+    $("tab-register").classList.toggle("active", mode === "register");
+    $("f-name").style.display = mode === "register" ? "" : "none";
+    $("btn-auth").textContent = mode === "register" ? "Créer mon compte gratuit" : "Se connecter";
+  }
+  $("tab-login").addEventListener("click", () => setAuthMode("login"));
+  $("tab-register").addEventListener("click", () => setAuthMode("register"));
+  $("btn-auth").addEventListener("click", async () => {
+    const alertBox = $("auth-alert");
+    alertBox.className = "alert";
+    $("btn-auth").disabled = true;
+    try {
+      const body = { email: $("auth-email").value.trim(), password: $("auth-password").value };
+      if (authMode === "register") body.full_name = $("auth-name").value.trim();
+      const data = await XeerAPI.request(`/api/auth/${authMode}`, { method: "POST", body, auth: false });
+      XeerAPI.setSession(data.token, data.user);
+      $("auth-modal").classList.remove("open");
+      renderUser(data.user);
+      loadConversations();
+      if (!MOBILE()) $("sidebar").classList.remove("hidden");
+      if (params.get("upgrade") && data.user.plan === "free") openPayModal();
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.className = "alert error show";
+    } finally {
+      $("btn-auth").disabled = false;
+    }
+  });
+  $("btn-logout").addEventListener("click", () => { XeerAPI.clearSession(); location.href = "/"; });
+
+  /* ---------- Profil ---------- */
+  const fmtDateFr = (iso) => iso ? new Date(iso).toLocaleDateString("fr-FR") : "—";
+  const PAY_STATUS = { completed: "réussi", failed: "échoué" };
+  async function openProfile() {
+    const user = XeerAPI.getUser() || await XeerAPI.refreshUser();
+    $("pr-email").textContent = user.email;
+    $("pr-name").value = user.full_name || "";
+    const planNames = { free: "Plan Gratuit", premium: "Plan Premium",
+      organization: `Plan Organisation${user.org_name ? " — " + user.org_name : ""}` };
+    $("pr-plan").textContent = planNames[user.plan] || user.plan;
+    $("pr-plan-detail").textContent = user.plan === "free"
+      ? `${user.questions_remaining}/${user.quota} questions restantes ce mois-ci`
+      : user.plan_expires_at
+        ? `Actif jusqu'au ${fmtDateFr(user.plan_expires_at)}${user.quota ? ` · ${user.questions_remaining}/${user.quota} questions restantes` : " · questions illimitées"}`
+        : "Actif · questions illimitées";
+    $("pr-renew").style.display = user.plan === "organization" ? "none" : "";
+    $("pr-renew").textContent = user.plan === "free" ? "Passer à Premium" : "Renouveler";
+    $("pr-alert").className = "alert";
+    $("profile-modal").classList.add("open");
+    try {
+      const data = await XeerAPI.request("/api/billing/history");
+      $("pr-payments").innerHTML = data.payments.length
+        ? data.payments.map((p) => `<tr><td>${fmtDateFr(p.created_at)}</td><td>${esc(p.method || p.provider)}</td><td>${p.amount_usd.toFixed(2)} $</td><td>${PAY_STATUS[p.status] || "en attente"}</td></tr>`).join("")
+        : '<tr><td colspan="4" class="muted">Aucun paiement.</td></tr>';
+    } catch { /* non bloquant */ }
+  }
+  $("btn-profile").addEventListener("click", openProfile);
+  $("pr-close").addEventListener("click", () => $("profile-modal").classList.remove("open"));
+  $("pr-renew").addEventListener("click", () => { $("profile-modal").classList.remove("open"); openPayModal(); });
+  $("pr-save-name").addEventListener("click", async () => {
+    const alertBox = $("pr-alert");
+    alertBox.className = "alert";
+    try {
+      const user = await XeerAPI.request("/api/auth/profile", { method: "PUT", body: { full_name: $("pr-name").value.trim() } });
+      XeerAPI.setUser(user);
+      renderUser(user);
+      alertBox.textContent = "Nom mis à jour.";
+      alertBox.className = "alert success show";
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.className = "alert error show";
+    }
+  });
+  $("pr-save-pass").addEventListener("click", async () => {
+    const alertBox = $("pr-alert");
+    alertBox.className = "alert";
+    try {
+      const data = await XeerAPI.request("/api/auth/password", {
+        method: "PUT", body: { current_password: $("pr-pass-old").value, new_password: $("pr-pass-new").value },
+      });
+      $("pr-pass-old").value = "";
+      $("pr-pass-new").value = "";
+      // L'ancien jeton n'est plus valable : on adopte celui que renvoie l'API.
+      if (data.token) XeerAPI.setSession(data.token, XeerAPI.getUser());
+      alertBox.textContent = data.message;
+      alertBox.className = "alert success show";
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.className = "alert error show";
+    }
+  });
+
+  /* ---------- Paiement ---------- */
+  function openPayModal() {
+    $("pay-step-1").style.display = "";
+    $("pay-step-2").style.display = "none";
+    $("pay-step-3").style.display = "none";
+    $("pay-modal").classList.add("open");
+  }
+  $("btn-upgrade").addEventListener("click", openPayModal);
+  $("btn-pay-close").addEventListener("click", () => $("pay-modal").classList.remove("open"));
+  $("btn-pay-cancel").addEventListener("click", () => $("pay-modal").classList.remove("open"));
+  document.querySelectorAll(".provider-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".provider-btn").forEach((b) => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      selectedProvider = btn.dataset.provider;
+      selectedMethod = btn.dataset.method;
+      $("f-phone").style.display = selectedProvider === "waafi" ? "" : "none";
+      $("btn-checkout").disabled = false;
+    });
+  });
+  $("btn-checkout").addEventListener("click", async () => {
+    const alertBox = $("pay-alert");
+    alertBox.className = "alert";
+    if (selectedProvider === "waafi" && !$("pay-phone").value.trim()) {
+      alertBox.textContent = "Entrez votre numéro Waafi.";
+      alertBox.className = "alert error show";
+      return;
+    }
+    $("btn-checkout").disabled = true;
+    try {
+      const data = await XeerAPI.request("/api/billing/checkout", {
+        method: "POST",
+        body: { provider: selectedProvider, method: selectedMethod, phone: $("pay-phone").value.trim(), plan: "premium" },
+      });
+      pendingReference = data.reference;
+      $("pay-instructions").textContent = data.instructions;
+      $("pay-ref").textContent = `Référence : ${data.reference} · Montant : ${data.amount_usd} $`;
       $("pay-step-1").style.display = "none";
-      $("pay-step-2").style.display = "none";
-      $("pay-step-3").style.display = "";
-      try {
-        const user = await XeerAPI.refreshUser();
-        renderUser(user);
-      } catch { /* non bloquant */ }
+      $("pay-step-2").style.display = "";
+      if (data.status === "completed") showPaySuccess();
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.className = "alert error show";
+    } finally {
+      $("btn-checkout").disabled = false;
     }
-    $("btn-pay-done").addEventListener("click", () => $("pay-modal").classList.remove("open"));
-
-    /* ---------- PWA ---------- */
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+  $("btn-confirm").addEventListener("click", async () => {
+    const alertBox = $("pay-alert-2");
+    alertBox.className = "alert";
+    $("btn-confirm").disabled = true;
+    try {
+      await XeerAPI.request("/api/billing/confirm", { method: "POST", body: { reference: pendingReference } });
+      showPaySuccess();
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.className = "alert error show";
+    } finally {
+      $("btn-confirm").disabled = false;
     }
+  });
+  async function showPaySuccess() {
+    $("pay-step-1").style.display = "none";
+    $("pay-step-2").style.display = "none";
+    $("pay-step-3").style.display = "";
+    try { renderUser(await XeerAPI.refreshUser()); } catch { /* non bloquant */ }
+  }
+  $("btn-pay-done").addEventListener("click", () => $("pay-modal").classList.remove("open"));
 
-    bootstrap();
-  </script>
+  /* ---------- PWA ---------- */
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+  bootstrap();
+</script>
 </body>
 </html>

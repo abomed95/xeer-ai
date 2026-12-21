@@ -70,6 +70,19 @@ if [[ "${STAGING_LAW_LIBRARY_ENABLED:-0}" == "1" ]]; then
   note "Bibliothèque juridique activée sur le staging (job ${STAGING_LAW_INGEST_JOB:-xeer-law-ingest-staging})"
 fi
 
+# PDF source du Xeer (visionneuse, phase 5) : bucket privé monté en lecture
+# seule. Prérequis : xeer-source-pdf.sh --apply. Les volumes sont remis à zéro
+# puis ajoutés : le déploiement reste rejouable.
+PDF_FLAGS=()
+if [[ "${STAGING_XEER_SOURCE_PDF:-0}" == "1" ]]; then
+  PDF_BUCKET="${XEER_SOURCE_BUCKET:-$PROJECT_ID-xeer-sources}"
+  PDF_FLAGS=(--execution-environment=gen2 --clear-volume-mounts --clear-volumes
+    --add-volume="name=xeer-sources,type=cloud-storage,bucket=$PDF_BUCKET,readonly=true"
+    --add-volume-mount="volume=xeer-sources,mount-path=/mnt/xeer-sources")
+  LAW_ENV+=",XEER_SOURCE_PDF=/mnt/xeer-sources/xeer-ciise.pdf"
+  note "PDF source du Xeer monté depuis gs://$PDF_BUCKET (lecture seule)"
+fi
+
 step "2. Déploiement sur $STAGING_SERVICE (privé)"
 run gcloud run deploy "$STAGING_SERVICE" --project="$PROJECT_ID" --region="$REGION" \
   --image="$IMAGE" \
@@ -79,6 +92,7 @@ run gcloud run deploy "$STAGING_SERVICE" --project="$PROJECT_ID" --region="$REGI
   --min-instances=0 --max-instances=1 \
   --concurrency=20 --timeout=120 \
   --add-cloudsql-instances="$CONNECTION" \
+  ${PDF_FLAGS[@]+"${PDF_FLAGS[@]}"} \
   --set-env-vars="XEER_DEMO_MODE=0,XEER_PAYMENTS_MODE=sandbox,XEER_SANDBOX_CONFIRM=1,OPENAI_MODEL=$OPENAI_MODEL,XEER_ADMIN_EMAIL=$ADMIN_EMAIL,XEER_TRUSTED_PROXY_HOPS=1,XEER_DB_POOL_SIZE=3,XEER_DAILY_QUESTION_CAP=50$LAW_ENV" \
   --set-secrets="XEER_SECRET_KEY=xeer-staging-secret-key:latest,OPENAI_API_KEY=xeer-openai-api-key:latest,DATABASE_URL=xeer-staging-database-url:latest,XEER_ADMIN_PASSWORD=xeer-staging-admin-password:latest$LAW_SECRETS" \
   --startup-probe="httpGet.path=/api/health/ready,initialDelaySeconds=0,periodSeconds=5,timeoutSeconds=5,failureThreshold=48" \

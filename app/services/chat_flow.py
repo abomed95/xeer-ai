@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from app import config
 from app.engines.base import EngineUnavailableError, UnknownEngineError, UserContext
 from app.engines.orchestrator import orchestrator
-from app.schemas import AskRequest, AskResponse, SourceItem
+from app.schemas import AnswerBlock, AskRequest, AskResponse, SourceItem
 from app.services import conversations, rag
 from app.services.accounts import (
     log_question,
@@ -20,6 +20,7 @@ from app.services.accounts import (
     questions_used_today,
     quota_for,
     release_question,
+    set_question_weight,
 )
 
 log = logging.getLogger("xeer.chat")
@@ -47,11 +48,22 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
     # La question est RÉSERVÉE avant d'être traitée, puis comptée : deux
     # requêtes simultanées ne peuvent plus passer ensemble sous le quota
     # (vérifier puis consommer laissait une fenêtre entre les deux).
+    # Poids réservé : 1, ou 3 pour le mode comparatif (3 appels LLM).
+    weight = max(1, getattr(engine, "llm_calls", 1))
     quota = quota_for(user)
-    reservation = log_question(user["id"], question)
+    reservation = log_question(user["id"], question, weight)
     used = questions_used_this_month(user["id"])
     if quota is not None and used > quota:
         release_question(reservation)
+        if weight > 1:
+            raise HTTPException(
+                status_code=402,
+                detail=(
+                    f"Le mode comparatif compte pour {weight} questions et votre quota "
+                    f"({quota} questions/mois) ne le permet plus. "
+                    "Passez à Xeer AI Premium (10 $/mois) pour un accès illimité."
+                ),
+            )
         raise HTTPException(
             status_code=402,
             detail=(
@@ -109,35 +121,75 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
                    "Réessayez dans un instant.",
         )
 
-    sources = [
-        SourceItem(
-            id=p.id,
-            # Xeer : metadata['page'] == source_ref. Droit : source_ref est l'article.
-            page=str(p.metadata.get("page", p.source_ref)),
-            chunk_index=p.metadata.get("chunk_index"),
-            source_file=p.metadata.get("source_file"),
-            distance=p.distance if p.distance is not None else 0.0,
-            score=int(p.score),
-            excerpt=rag.clean_excerpt(p.text),
-            article=p.metadata.get("article_label"),
-            document=p.metadata.get("document_title"),
-            legal_status=p.metadata.get("legal_status"),
-            warnings=p.metadata.get("warnings") or None,
-        )
-        for p in result.citations
-    ]
+    if result.llm_calls is not None and result.llm_calls != weight:
+        # Ex. comparaison sans synthèse (un moteur sans base) : 2 appels, pas 3.
+        weight = max(1, result.llm_calls)
+        set_question_weight(reservation, weight)
+        used = questions_used_this_month(user["id"])
+
+    sources = [source_item(p, result.engine if not result.blocks else None)
+               for p in result.citations]
+    blocks = None
+    if result.blocks:
+        blocks = [AnswerBlock(engine=b["engine"], title=b["title"], answer=b["text"],
+                              sources=[source_item(p, b["engine"]) for p in b["citations"]])
+                  for b in result.blocks]
+        sources = [s for b in blocks for s in b.sources]
 
     conversations.add_message(conv_id, "user", question)
     message_id = conversations.add_message(
         conv_id, "assistant", result.text, sources=[s.model_dump() for s in sources]
     )
 
+    from app.engines.comparison_engine import readable
+
     return AskResponse(
         conversation_id=conv_id,
         message_id=message_id,
         question=question,
-        answer=result.text,
+        answer=readable(result.text) if blocks else result.text,
         sources=sources,
         questions_remaining=None if quota is None else max(0, quota - used),
         engine=engine.name,
+        blocks=blocks,
+        llm_calls=weight,
+    )
+
+
+def _engine_of(p) -> str:
+    return "law" if p.collection == "djibouti_law" else "xeer"
+
+
+def source_item(p, engine: str | None = None) -> SourceItem:
+    """Passage → source affichable. Le moteur se déduit de la collection d'origine."""
+    from app.services import sources as source_viewer
+
+    engine = engine or _engine_of(p)
+    meta = p.metadata
+    article_id = None
+    if engine == "law" and str(p.id).startswith("law:"):
+        article_id = int(str(p.id).split(":", 1)[1])
+    page = str(meta.get("page", p.source_ref))
+    return SourceItem(
+        id=p.id,
+        # Xeer : metadata['page'] == source_ref. Droit : source_ref est l'article.
+        page=page,
+        chunk_index=meta.get("chunk_index"),
+        source_file=meta.get("source_file") if engine == "xeer" else None,
+        distance=p.distance if p.distance is not None else 0.0,
+        score=int(p.score),
+        excerpt=rag.clean_excerpt(p.text),
+        article=meta.get("article_label"),
+        document=meta.get("document_title"),
+        legal_status=meta.get("legal_status"),
+        warnings=meta.get("warnings") or None,
+        engine=engine,
+        official_reference=meta.get("official_reference"),
+        document_type=meta.get("document_type"),
+        authority=meta.get("issuing_authority"),
+        publication_date=meta.get("publication_date"),
+        effective_from=meta.get("effective_from"),
+        version_id=meta.get("version_id"),
+        article_id=article_id,
+        viewer=source_viewer.can_view(engine, page, meta.get("file_format")),
     )

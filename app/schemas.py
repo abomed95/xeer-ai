@@ -71,6 +71,25 @@ class SourceItem(BaseModel):
     document: str | None = None
     legal_status: str | None = None
     warnings: list[str] | None = None
+    # Phase 5 (champs AJOUTÉS, ignorés par les anciens clients) : moteur
+    # d'origine, et pour le Droit : référence, autorité, dates CONNUES (jamais
+    # déduites), version et article pour ouvrir la source à la bonne page.
+    engine: str | None = None
+    official_reference: str | None = None
+    document_type: str | None = None
+    authority: str | None = None
+    publication_date: str | None = None
+    effective_from: str | None = None
+    version_id: int | None = None
+    article_id: int | None = None
+    viewer: bool = False
+
+
+class AnswerBlock(BaseModel):
+    engine: str                        # xeer | law | comparison
+    title: str
+    answer: str
+    sources: list[SourceItem] = []
 
 
 class AskResponse(BaseModel):
@@ -81,6 +100,10 @@ class AskResponse(BaseModel):
     sources: list[SourceItem]
     questions_remaining: int | None = None
     engine: str = "xeer"
+    # Mode comparatif : trois blocs (Xeer, Droit, comparatif). None sinon.
+    blocks: list[AnswerBlock] | None = None
+    # Poids de la question dans le quota (3 en mode comparatif).
+    llm_calls: int = 1
 
 
 class FeedbackRequest(BaseModel):
