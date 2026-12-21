@@ -1,19 +1,19 @@
 """Extraction du texte d'un PDF, page par page, avec OCR de secours.
 
-Outils DÉJÀ utilisés par le projet pour le Xeer (scripts/extract_text.py) :
-PyMuPDF pour la couche texte, Tesseract (pytesseract) pour les pages scannées.
-Dépendances de requirements-scripts.txt : la CLI d'ingestion tourne sur un
-poste d'administration, pas dans l'image de l'API.
+pypdfium2 (PDFium, licences Apache-2.0 / BSD-3) pour la couche texte et le
+rendu des pages, Tesseract (pytesseract) pour les pages scannées.
+
+Pourquoi pas PyMuPDF, déjà utilisé par scripts/extract_text.py ? Il est sous
+licence AGPL. Depuis la phase 4, l'ingestion tourne DANS le service (dépôt par
+l'interface d'administration) : un composant AGPL dans un service en ligne
+crée des obligations de publication du code. PyMuPDF reste cantonné au script
+hors ligne du Xeer.
 """
 import io
 import re
 import shutil
 
 MIN_TEXT_CHARS = 20
-
-
-class OcrUnavailable(RuntimeError):
-    pass
 
 
 def ocr_available() -> bool:
@@ -24,42 +24,79 @@ def ocr_available() -> bool:
     return shutil.which("tesseract") is not None
 
 
-def _ocr_page(page, lang: str) -> str:
-    import pytesseract
-    from PIL import Image
+def _open(data: bytes):
+    import pypdfium2 as pdfium
 
-    pix = page.get_pixmap(dpi=300)
-    image = Image.open(io.BytesIO(pix.tobytes("png")))
+    try:
+        return pdfium.PdfDocument(data)
+    except pdfium.PdfiumError as exc:
+        # Mot de passe ou fichier corrompu : jamais de contournement.
+        raise ValueError(f"PDF illisible ou protégé par mot de passe ({exc}).") from exc
+
+
+def _page_text(page) -> str:
+    textpage = page.get_textpage()
+    try:
+        return textpage.get_text_bounded() or ""
+    finally:
+        textpage.close()
+
+
+def render_page_png(data: bytes, page_number: int, *, scale: float = 1.5) -> bytes:
+    """Image PNG d'une page (numérotée à partir de 1), pour l'écran de validation."""
+    doc = _open(data)
+    try:
+        if not 1 <= page_number <= len(doc):
+            raise ValueError(f"Page {page_number} hors du document ({len(doc)} pages).")
+        image = doc[page_number - 1].render(scale=scale).to_pil()
+        out = io.BytesIO()
+        image.save(out, format="PNG", optimize=True)
+        return out.getvalue()
+    finally:
+        doc.close()
+
+
+def page_count(data: bytes) -> int:
+    doc = _open(data)
+    try:
+        return len(doc)
+    finally:
+        doc.close()
+
+
+def _ocr(page, lang: str) -> str:
+    import pytesseract
+
+    image = page.render(scale=300 / 72).to_pil()
     return pytesseract.image_to_string(image, lang=lang)
 
 
-def extract_pages(path: str, *, ocr_lang: str = "fra", allow_ocr: bool = True
+def extract_pages(source, *, ocr_lang: str = "fra", allow_ocr: bool = True
                   ) -> tuple[list[tuple[int, str]], dict]:
-    """[(numéro de page à partir de 1, texte)] et un résumé (pages OCR, sans texte)."""
-    import pymupdf
+    """[(numéro de page à partir de 1, texte)] et un résumé (pages OCR, sans texte).
 
+    `source` : chemin du fichier ou contenu (bytes).
+    """
+    data = source if isinstance(source, (bytes, bytearray)) else open(source, "rb").read()
+    doc = _open(bytes(data))
     pages: list[tuple[int, str]] = []
     ocr_pages: list[int] = []
     no_text: list[int] = []
-    with pymupdf.open(path) as doc:
-        if doc.needs_pass:
-            # Jamais de contournement d'une protection : le document est refusé.
-            raise ValueError("PDF protégé par mot de passe : refusé.")
-        for index, page in enumerate(doc, start=1):
-            text = page.get_text("text") or ""
-            if len(text.strip()) < MIN_TEXT_CHARS and allow_ocr:
-                if not ocr_available():
-                    no_text.append(index)
-                else:
-                    text = _ocr_page(page, ocr_lang)
-                    ocr_pages.append(index)
+    can_ocr = allow_ocr and ocr_available()
+    try:
+        for index in range(len(doc)):
+            page = doc[index]
+            text = _page_text(page)
+            if len(text.strip()) < MIN_TEXT_CHARS and can_ocr:
+                text = _ocr(page, ocr_lang)
+                ocr_pages.append(index + 1)
             if len(text.strip()) < MIN_TEXT_CHARS:
-                if index not in no_text:
-                    no_text.append(index)
-            pages.append((index, text))
+                no_text.append(index + 1)
+            pages.append((index + 1, text))
+    finally:
+        doc.close()
     return pages, {"page_count": len(pages), "ocr_pages": ocr_pages,
-                   "pages_without_text_layer": sorted(set(no_text)),
-                   "ocr_available": ocr_available()}
+                   "pages_without_text_layer": no_text, "ocr_available": ocr_available()}
 
 
 _FR = {"le", "la", "les", "des", "du", "de", "et", "est", "dans", "par", "pour", "une", "un",

@@ -320,6 +320,11 @@ pg = pytest.mark.skipif(not database.IS_POSTGRES,
                         reason="PostgreSQL + pgvector requis (DATABASE_URL)")
 
 
+# Ordre compatible avec les clés étrangères (0003 puis 0004).
+LAW_TABLES = ("legal_ingestion_jobs", "legal_files", "legal_amendments", "document_validations",
+              "legal_articles", "legal_document_versions", "legal_documents")
+
+
 @pytest.fixture
 def law_db(client, monkeypatch):
     # Seuil adapté à l'embedder factice (sac de mots), pas au modèle réel.
@@ -327,13 +332,11 @@ def law_db(client, monkeypatch):
     if not _has_vector():
         pytest.skip("tables legal_* absentes (extension vector non installée)")
     with database.get_db() as db:
-        for table in ("document_validations", "legal_articles", "legal_document_versions",
-                      "legal_documents"):
+        for table in LAW_TABLES:
             db.execute(f"DELETE FROM {table}")
     yield
     with database.get_db() as db:
-        for table in ("document_validations", "legal_articles", "legal_document_versions",
-                      "legal_documents"):
+        for table in LAW_TABLES:
             db.execute(f"DELETE FROM {table}")
 
 
@@ -645,16 +648,13 @@ class TestRemoteModels:
 
 
 # --------------------------------------------------------------------------
-# CLI d'ingestion (PDF réel généré à la volée, PyMuPDF requis)
+# CLI d'ingestion (PDF réel généré à la volée, en Python pur)
 # --------------------------------------------------------------------------
 def _fictional_pdf(path):
-    pymupdf = pytest.importorskip("pymupdf")
-    doc = pymupdf.open()
-    for _, text in FICTIONAL_PAGES:
-        page = doc.new_page()
-        page.insert_text((50, 60), text, fontsize=10)
-    doc.save(path)
-    doc.close()
+    from tests.pdf_maker import make_pdf
+
+    pytest.importorskip("pypdfium2")
+    path.write_bytes(make_pdf([text for _, text in FICTIONAL_PAGES]))
 
 
 class TestCli:
@@ -667,8 +667,12 @@ class TestCli:
             check_file(txt, 50)
         docx = tmp_path / "a.docx"
         docx.write_bytes(b"%PDF-1.7 deguise")
-        with pytest.raises(IngestError, match="Seuls les fichiers PDF"):
+        with pytest.raises(IngestError, match="DOCX"):
             check_file(docx, 50)
+        exe = tmp_path / "a.exe"
+        exe.write_bytes(b"MZ")
+        with pytest.raises(IngestError, match="Formats accept"):
+            check_file(exe, 50)
         with pytest.raises(IngestError, match="trop volumineux"):
             big = tmp_path / "b.pdf"
             big.write_bytes(b"%PDF-" + b"0" * (2 * 1024 * 1024))
@@ -701,6 +705,7 @@ class TestCli:
         from app.ingest.law import IngestError, ingest
 
         monkeypatch.setattr(config, "LAW_STORAGE_DIR", str(tmp_path / "originaux"))
+        monkeypatch.setattr(config, "LAW_STORAGE_BACKEND", "local")
         pdf_path = tmp_path / "fictif.pdf"
         _fictional_pdf(pdf_path)
         meta = law_store.DocumentMeta(document_id="code-fictif", title="Code fictif",
@@ -710,7 +715,7 @@ class TestCli:
         assert out["units"] == 6
         summary = law_store.version_summary(out["version_id"])
         assert summary["validation_status"] == "pending_review"
-        stored = list((tmp_path / "originaux" / "code-fictif").glob("*.pdf"))
+        stored = list((tmp_path / "originaux" / "public" / "code-fictif").glob("*.pdf"))
         assert len(stored) == 1 and stored[0].read_bytes() == pdf_path.read_bytes()
         with pytest.raises(IngestError, match="Doublon"):
             ingest(pdf_path, meta, actor=ADMIN, version_label="v2", dry_run=False, embedder=emb)

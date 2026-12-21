@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from app import config, database
 from app.database import get_db, init_db, utcnow
 from app.logging_config import setup_logging
-from app.routers import admin, auth, billing, chat, engines
+from app.routers import admin, auth, billing, chat, engines, library
 from app.security import hash_password
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -96,6 +96,7 @@ app.include_router(chat.router)
 app.include_router(engines.router)
 app.include_router(billing.router)
 app.include_router(admin.router)
+app.include_router(library.router)
 
 
 def seed_admin():
@@ -157,6 +158,14 @@ def startup():
     # tâche de fond, pour que la première question ne paie pas ~10 s.
     if config.LAW_ENGINE_ENABLED and config.LAW_EMBEDDING_BACKEND == "local":
         threading.Thread(target=_warm_law_embedder, name="law-warmup", daemon=True).start()
+
+    # Bibliothèque juridique avec le runner « thread » : reprendre les imports
+    # restés en file (instance redémarrée entre le dépôt et le traitement).
+    if (config.LAW_LIBRARY_ENABLED and config.LAW_INGEST_RUNNER == "thread"
+            and database.IS_POSTGRES):
+        from app.ingest import worker
+
+        worker.kick()
 
 
 def _warm_law_embedder() -> None:

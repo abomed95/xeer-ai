@@ -61,6 +61,15 @@ if [[ "${STAGING_LAW_ENGINE_ENABLED:-0}" == "1" ]]; then
   note "Moteur Droit activé sur le staging (LLM : $LLM_URL, secours OpenAI coupé pour l'évaluation)"
 fi
 
+# Bibliothèque juridique (phase 4) : imports exécutés par le Cloud Run Job
+# (law-ingest-job.sh), corrections et métadonnées réindexées dans l'API (bge-m3).
+if [[ "${STAGING_LAW_LIBRARY_ENABLED:-0}" == "1" ]]; then
+  LAW_ENV+=",LAW_LIBRARY_ENABLED=1,LAW_INGEST_RUNNER=cloud_run_job"
+  LAW_ENV+=",LAW_INGEST_JOB=${STAGING_LAW_INGEST_JOB:-xeer-law-ingest-staging}"
+  LAW_ENV+=",GCP_PROJECT_ID=$PROJECT_ID,GCP_REGION=$REGION,LAW_STORAGE_BACKEND=database"
+  note "Bibliothèque juridique activée sur le staging (job ${STAGING_LAW_INGEST_JOB:-xeer-law-ingest-staging})"
+fi
+
 step "2. Déploiement sur $STAGING_SERVICE (privé)"
 run gcloud run deploy "$STAGING_SERVICE" --project="$PROJECT_ID" --region="$REGION" \
   --image="$IMAGE" \

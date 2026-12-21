@@ -52,6 +52,14 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     XEER_MODEL_CACHE=/app/.model_cache \
     # Le modèle est dans l'image : interdire tout appel réseau à HuggingFace.
     HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+ARG FLAVOR=full
+# OCR des PDF scannés déposés dans la Bibliothèque juridique (phase 4) :
+# Tesseract et le modèle français, image complète seulement (~30 Mo).
+RUN if [ "$FLAVOR" = "full" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra \
+      && rm -rf /var/lib/apt/lists/* ; \
+    fi
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin xeer
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv

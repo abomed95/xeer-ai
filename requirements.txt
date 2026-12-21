@@ -20,3 +20,10 @@ SQLAlchemy==2.1.10
 openai==3.50.0
 chromadb==1.5.9
 sentence-transformers==6.3.0
+
+# Bibliothèque juridique (phase 4) : lecture et rendu des PDF (pypdfium2,
+# Apache-2.0/BSD, à la place de PyMuPDF sous AGPL), OCR des pages scannées
+# (pytesseract + binaire tesseract-ocr-fra installé dans l'image).
+pypdfium2==5.16.0
+pytesseract==0.3.13
+pillow==12.3.0

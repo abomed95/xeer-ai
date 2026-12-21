@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0003_law_corpus"
+HEAD = "0004_legal_library"
 
 
 def _tables(db_path):
@@ -68,7 +68,7 @@ def test_base_vierge_jusqu_a_la_tete(sqlite_url):
     migrate.upgrade("head", url=url)
     assert migrate.current_revision(url) == HEAD
     assert "engine" in _columns(path, "conversations")
-    # 0003 (corpus djibouti_law) ne concerne que PostgreSQL : rien sur SQLite.
+    # 0003 et 0004 (corpus djibouti_law) ne concernent que PostgreSQL : rien sur SQLite.
     assert not {t for t in _tables(path) if t.startswith(("legal_", "document_validations"))}
 
 
@@ -184,3 +184,55 @@ def test_postgresql_montee_descente():
         assert migrate.current_revision(url) == HEAD
     finally:
         engine.dispose()
+
+
+@pytest.mark.skipif(not os.environ.get("XEER_TEST_PG_URL"),
+                    reason="XEER_TEST_PG_URL non défini (base PostgreSQL jetable)")
+def test_postgresql_0004_bibliotheque():
+    """0004 : tables et colonnes nouvelles ; downgrade sans perte d'historique."""
+    from sqlalchemy import create_engine, inspect, text
+
+    url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+    new_tables = {"legal_files", "legal_ingestion_jobs", "legal_amendments"}
+    try:
+        migrate.upgrade("head", url=url)
+        insp = inspect(engine)
+        assert new_tables <= set(insp.get_table_names())
+        assert {"injection_flags", "injection_reviewed_by", "injection_reviewed_at"} <= {
+            c["name"] for c in insp.get_columns("legal_articles")}
+        with engine.begin() as conn:
+            doc = conn.execute(text("INSERT INTO legal_documents (document_id, title, "
+                                    "document_type) VALUES ('d', 'Doc', 'code') RETURNING id")
+                               ).scalar()
+            # Action nouvelle (0004) acceptée…
+            conn.execute(text("INSERT INTO document_validations (document_id, action, actor) "
+                              "VALUES (:d, 'amend', 'a@b.c')"), {"d": doc})
+            conn.execute(text("INSERT INTO legal_ingestion_jobs (document_id, original_filename, "
+                              "checksum, file_size, created_by) VALUES ('d', 'f.pdf', 'c', 1, "
+                              "'a@b.c')"))
+            assert conn.execute(text("SELECT status FROM legal_ingestion_jobs")).scalar() == "queued"
+        with pytest.raises(Exception), engine.begin() as conn:
+            conn.execute(text("INSERT INTO document_validations (document_id, action, actor) "
+                              "VALUES (:d, 'inconnue', 'a@b.c')"), {"d": doc})
+
+        migrate.downgrade("0003_law_corpus", url=url)
+        engine.dispose()
+        insp = inspect(engine)
+        assert not new_tables & set(insp.get_table_names())
+        assert "injection_flags" not in {c["name"] for c in insp.get_columns("legal_articles")}
+        with engine.begin() as conn:
+            # …et conservée après le downgrade (CHECK remis en NOT VALID).
+            assert conn.execute(text("SELECT count(*) FROM document_validations "
+                                     "WHERE action = 'amend'")).scalar() == 1
+        with pytest.raises(Exception), engine.begin() as conn:
+            conn.execute(text("INSERT INTO document_validations (document_id, action, actor) "
+                              "VALUES (:d, 'amend', 'a@b.c')"), {"d": doc})
+        migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
+    finally:
+        engine.dispose()
+
