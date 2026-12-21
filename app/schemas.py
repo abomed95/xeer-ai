@@ -1,4 +1,6 @@
 """Schémas Pydantic de l'API."""
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -49,6 +51,10 @@ class AskRequest(BaseModel):
     question: str = Field(max_length=2000)
     top_k: int = Field(default=5, ge=1, le=10)
     conversation_id: str | None = Field(default=None, max_length=64)
+    # Moteur visé, toujours explicite. Absent : « xeer », le contrat historique
+    # de /api/chat/ask (PWA et APK Android). Une valeur inconnue est refusée
+    # (422), jamais remplacée en silence par un autre moteur.
+    engine: Literal["xeer", "law", "comparison"] | None = None
 
 
 class SourceItem(BaseModel):
@@ -68,6 +74,7 @@ class AskResponse(BaseModel):
     answer: str
     sources: list[SourceItem]
     questions_remaining: int | None = None
+    engine: str = "xeer"
 
 
 class FeedbackRequest(BaseModel):

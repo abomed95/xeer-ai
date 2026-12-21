@@ -5,14 +5,14 @@ from uuid import uuid4
 from app.database import get_db, utcnow
 
 
-def create_conversation(user_id: int, title: str) -> str:
+def create_conversation(user_id: int, title: str, engine: str = "xeer") -> str:
     conv_id = str(uuid4())
     now = utcnow()
     with get_db() as db:
         db.execute(
-            "INSERT INTO conversations (id, user_id, title, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (conv_id, user_id, title[:80], now, now),
+            "INSERT INTO conversations (id, user_id, title, engine, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (conv_id, user_id, title[:80], engine, now, now),
         )
     return conv_id
 
@@ -29,7 +29,7 @@ def get_conversation(conv_id: str, user_id: int) -> dict | None:
 def list_conversations(user_id: int, limit: int = 50) -> list[dict]:
     with get_db() as db:
         rows = db.execute(
-            "SELECT c.id, c.title, c.created_at, c.updated_at, "
+            "SELECT c.id, c.title, c.engine, c.created_at, c.updated_at, "
             "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count "
             "FROM conversations c WHERE c.user_id = ? "
             "ORDER BY c.updated_at DESC LIMIT ?",
