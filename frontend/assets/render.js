@@ -248,8 +248,51 @@
     </div>`;
   }
 
+  /* ---------- Projet généré (phase 8) ----------
+     Aperçu d'un projet : marquage « Projet à valider par un avocat » en tête,
+     faits de l'utilisateur affichés comme NON vérifiés, sections du serveur
+     (références lisibles déjà résolues), mention finale. Tout est échappé. */
+  function draftBody(text) {
+    const lines = String(text || "").split("\n");
+    let html = "", list = false;
+    const inline = (t) => escapeHtml(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    for (const raw of lines) {
+      const line = raw.trim();
+      const m = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+      if (m) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(m[1])}</li>`; continue; }
+      if (list) { html += "</ul>"; list = false; }
+      if (line) html += `<p>${inline(line)}</p>`;
+    }
+    return html + (list ? "</ul>" : "");
+  }
+
+  function renderDraft(draft) {
+    const c = (draft && draft.content) || {};
+    const head = [];
+    if (c.doc_type === "courrier") {
+      head.push(["Expéditeur", c.sender || "[à compléter]"], ["Destinataire", c.recipient || "[à compléter]"]);
+    }
+    head.push(["Objet (formulé par l'utilisateur)", c.subject || ""]);
+    const sections = (c.sections || []).map((s, i) => {
+      let body = draftBody(s.body);
+      if (c.doc_type === "courrier" && i === 1) {
+        body = `<p>Madame, Monsieur,</p>${body}<p>Nous vous prions d'agréer, Madame, Monsieur, l'expression de nos salutations distinguées.</p><p>[signature à compléter]</p>`;
+      }
+      return `<h3>${i + 1}. ${escapeHtml(s.title)}</h3>${body}`;
+    }).join("");
+    return `<article class="draft">
+      <div class="draft-mark" role="note">${escapeHtml((c.mark || "Projet à valider par un avocat").toUpperCase())}</div>
+      <h2>${escapeHtml(c.title || "Projet")}</h2>
+      <dl class="draft-head">${head.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>
+      ${c.facts ? `<h3>Faits communiqués par l'utilisateur (non vérifiés)</h3><p class="draft-facts">${escapeHtml(c.facts).replace(/\n/g, "<br>")}</p>` : ""}
+      ${sections}
+      ${(c.status_notes || []).length ? `<h3>Statuts des textes à vérifier</h3><ul>${c.status_notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>` : ""}
+      <p class="disclaimer">${escapeHtml(c.notice || "Outil d'aide à la recherche. Ne constitue pas un avis juridique.")}</p>
+    </article>`;
+  }
+
   const api = { escapeHtml, linkRefs, renderAnswer, renderComparison, sourceFields,
-    sourceTitle, plainText, fmtDate, renderContractAnalysis, STATUS_LABELS, ENGINE_LABELS };
+    sourceTitle, plainText, fmtDate, renderContractAnalysis, renderDraft, STATUS_LABELS, ENGINE_LABELS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.XeerRender = api;
 })(typeof window !== "undefined" ? window : globalThis);

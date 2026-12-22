@@ -148,6 +148,20 @@ def build_user_prompt(question: str, refs: list[SourceRef]) -> str:
             f"</passages>\n\nRéponds en respectant le format et les règles de citation.")
 
 
+def refs_for(passages: list[Passage]) -> list[SourceRef]:
+    """Identifiants courts P1, P2… des passages récupérés (moteur Droit, rédaction)."""
+    return [SourceRef(marker=f"P{i}", passage_id=p.id,
+                      document_title=p.metadata["document_title"],
+                      article_label=p.metadata["article_label"] or p.source_ref,
+                      article_number=p.metadata["article_number"],
+                      page=int(p.metadata["page"]) if p.metadata["page"] else None,
+                      text=p.text, legal_status=p.metadata["legal_status"],
+                      amended_by=p.metadata.get("amended_by") or "",
+                      chunk_index=p.metadata["chunk_index"],
+                      chunk_count=p.metadata["chunk_count"])
+            for i, p in enumerate(passages, start=1)]
+
+
 def _iso(value) -> str | None:
     return value.isoformat() if hasattr(value, "isoformat") else (str(value) if value else None)
 
@@ -289,16 +303,7 @@ class LawEngine(Engine):
             return EngineAnswer(text=f"{NO_BASIS[lang]}\n\n{DISCLAIMER[lang]}", citations=[],
                                 engine=self.name, warnings=["no_basis"])
 
-        refs = [SourceRef(marker=f"P{i}", passage_id=p.id,
-                          document_title=p.metadata["document_title"],
-                          article_label=p.metadata["article_label"] or p.source_ref,
-                          article_number=p.metadata["article_number"],
-                          page=int(p.metadata["page"]) if p.metadata["page"] else None,
-                          text=p.text, legal_status=p.metadata["legal_status"],
-                          amended_by=p.metadata.get("amended_by") or "",
-                          chunk_index=p.metadata["chunk_index"],
-                          chunk_count=p.metadata["chunk_count"])
-                for i, p in enumerate(passages, start=1)]
+        refs = refs_for(passages)
         by_marker = {r.marker: r for r in refs}
 
         messages = [{"role": "system", "content": build_system_prompt(

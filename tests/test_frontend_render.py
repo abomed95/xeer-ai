@@ -164,3 +164,24 @@ def test_rendu_analyse_de_contrat():
     assert "Aucun élément vérifié." in html   # obligations vides : rien d'inventé
     org = (FRONTEND / "org.html").read_text(encoding="utf-8")
     assert "/api/org/analyses/" in org and "renderContractAnalysis" in org
+
+
+def test_rendu_projet_genere():
+    """Phase 8 : marquage en tête, faits « non vérifiés » échappés, formules du courrier."""
+    draft = {"content": {
+        "doc_type": "courrier", "title": "Projet de courrier — Congé <fictif>",
+        "subject": "Congé annuel", "facts": "Ligne 1\n<img src=x onerror=alert(1)>",
+        "recipient": "Société Beta", "sender": "",
+        "sections": [{"title": "Objet", "body": "Demande de congé [Code fictif, Article 2]."},
+                     {"title": "Corps du courrier", "body": "- point **un**\n- point deux"}],
+        "status_notes": ["Code fictif, Article 2 : statut à vérifier."],
+        "mark": "Projet à valider par un avocat", "notice": "Outil d'aide à la recherche."}}
+    html = _js(f"R.renderDraft({json.dumps(draft)})")
+    assert html.index("PROJET À VALIDER PAR UN AVOCAT") < html.index("<h2>")
+    assert "Congé &lt;fictif&gt;" in html and "&lt;img src=x" in html and "<img" not in html
+    assert "<dt>Expéditeur</dt><dd>[à compléter]</dd>" in html
+    assert "Madame, Monsieur," in html and "[signature à compléter]" in html
+    assert "<li>point <strong>un</strong></li>" in html
+    assert "Faits communiqués par l'utilisateur (non vérifiés)" in html
+    org = (FRONTEND / "org.html").read_text(encoding="utf-8")
+    assert "/api/org/drafts" in org and "renderDraft" in org

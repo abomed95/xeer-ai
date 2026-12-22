@@ -52,6 +52,20 @@
     .ca-found { border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 12px 8px; }
     .ca-suggestions { border: 1px dashed var(--gold); border-radius: var(--radius); padding: 4px 12px 8px; margin-top: 12px; }
     .ca-limits ul { padding-left: 18px; font-size: 0.86rem; color: var(--muted); }
+    /* Projets générés (phase 8) */
+    .draft-form { display: grid; gap: 8px; margin-bottom: 14px; }
+    .draft-form [hidden], .draft-form[hidden] { display: none !important; }
+    .draft-form textarea { min-height: 70px; resize: vertical; }
+    .draft-mark { border: 2px solid #9B1C1C; color: #9B1C1C; font-weight: 700; text-align: center;
+      padding: 6px; border-radius: var(--radius); letter-spacing: 0.04em; font-size: 0.86rem; }
+    [data-theme="dark"] .draft-mark { border-color: #F19999; color: #F19999; }
+    .draft h2 { font-size: 1.1rem; margin: 12px 0 6px; }
+    .draft h3 { font-size: 0.98rem; margin: 16px 0 4px; }
+    .draft-head { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; font-size: 0.9rem; }
+    .draft-head dt { font-weight: 600; }
+    .draft-head dd { margin: 0; overflow-wrap: anywhere; }
+    .draft-facts { border-left: 3px dashed var(--gold); padding-left: 10px; color: var(--muted); }
+    .draft p, .draft li { overflow-wrap: anywhere; }
     .disclaimer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--line); padding-top: 8px; }
   </style>
 </head>
@@ -92,6 +106,37 @@
       <div id="analysis-body"></div>
     </section>
 
+    <section class="panel" id="panel-drafts" hidden>
+      <p class="muted">Rédigez un projet de note, de consultation ou de courrier à partir des textes du
+        corpus Droit de Djibouti. Chaque affirmation renvoie à un texte ; le projet est toujours marqué
+        « Projet à valider par un avocat ». Une rédaction compte pour 1 à 2 questions.</p>
+      <form class="draft-form" id="draft-form" hidden>
+        <select class="input" id="draft-type" aria-label="Type de document">
+          <option value="note">Note de recherche juridique</option>
+          <option value="consultation">Projet de consultation juridique</option>
+          <option value="courrier">Projet de courrier</option>
+        </select>
+        <textarea class="input" id="draft-subject" maxlength="1500" required
+          placeholder="Objet ou question juridique (ex. : durée du préavis en cas de démission)"></textarea>
+        <textarea class="input" id="draft-facts" maxlength="4000"
+          placeholder="Faits utiles (facultatif ; ils seront repris tels quels comme « non vérifiés »)"></textarea>
+        <div class="row" id="draft-letter" hidden>
+          <input class="input" id="draft-sender" maxlength="300" placeholder="Expéditeur (facultatif)" />
+          <input class="input" id="draft-recipient" maxlength="300" placeholder="Destinataire (facultatif)" />
+        </div>
+        <label class="muted" id="draft-org-label" hidden><input type="checkbox" id="draft-org" />
+          Inclure les documents de mon organisation (présentés comme documents internes, jamais comme loi)</label>
+        <div class="row"><button class="btn btn-primary btn-sm" id="btn-draft" type="submit">Rédiger le projet</button>
+          <span class="muted" id="draft-status"></span></div>
+      </form>
+      <div class="row">
+        <select class="input" id="draft-history" style="flex:1 1 260px" hidden aria-label="Projets enregistrés"></select>
+        <button class="btn btn-sm" id="btn-draft-docx" type="button" hidden>Télécharger (DOCX)</button>
+        <button class="btn btn-sm" id="btn-draft-pdf" type="button" hidden>Télécharger (PDF)</button>
+      </div>
+      <div id="draft-body"></div>
+    </section>
+
     <section class="panel" id="panel-members" hidden>
       <div class="scroll"><table><thead><tr><th>Membre</th><th>Rôle</th><th class="hide-sm">Depuis</th><th></th></tr></thead>
         <tbody id="members"></tbody></table></div>
@@ -129,7 +174,8 @@
     role_change: "Changement de rôle", member_added: "Membre ajouté", member_removed: "Membre retiré",
     invitation_created: "Invitation créée", invitation_revoked: "Invitation révoquée",
     invitation_accepted: "Invitation acceptée", organization_created: "Organisation créée",
-    organization_updated: "Organisation modifiée" };
+    organization_updated: "Organisation modifiée", contract_analysis: "Analyse de contrat",
+    document_generation: "Rédaction d'un projet" };
   let info = null;
   const can = (p) => (info?.permissions || []).includes(p);
   const fmt = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
@@ -143,6 +189,7 @@
   function tabs() {
     const list = [];
     if (can("org.documents.list") && info.org_documents_available) list.push(["documents", "Documents"]);
+    if (can("drafting.view") && info.organization.features.document_generation) list.push(["drafts", "Rédaction"]);
     if (can("org.members.list")) list.push(["members", "Membres"]);
     if (can("org.invitations.manage")) list.push(["invitations", "Invitations"]);
     if (can("org.audit.view")) list.push(["audit", "Journal d'audit"]);
@@ -162,7 +209,7 @@
   function show(id) {
     document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
     document.querySelectorAll(".panel").forEach((p) => { p.hidden = p.id !== `panel-${id}`; });
-    ({ documents: loadDocs, members: loadMembers, invitations: loadInvitations, audit: loadAudit })[id]();
+    ({ documents: loadDocs, drafts: loadDrafts, members: loadMembers, invitations: loadInvitations, audit: loadAudit })[id]();
   }
 
   async function loadDocs() {
@@ -270,6 +317,70 @@
       ${XeerRender.renderContractAnalysis(currentAnalysis)}
       <${"script"}>window.onload = () => setTimeout(() => window.print(), 300);</${"script"}></body></html>`);
     win.document.close();
+  });
+
+  /* ---------- Rédaction (phase 8) ---------- */
+  let currentDraft = null;
+
+  async function loadDrafts(selectId) {
+    $("draft-form").hidden = !can("drafting.generate");
+    $("draft-org-label").hidden = !(can("org.documents.search") && info.org_documents_available);
+    const list = await XeerAPI.request("/api/org/drafts").catch((e) => { alertMsg(e.message); return []; });
+    const sel = $("draft-history");
+    sel.hidden = !list.length;
+    sel.innerHTML = list.map((d) => `<option value="${d.id}">${esc(fmt(d.created_at))} — ${esc(d.title)}</option>`).join("");
+    if (!list.length) {
+      $("draft-body").innerHTML = `<p class="muted">Aucun projet pour l'instant.</p>`;
+      $("btn-draft-docx").hidden = $("btn-draft-pdf").hidden = true;
+      return;
+    }
+    const id = selectId || list[0].id;
+    sel.value = String(id);
+    showDraft(id);
+  }
+
+  async function showDraft(id) {
+    try {
+      currentDraft = await XeerAPI.request(`/api/org/drafts/${id}`);
+      $("draft-body").innerHTML = XeerRender.renderDraft(currentDraft);
+      $("btn-draft-docx").hidden = $("btn-draft-pdf").hidden = false;
+    } catch (e) { alertMsg(e.message); }
+  }
+
+  async function exportDraft(format) {
+    if (!currentDraft) return;
+    const resp = await fetch(`/api/org/drafts/${currentDraft.id}/export?format=${format}`,
+      { headers: { Authorization: `Bearer ${XeerAPI.getToken()}` } });
+    if (!resp.ok) return alertMsg(`Export impossible (${resp.status}).`);
+    const name = (resp.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/);
+    const url = URL.createObjectURL(await resp.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = name ? name[1] : `projet.${format}`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  $("draft-type").addEventListener("change", (e) => { $("draft-letter").hidden = e.target.value !== "courrier"; });
+  $("draft-history").addEventListener("change", (e) => showDraft(e.target.value));
+  $("btn-draft-docx").addEventListener("click", () => exportDraft("docx"));
+  $("btn-draft-pdf").addEventListener("click", () => exportDraft("pdf"));
+  $("draft-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const subject = $("draft-subject").value.trim();
+    if (subject.length < 10) return alertMsg("Précisez l'objet (10 caractères au moins).");
+    const btn = $("btn-draft");
+    btn.disabled = true;
+    $("draft-status").textContent = "Rédaction en cours… (jusqu'à une minute)";
+    try {
+      const type = $("draft-type").value;
+      const draft = await XeerAPI.request("/api/org/drafts", { method: "POST", body: {
+        doc_type: type, subject, facts: $("draft-facts").value.trim(),
+        sender: type === "courrier" ? $("draft-sender").value.trim() : "",
+        recipient: type === "courrier" ? $("draft-recipient").value.trim() : "",
+        include_org_documents: $("draft-org").checked } });
+      $("alert").className = "alert";
+      await loadDrafts(draft.id);
+    } catch (err) { alertMsg(err.message); }
+    finally { btn.disabled = false; $("draft-status").textContent = ""; }
   });
 
   async function loadMembers() {

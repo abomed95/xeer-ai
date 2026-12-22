@@ -31,3 +31,7 @@ pillow==12.3.0
 # Espace organisations (phase 6) : chiffrement au repos des documents privés
 # (AES-256-GCM, HKDF). Aucune brique de chiffrement symétrique n'existait.
 cryptography==50.0.1
+# Génération documentaire (phase 8) : export DOCX (python-docx, MIT) et PDF
+# (reportlab, BSD). Aucune brique d'écriture DOCX/PDF n'existait (pypdfium2 lit).
+python-docx==1.2.0
+reportlab==5.1.3

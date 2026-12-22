@@ -118,6 +118,11 @@ LLM_FALLBACK_CONTRACTS = os.getenv("LLM_FALLBACK_CONTRACTS", "").strip()
 # Découpage : sections de texte envoyées au LLM (une requête chacune), au plus N.
 CONTRACT_SECTION_CHARS = int(os.getenv("CONTRACT_SECTION_CHARS", "12000"))
 CONTRACT_MAX_SECTIONS = int(os.getenv("CONTRACT_MAX_SECTIONS", "8"))
+# Génération documentaire (phase 8) : faits fournis par le client => même règle
+# que les contrats (Qwen auto-hébergé, aucun secours par défaut).
+LLM_PROVIDER_DRAFTING = os.getenv("LLM_PROVIDER_DRAFTING", "vllm").strip()
+LLM_FALLBACK_DRAFTING = os.getenv("LLM_FALLBACK_DRAFTING", "").strip()
+DRAFTING_TOP_K = int(os.getenv("DRAFTING_TOP_K", "8"))
 
 # Serveur vLLM (compatible OpenAI). VLLM_BASE_URL se termine par /v1.
 VLLM_BASE_URL = os.getenv("VLLM_BASE_URL", "").strip()
@@ -222,13 +227,15 @@ ORG_PLANS = {
     "organization": {
         "name": "Organisation",
         "features": {"law_engine": True, "comparison": True, "org_documents": True,
-                     "audit_logs": True, "contract_analysis": True},
+                     "audit_logs": True, "contract_analysis": True,
+                     "document_generation": True},
         "monthly_quota": None,
     },
     "organization_research": {
         "name": "Organisation — recherche",
         "features": {"law_engine": True, "comparison": True, "org_documents": False,
-                     "audit_logs": True, "contract_analysis": False},
+                     "audit_logs": True, "contract_analysis": False,
+                     "document_generation": False},
         "monthly_quota": None,
     },
 }
