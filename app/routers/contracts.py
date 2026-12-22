@@ -8,7 +8,6 @@ Consulter (tous les rôles, read_only compris) ne consomme rien.
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
-from app import config
 from app.contracts import service
 from app.contracts.analysis import ContractAnalysisError
 from app.llm.provider import LLMError
@@ -16,49 +15,14 @@ from app.orgs import documents as org_documents
 from app.permissions import OrgContext, require
 from app.ratelimit import _client_ip as client_ip
 from app.ratelimit import rate_limit_user
-from app.services import audit
-from app.services.accounts import (
-    effective_plan,
-    log_question,
-    questions_used_this_month,
-    questions_used_today,
-    quota_for,
-    release_question,
-    set_question_weight,
-)
+from app.services import audit, org_quota
+from app.services.accounts import release_question, set_question_weight
 
 router = APIRouter(prefix="/api/org", tags=["analyse de contrats"])
 
 
 def _err(exc: Exception) -> HTTPException:
     return HTTPException(status_code=getattr(exc, "status", 400), detail=str(exc))
-
-
-def _reserve(ctx: OrgContext, document_id: int, weight: int) -> int:
-    """Même règles que chat_flow : quota individuel, quota partagé, plafond quotidien."""
-    user, member = ctx.user, ctx.membership
-    quota = quota_for(user)
-    if member is not None and effective_plan(user) != "organization":
-        quota = None   # compte couvert par l'organisation (voir chat_flow)
-    reservation = log_question(user["id"], f"[analyse de contrat] document {document_id}", weight)
-    if quota is not None and questions_used_this_month(user["id"]) > quota:
-        release_question(reservation)
-        raise HTTPException(status_code=402, detail=(
-            f"L'analyse de ce contrat compte pour {weight} question(s) et votre quota "
-            f"({quota} questions/mois) ne le permet plus."))
-    if member is not None and member.monthly_quota is not None:
-        from app.orgs.service import org_questions_used_this_month
-
-        if org_questions_used_this_month(member.organization_id) > member.monthly_quota:
-            release_question(reservation)
-            raise HTTPException(status_code=402, detail=(
-                f"L'analyse de ce contrat compte pour {weight} question(s) : quota mensuel de "
-                f"votre organisation ({member.monthly_quota}) insuffisant."))
-    if questions_used_today(user["id"]) > config.DAILY_QUESTION_CAP:
-        release_question(reservation)
-        raise HTTPException(status_code=429, detail=(
-            f"Limite quotidienne atteinte ({config.DAILY_QUESTION_CAP} questions par jour)."))
-    return reservation
 
 
 @router.post("/documents/{document_id}/analyses", status_code=201,
@@ -70,7 +34,8 @@ async def run_analysis(document_id: int, request: Request,
                                          document_id)
     except (ContractAnalysisError, org_documents.OrgDocumentError) as exc:
         raise _err(exc) from exc
-    reservation = _reserve(ctx, document_id, weight)
+    reservation = org_quota.reserve(ctx, f"[analyse de contrat] document {document_id}",
+                                    weight, "L'analyse de ce contrat")
     try:
         analysis = await run_in_threadpool(service.run, ctx.organization_id, document_id,
                                            actor=ctx.user["email"])

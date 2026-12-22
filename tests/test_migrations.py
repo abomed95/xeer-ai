@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0007_contract_analyses"
+HEAD = "0008_generated_documents"
 
 
 def _tables(db_path):
@@ -395,6 +395,53 @@ def test_postgresql_0007_analyses_de_contrats():
         engine.dispose()
         tables = set(inspect(engine).get_table_names())
         assert "contract_analyses" not in tables and "org_documents" in tables
+        assert "generated_documents" not in tables
+        migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.skipif(not os.environ.get("XEER_TEST_PG_URL"),
+                    reason="XEER_TEST_PG_URL non défini (base PostgreSQL jetable)")
+def test_postgresql_0008_projets_generes():
+    """0008 : generated_documents sous RLS forcée ; downgrade vers 0007 sans autre effet."""
+    from sqlalchemy import create_engine, inspect, text
+
+    url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+    try:
+        migrate.upgrade("head", url=url)
+        with engine.begin() as conn:
+            assert conn.execute(text(
+                "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+                "WHERE relname = 'generated_documents'")).scalar() is True
+            org = conn.execute(text("INSERT INTO organizations (name, slug, created_at) "
+                                    "VALUES ('A', 'a', 'x') RETURNING id")).scalar()
+            conn.execute(text("SELECT set_config('app.current_org', :o, true)"), {"o": str(org)})
+            conn.execute(text(
+                "INSERT INTO generated_documents (organization_id, doc_type, title, content, "
+                "created_by) VALUES (:o, 'note', 't', '{}'::jsonb, 'x')"), {"o": org})
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT count(*) FROM generated_documents")).scalar() == 0
+            bad = conn.begin_nested()
+            try:
+                conn.execute(text("SELECT set_config('app.current_org', :o, true)"),
+                             {"o": str(org)})
+                conn.execute(text(
+                    "INSERT INTO generated_documents (organization_id, doc_type, title, content, "
+                    "created_by) VALUES (:o, 'memo', 't', '{}'::jsonb, 'x')"), {"o": org})
+                raise AssertionError("type de document hors liste accepté")
+            except Exception as exc:  # noqa: BLE001
+                bad.rollback()
+                assert "check" in str(exc).lower()
+        migrate.downgrade("0007_contract_analyses", url=url)
+        engine.dispose()
+        tables = set(inspect(engine).get_table_names())
+        assert "generated_documents" not in tables and "contract_analyses" in tables
         migrate.upgrade("head", url=url)
         assert migrate.current_revision(url) == HEAD
     finally:

@@ -123,7 +123,8 @@ class TestOffres:
         for code, plan in config.ORG_PLANS.items():
             assert "price_usd" not in plan and "price" not in plan, code
             assert set(plan["features"]) == {"law_engine", "comparison", "org_documents",
-                                             "audit_logs", "contract_analysis"}
+                                             "audit_logs", "contract_analysis",
+                                             "document_generation"}
 
     def test_route_des_tarifs_inchangee(self, client):
         plans = client.get("/api/billing/plans").json()

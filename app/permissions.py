@@ -51,6 +51,9 @@ ORG_PERMISSIONS: dict[str, frozenset[str]] = {
     # Analyse de contrats (phase 7) : lancer consomme du quota ; consulter non.
     "contracts.analyze": frozenset({"org_admin", "legal_editor", "member"}),
     "contracts.view": frozenset(ORG_ROLES),
+    # Génération documentaire (phase 8).
+    "drafting.generate": frozenset({"org_admin", "legal_editor", "member"}),
+    "drafting.view": frozenset(ORG_ROLES),
 }
 # Fonctionnalité de l'offre requise par une action (config.ORG_PLANS).
 ACTION_FEATURES = {
@@ -62,6 +65,8 @@ ACTION_FEATURES = {
     "org.audit.view": "audit_logs",
     "contracts.analyze": "contract_analysis",
     "contracts.view": "contract_analysis",
+    "drafting.generate": "document_generation",
+    "drafting.view": "document_generation",
 }
 
 

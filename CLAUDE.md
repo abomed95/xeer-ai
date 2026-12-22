@@ -57,6 +57,13 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   = texte sous RLS, enregistrement), routes `app/routers/contracts.py`, table `contract_analyses`
   (migration 0007, RLS forcée). LLM `registry.get_provider("contracts")` : vLLM, sans secours par
   défaut. Drapeau d'offre `contract_analysis`. Détails : `docs/CONTRACTS.md`.
+- Génération documentaire (phase 8) : `app/drafting/` (generator = note/consultation/courrier sur
+  le moteur Droit, même validateur de citations, refus sans source ; export = DOCX python-docx et
+  PDF reportlab, marquage « Projet à valider par un avocat » sur chaque page), routes
+  `app/routers/drafting.py` (`/api/org/drafts`), table `generated_documents` (migration 0008, RLS
+  forcée). LLM `registry.get_provider("drafting")` : vLLM, sans secours par défaut. Drapeau d'offre
+  `document_generation`. Quota d'organisation partagé : `app/services/org_quota.py`.
+  Détails : `docs/DRAFTING.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

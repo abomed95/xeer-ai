@@ -48,6 +48,8 @@ def _settings(engine: str) -> tuple[str, str]:
         return config.LLM_PROVIDER_COMPARISON, config.LLM_FALLBACK_COMPARISON
     if engine == "contracts":
         return config.LLM_PROVIDER_CONTRACTS, config.LLM_FALLBACK_CONTRACTS
+    if engine == "drafting":
+        return config.LLM_PROVIDER_DRAFTING, config.LLM_FALLBACK_DRAFTING
     raise LLMError(f"Moteur inconnu pour la couche LLM : « {engine} ».")
 
 
