@@ -34,6 +34,8 @@ class DraftIn(BaseModel):
     recipient: str = Field(default="", max_length=300)
     sender: str = Field(default="", max_length=300)
     include_org_documents: bool = False
+    template: str | None = Field(default=None, max_length=60)   # modèle de l'espace (phase 9)
+    workspace_filter: bool = True
 
 
 def _err(exc: Exception) -> HTTPException:
@@ -64,7 +66,9 @@ async def create_draft(payload: DraftIn, request: Request,
     req = DraftRequest(doc_type=payload.doc_type, subject=payload.subject, facts=payload.facts,
                        recipient=payload.recipient, sender=payload.sender,
                        organization_id=ctx.organization_id,
-                       include_org_documents=payload.include_org_documents)
+                       include_org_documents=payload.include_org_documents,
+                       workspace=ctx.membership.workspace if ctx.membership else "general",
+                       template=payload.template, workspace_filter=payload.workspace_filter)
     reservation = org_quota.reserve(ctx, f"[rédaction] {DOC_TYPES[payload.doc_type]['label']}",
                                     RESERVED_CALLS, "La rédaction d'un projet")
     from app.llm import registry
@@ -91,7 +95,8 @@ async def create_draft(payload: DraftIn, request: Request,
     # Ni l'objet ni les faits dans le journal : seulement le type et l'identifiant.
     audit.record("document_generation", user=ctx.user, organization_id=ctx.organization_id,
                  target_type="generated_document", target_id=draft["id"],
-                 details={"doc_type": payload.doc_type, "llm_calls": calls,
+                 details={"doc_type": payload.doc_type, "template": payload.template,
+                          "llm_calls": calls,
                           "warnings": content["warnings"],
                           "include_org_documents": payload.include_org_documents},
                  ip=client_ip(request))

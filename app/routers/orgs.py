@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, EmailStr, Field
 
-from app import config, permissions
+from app import config, permissions, workspaces
 from app.deps import get_current_user
 from app.orgs import documents as org_documents
 from app.orgs import service
@@ -51,7 +51,8 @@ def my_organization(user: dict = Depends(get_current_user)):
                          "plan_name": (config.ORG_PLANS.get(m.plan_code) or {}).get("name"),
                          "status": m.status, "monthly_quota": m.monthly_quota,
                          "questions_used": org_questions_used_this_month(m.organization_id),
-                         "features": m.features},
+                         "features": m.features,
+                         "workspace": workspaces.public(m.workspace)},
         "role": m.role,
         "super_admin": permissions.is_super_admin(user),
         "permissions": permissions.permissions_of(user),
@@ -297,6 +298,11 @@ class OrgUpdate(BaseModel):
     monthly_quota: int | None = Field(default=None, ge=1, le=10_000_000)
     clear_quota: bool = False
     status: str | None = Field(default=None, max_length=20)
+    workspace: str | None = Field(default=None, max_length=40)
+
+
+class WorkspaceIn(BaseModel):
+    workspace: str = Field(max_length=40)
 
 
 class MemberAdd(BaseModel):
@@ -306,6 +312,29 @@ class MemberAdd(BaseModel):
 
 def super_admin(user: dict = Depends(get_current_user)) -> dict:
     return permissions.require_super_admin_user(user)
+
+
+# --------------------------------------------------------------------------
+# Espaces (préréglages, phase 9)
+# --------------------------------------------------------------------------
+@router.get("/workspaces")
+def list_workspaces(_: dict = Depends(get_current_user)):
+    """Catalogue des espaces (libellés, domaines, modèles) : aucun texte de prompt."""
+    return workspaces.catalog()
+
+
+@router.put("/org/workspace")
+def set_workspace(payload: WorkspaceIn, request: Request,
+                  ctx: OrgContext = Depends(require("org.workspace.manage"))):
+    before = ctx.membership.workspace if ctx.membership else None
+    try:
+        service.update_organization(ctx.organization_id, workspace=payload.workspace)
+    except service.OrgError as exc:
+        raise _err(exc) from exc
+    audit.record("workspace_change", user=ctx.user, organization_id=ctx.organization_id,
+                 target_type="organization", target_id=ctx.organization_id,
+                 details={"from": before, "to": payload.workspace}, ip=client_ip(request))
+    return workspaces.public(payload.workspace)
 
 
 @router.get("/admin/org-plans")
@@ -345,7 +374,8 @@ def update_org(org_id: int, payload: OrgUpdate, request: Request,
     try:
         org = service.update_organization(org_id, name=payload.name, plan_code=payload.plan_code,
                                           monthly_quota=payload.monthly_quota,
-                                          clear_quota=payload.clear_quota, status=payload.status)
+                                          clear_quota=payload.clear_quota, status=payload.status,
+                                          workspace=payload.workspace)
     except service.OrgError as exc:
         raise _err(exc) from exc
     audit.record("organization_updated", user=user, organization_id=org_id, org_from_user=False,

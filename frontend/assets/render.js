@@ -272,6 +272,7 @@
     if (c.doc_type === "courrier") {
       head.push(["Expéditeur", c.sender || "[à compléter]"], ["Destinataire", c.recipient || "[à compléter]"]);
     }
+    if (c.template) head.push(["Modèle", c.template.label]);
     head.push(["Objet (formulé par l'utilisateur)", c.subject || ""]);
     const sections = (c.sections || []).map((s, i) => {
       let body = draftBody(s.body);

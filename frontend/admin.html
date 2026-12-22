@@ -126,7 +126,7 @@
         </div>
         <div class="table-wrap" style="margin-top:10px;">
           <table class="data" id="orgs-table">
-            <thead><tr><th>Organisation</th><th>Offre</th><th>Quota partagé</th><th>Membres</th><th>Statut</th><th>Ajouter un membre</th></tr></thead>
+            <thead><tr><th>Organisation</th><th>Offre</th><th>Espace</th><th>Quota partagé</th><th>Membres</th><th>Statut</th><th>Ajouter un membre</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -406,15 +406,19 @@
     /* ---------- Espaces organisations (phase 6) ---------- */
     const ORG_ROLES = { org_admin: "Administrateur", legal_editor: "Éditeur juridique", member: "Membre", read_only: "Lecture seule" };
     let orgPlans = {};
+    let workspaceList = [];
     async function loadOrgs() {
       try { orgPlans = await XeerAPI.request("/api/admin/org-plans"); } catch { return; }
       $("org-new-plan").innerHTML = Object.entries(orgPlans).map(([k, p]) => `<option value="${esc(k)}">${esc(p.name)}</option>`).join("");
+      workspaceList = await XeerAPI.request("/api/workspaces").catch(() => []);
       const orgs = await XeerAPI.request("/api/admin/organizations");
       $("orgs-table").querySelector("tbody").innerHTML = orgs.length ? orgs.map(o => `
         <tr>
           <td>${esc(o.name)}<div class="muted">${esc(o.slug)}</div></td>
           <td><select class="input mini" data-oplan="${o.id}">${Object.entries(orgPlans).map(([k, p]) =>
             `<option value="${esc(k)}" ${k === o.plan_code ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></td>
+          <td><select class="input mini" data-ows="${o.id}">${workspaceList.map(w =>
+            `<option value="${esc(w.code)}" ${w.code === (o.workspace || "general") ? "selected" : ""}>${esc(w.label)}</option>`).join("")}</select></td>
           <td><input class="input mini" type="number" min="1" style="width:110px" data-oquota="${o.id}" value="${o.monthly_quota ?? ""}" placeholder="aucun" /></td>
           <td>${esc(o.member_count)}</td>
           <td><select class="input mini" data-ostatus="${o.id}">
@@ -423,11 +427,12 @@
           <td style="white-space:nowrap"><input class="input mini" type="email" placeholder="email" style="width:170px" data-omail="${o.id}" />
             <select class="input mini" data-orole="${o.id}">${Object.entries(ORG_ROLES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
             <button class="btn btn-sm" data-oadd="${o.id}" type="button">Ajouter</button></td>
-        </tr>`).join("") : '<tr><td colspan="6" class="muted">Aucune organisation.</td></tr>';
+        </tr>`).join("") : '<tr><td colspan="7" class="muted">Aucune organisation.</td></tr>';
       const tb = $("orgs-table");
       const patch = (id, body) => XeerAPI.request(`/api/admin/organizations/${id}`, { method: "PATCH", body })
         .catch(e => alert(e.message));
       tb.querySelectorAll("[data-oplan]").forEach(el => el.addEventListener("change", () => patch(el.dataset.oplan, { plan_code: el.value })));
+      tb.querySelectorAll("[data-ows]").forEach(el => el.addEventListener("change", () => patch(el.dataset.ows, { workspace: el.value })));
       tb.querySelectorAll("[data-ostatus]").forEach(el => el.addEventListener("change", () => patch(el.dataset.ostatus, { status: el.value })));
       tb.querySelectorAll("[data-oquota]").forEach(el => el.addEventListener("change", () =>
         patch(el.dataset.oquota, el.value ? { monthly_quota: Number(el.value) } : { clear_quota: true })));

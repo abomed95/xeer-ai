@@ -74,7 +74,8 @@ def list_organizations() -> list[dict]:
 
 def update_organization(org_id: int, *, plan_code: str | None = None,
                         monthly_quota: int | None = None, clear_quota: bool = False,
-                        status: str | None = None, name: str | None = None) -> dict:
+                        status: str | None = None, name: str | None = None,
+                        workspace: str | None = None) -> dict:
     org = get_organization(org_id)
     if org is None:
         raise OrgError("Organisation introuvable.", 404)
@@ -82,14 +83,21 @@ def update_organization(org_id: int, *, plan_code: str | None = None,
         _check_plan(plan_code)
     if status is not None and status not in ("active", "suspended"):
         raise OrgError("Statut inconnu.")
+    if workspace is not None:
+        from app import workspaces
+
+        try:
+            workspaces.check(workspace)
+        except workspaces.WorkspaceError as exc:
+            raise OrgError(str(exc)) from exc
     quota = None if clear_quota else (monthly_quota if monthly_quota is not None
                                       else org["monthly_quota"])
     with get_db() as db:
         db.execute(
-            "UPDATE organizations SET name = ?, plan_code = ?, monthly_quota = ?, status = ? "
-            "WHERE id = ?",
+            "UPDATE organizations SET name = ?, plan_code = ?, monthly_quota = ?, status = ?, "
+            "workspace = ? WHERE id = ?",
             ((name or org["name"]).strip(), plan_code or org["plan_code"], quota,
-             status or org["status"], org_id))
+             status or org["status"], workspace or org.get("workspace") or "general", org_id))
     return get_organization(org_id)
 
 

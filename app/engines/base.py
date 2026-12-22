@@ -57,6 +57,10 @@ class UserContext:
     # seulement). organization_id vient TOUJOURS de l'appartenance lue en base
     # par chat_flow, jamais d'un paramètre client.
     include_org_documents: bool = False
+    # Phase 9 : espace (préréglage) de l'organisation, lu en base par chat_flow ;
+    # workspace_filter = appliquer le filtre de domaines de l'espace (moteur Droit).
+    workspace: str = "general"
+    workspace_filter: bool = True
 
 
 class Engine(ABC):

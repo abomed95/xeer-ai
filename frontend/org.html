@@ -55,6 +55,15 @@
     /* Projets générés (phase 8) */
     .draft-form { display: grid; gap: 8px; margin-bottom: 14px; }
     .draft-form [hidden], .draft-form[hidden] { display: none !important; }
+    /* Espaces (phase 9) */
+    .ws-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+    .ws-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+    .ws-card.current { border: 2px solid var(--navy); }
+    [data-theme="dark"] .ws-card.current { border-color: var(--gold); }
+    .ws-card h3 { font-size: 0.98rem; margin: 0 0 4px; }
+    .ws-card div { font-size: 0.88rem; }
+    .ws-card ul { padding-left: 18px; margin: 4px 0; font-size: 0.86rem; }
+    #ws-edit[hidden] { display: none !important; }
     .draft-form textarea { min-height: 70px; resize: vertical; }
     .draft-mark { border: 2px solid #9B1C1C; color: #9B1C1C; font-weight: 700; text-align: center;
       padding: 6px; border-radius: var(--radius); letter-spacing: 0.04em; font-size: 0.86rem; }
@@ -111,6 +120,7 @@
         corpus Droit de Djibouti. Chaque affirmation renvoie à un texte ; le projet est toujours marqué
         « Projet à valider par un avocat ». Une rédaction compte pour 1 à 2 questions.</p>
       <form class="draft-form" id="draft-form" hidden>
+        <select class="input" id="draft-template" aria-label="Modèle de l'espace" hidden></select>
         <select class="input" id="draft-type" aria-label="Type de document">
           <option value="note">Note de recherche juridique</option>
           <option value="consultation">Projet de consultation juridique</option>
@@ -124,6 +134,8 @@
           <input class="input" id="draft-sender" maxlength="300" placeholder="Expéditeur (facultatif)" />
           <input class="input" id="draft-recipient" maxlength="300" placeholder="Destinataire (facultatif)" />
         </div>
+        <label class="muted" id="draft-ws-label" hidden><input type="checkbox" id="draft-ws" checked />
+          <span id="draft-ws-text">Limiter aux domaines de mon espace</span></label>
         <label class="muted" id="draft-org-label" hidden><input type="checkbox" id="draft-org" />
           Inclure les documents de mon organisation (présentés comme documents internes, jamais comme loi)</label>
         <div class="row"><button class="btn btn-primary btn-sm" id="btn-draft" type="submit">Rédiger le projet</button>
@@ -135,6 +147,17 @@
         <button class="btn btn-sm" id="btn-draft-pdf" type="button" hidden>Télécharger (PDF)</button>
       </div>
       <div id="draft-body"></div>
+    </section>
+
+    <section class="panel" id="panel-workspace" hidden>
+      <p class="muted">L'espace est un préréglage du moteur Droit de Djibouti pour votre organisation :
+        orientation des réponses, filtre de domaines du corpus et modèles de rédaction. Il ne change ni
+        les sources, ni les règles de citation, ni votre offre.</p>
+      <div class="row" id="ws-edit" hidden>
+        <select class="input" id="ws-select" style="flex:0 1 260px" aria-label="Espace de l'organisation"></select>
+        <button class="btn btn-primary btn-sm" id="btn-ws" type="button">Enregistrer</button>
+      </div>
+      <div id="ws-cards" class="ws-cards"></div>
     </section>
 
     <section class="panel" id="panel-members" hidden>
@@ -175,7 +198,7 @@
     invitation_created: "Invitation créée", invitation_revoked: "Invitation révoquée",
     invitation_accepted: "Invitation acceptée", organization_created: "Organisation créée",
     organization_updated: "Organisation modifiée", contract_analysis: "Analyse de contrat",
-    document_generation: "Rédaction d'un projet" };
+    document_generation: "Rédaction d'un projet", workspace_change: "Changement d'espace" };
   let info = null;
   const can = (p) => (info?.permissions || []).includes(p);
   const fmt = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
@@ -190,6 +213,7 @@
     const list = [];
     if (can("org.documents.list") && info.org_documents_available) list.push(["documents", "Documents"]);
     if (can("drafting.view") && info.organization.features.document_generation) list.push(["drafts", "Rédaction"]);
+    list.push(["workspace", "Espace"]);
     if (can("org.members.list")) list.push(["members", "Membres"]);
     if (can("org.invitations.manage")) list.push(["invitations", "Invitations"]);
     if (can("org.audit.view")) list.push(["audit", "Journal d'audit"]);
@@ -209,7 +233,7 @@
   function show(id) {
     document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
     document.querySelectorAll(".panel").forEach((p) => { p.hidden = p.id !== `panel-${id}`; });
-    ({ documents: loadDocs, drafts: loadDrafts, members: loadMembers, invitations: loadInvitations, audit: loadAudit })[id]();
+    ({ documents: loadDocs, drafts: loadDrafts, workspace: loadWorkspace, members: loadMembers, invitations: loadInvitations, audit: loadAudit })[id]();
   }
 
   async function loadDocs() {
@@ -324,6 +348,13 @@
 
   async function loadDrafts(selectId) {
     $("draft-form").hidden = !can("drafting.generate");
+    const ws = info.organization.workspace || { templates: [], domains: [] };
+    const tpl = $("draft-template");
+    tpl.hidden = !ws.templates.length;
+    tpl.innerHTML = `<option value="">Sans modèle</option>` + ws.templates.map((t) =>
+      `<option value="${esc(t.code)}" data-type="${esc(t.doc_type)}">Modèle ${esc(ws.label)} : ${esc(t.label)}</option>`).join("");
+    $("draft-ws-label").hidden = !ws.domains.length;
+    $("draft-ws-text").textContent = `Limiter aux domaines de l'espace ${ws.label} (${ws.domains.join(", ")})`;
     $("draft-org-label").hidden = !(can("org.documents.search") && info.org_documents_available);
     const list = await XeerAPI.request("/api/org/drafts").catch((e) => { alertMsg(e.message); return []; });
     const sel = $("draft-history");
@@ -359,7 +390,15 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
-  $("draft-type").addEventListener("change", (e) => { $("draft-letter").hidden = e.target.value !== "courrier"; });
+  $("draft-type").addEventListener("change", (e) => {
+    $("draft-letter").hidden = e.target.value !== "courrier";
+    const opt = $("draft-template").selectedOptions[0];
+    if (opt && opt.dataset.type && opt.dataset.type !== e.target.value) $("draft-template").value = "";
+  });
+  $("draft-template").addEventListener("change", (e) => {
+    const type = e.target.selectedOptions[0]?.dataset.type;
+    if (type) { $("draft-type").value = type; $("draft-letter").hidden = type !== "courrier"; }
+  });
   $("draft-history").addEventListener("change", (e) => showDraft(e.target.value));
   $("btn-draft-docx").addEventListener("click", () => exportDraft("docx"));
   $("btn-draft-pdf").addEventListener("click", () => exportDraft("pdf"));
@@ -376,11 +415,36 @@
         doc_type: type, subject, facts: $("draft-facts").value.trim(),
         sender: type === "courrier" ? $("draft-sender").value.trim() : "",
         recipient: type === "courrier" ? $("draft-recipient").value.trim() : "",
-        include_org_documents: $("draft-org").checked } });
+        include_org_documents: $("draft-org").checked,
+        template: $("draft-template").value || null,
+        workspace_filter: $("draft-ws").checked } });
       $("alert").className = "alert";
       await loadDrafts(draft.id);
     } catch (err) { alertMsg(err.message); }
     finally { btn.disabled = false; $("draft-status").textContent = ""; }
+  });
+
+  /* ---------- Espace (phase 9) ---------- */
+  async function loadWorkspace() {
+    const catalog = await XeerAPI.request("/api/workspaces").catch((e) => { alertMsg(e.message); return []; });
+    const current = info.organization.workspace?.code || "general";
+    $("ws-edit").hidden = !can("org.workspace.manage");
+    $("ws-select").innerHTML = catalog.map((w) => `<option value="${esc(w.code)}" ${w.code === current ? "selected" : ""}>${esc(w.label)}</option>`).join("");
+    $("ws-cards").innerHTML = catalog.map((w) => `<div class="ws-card ${w.code === current ? "current" : ""}">
+      <h3>${esc(w.label)}${w.code === current ? ' <span class="chip">Espace actuel</span>' : ""}</h3>
+      <div class="muted">${esc(w.description)}</div>
+      <div><b>Domaines :</b> ${w.domains.length ? esc(w.domains.join(", ")) : "tout le corpus"}</div>
+      ${w.templates.length ? `<div><b>Modèles :</b></div><ul>${w.templates.map((t) => `<li>${esc(t.label)}</li>`).join("")}</ul>` : ""}
+    </div>`).join("");
+  }
+
+  $("btn-ws").addEventListener("click", async () => {
+    try {
+      const ws = await XeerAPI.request("/api/org/workspace", { method: "PUT", body: { workspace: $("ws-select").value } });
+      info.organization.workspace = ws;
+      alertMsg(`Espace « ${ws.label} » enregistré.`, "info");
+      loadWorkspace();
+    } catch (e) { alertMsg(e.message); }
   });
 
   async function loadMembers() {
@@ -443,7 +507,7 @@
     if (!info.organization) return alertMsg("Votre compte n'est rattaché à aucune organisation.", "info");
     const o = info.organization;
     $("org-name").textContent = o.name;
-    $("org-meta").textContent = [ROLES[info.role] || info.role, o.plan_name,
+    $("org-meta").textContent = [ROLES[info.role] || info.role, o.plan_name, o.workspace && o.workspace.code !== "general" ? `Espace ${o.workspace.label}` : null,
       o.monthly_quota ? `${o.questions_used}/${o.monthly_quota} questions ce mois-ci` : null,
       o.status === "suspended" ? "organisation suspendue" : null].filter(Boolean).join(" · ");
     if (!info.org_documents_available && info.org_documents_unavailable_reason && can("org.documents.list")) {

@@ -149,7 +149,9 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
             question, history,
             UserContext(user_id=user["id"], top_k=payload.top_k,
                         organization_id=member.organization_id if member else None,
-                        include_org_documents=include_org),
+                        include_org_documents=include_org,
+                        workspace=member.workspace if member else "general",
+                        workspace_filter=payload.workspace_filter),
         )
     except HTTPException:
         release_question(reservation)
