@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0009_organization_workspace"
+HEAD = "0010_regulatory_watch"
 
 
 def _tables(db_path):
@@ -473,3 +473,57 @@ def test_0009_espace_des_organisations(tmp_path):
     with engine.begin() as conn:
         assert conn.execute(text("SELECT name FROM organizations")).scalar() == "Existante"
     engine.dispose()
+
+
+@pytest.mark.skipif(not os.environ.get("XEER_TEST_PG_URL"),
+                    reason="XEER_TEST_PG_URL non défini (base PostgreSQL jetable)")
+def test_postgresql_0010_veille_reglementaire():
+    """0010 : suivis et alertes (dédoublonnage) ; downgrade vers 0009 sans autre effet."""
+    from sqlalchemy import create_engine, inspect, text
+
+    url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+    try:
+        migrate.upgrade("head", url=url)
+        with engine.begin() as conn:
+            user = conn.execute(text(
+                "INSERT INTO users (email, password_hash, created_at) "
+                "VALUES ('u@x.example.com', 'h', 'x') RETURNING id")).scalar()
+            doc = conn.execute(text(
+                "INSERT INTO legal_documents (document_id, title, document_type) "
+                "VALUES ('d', 'D', 'loi') RETURNING id")).scalar()
+            follow = conn.execute(text(
+                "INSERT INTO legal_article_follows (user_id, document_id, article_number) "
+                "VALUES (:u, :d, '2') RETURNING id"), {"u": user, "d": doc}).scalar()
+            insert = text(
+                "INSERT INTO regulatory_alerts (follow_id, user_id, kind, document_id, "
+                "article_number, event_key) VALUES (:f, :u, 'modified', :d, '2', 'publish:1') "
+                "ON CONFLICT (follow_id, event_key) DO NOTHING")
+            params = {"f": follow, "u": user, "d": doc}
+            assert conn.execute(insert, params).rowcount == 1
+            assert conn.execute(insert, params).rowcount == 0      # dédoublonnée
+            doc_follow = text("INSERT INTO legal_article_follows (user_id, document_id, scope) "
+                              "VALUES (:u, :d, 'document')")
+            conn.execute(doc_follow, {"u": user, "d": doc})
+            for sql, word in ((doc_follow, "unique"),
+                              (text("INSERT INTO legal_article_follows (user_id, document_id) "
+                                    "VALUES (:u, :d)"), "check")):
+                bad = conn.begin_nested()
+                try:
+                    conn.execute(sql, {"u": user, "d": doc})
+                    raise AssertionError("suivi invalide accepté")
+                except Exception as exc:  # noqa: BLE001
+                    bad.rollback()
+                    assert word in str(exc).lower()
+        migrate.downgrade("0009_organization_workspace", url=url)
+        engine.dispose()
+        tables = set(inspect(engine).get_table_names())
+        assert not {"legal_article_follows", "regulatory_alerts"} & tables
+        assert {"legal_documents", "legal_amendments", "organizations"} <= tables
+        migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
+    finally:
+        engine.dispose()

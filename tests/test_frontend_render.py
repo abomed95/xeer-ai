@@ -210,3 +210,12 @@ def test_vocabulaire_suppression_et_invitation_admin():
     assert 'id="btn-draft-delete"' in org and 'method: "DELETE"' in org
     admin = (FRONTEND / "admin.html").read_text(encoding="utf-8")
     assert "/invitations`" in admin and "admin_invitation" in admin
+
+
+def test_veille_dans_l_interface():
+    """Phase 10 : bouton Suivre dans la visionneuse, lien Veille, page watch.html échappée."""
+    app = (FRONTEND / "app.html").read_text(encoding="utf-8")
+    assert 'id="btn-follow"' in app and 'id="btn-follow-doc"' in app and 'id="link-watch"' in app
+    assert "/api/watch/status" in app and 'scope }' in app
+    page = (FRONTEND / "watch.html").read_text(encoding="utf-8")
+    assert "Ne constitue pas un avis juridique" in page and "<ins>${esc(t)}</ins>" in page

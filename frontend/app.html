@@ -64,6 +64,7 @@
         <button class="btn btn-ghost btn-sm" id="btn-profile" type="button" aria-label="Mon profil">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </button>
+        <a class="btn btn-ghost btn-sm" href="/watch.html" id="link-watch" style="display:none;"><span class="txt">Veille</span><span class="sr-only">Veille réglementaire</span><span class="watch-badge" id="watch-badge" hidden></span></a>
         <a class="btn btn-ghost btn-sm" href="/org.html" id="link-org" style="display:none;"><span class="txt">Organisation</span><span class="sr-only">Mon organisation</span></a>
         <a class="btn btn-ghost btn-sm" href="/admin.html" id="link-admin" style="display:none;"><span class="txt">Admin</span><span class="sr-only">Administration</span></a>
         <button class="btn btn-ghost btn-sm" id="btn-logout" type="button" aria-label="Déconnexion">
@@ -137,6 +138,11 @@
       <button class="btn btn-ghost btn-sm" id="viewer-close" type="button" aria-label="Fermer">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
+    </div>
+    <div class="viewer-follow" id="viewer-follow" hidden>
+      <button class="btn btn-sm" id="btn-follow" type="button" aria-pressed="false">Suivre cet article</button>
+      <button class="btn btn-sm btn-ghost" id="btn-follow-doc" type="button" aria-pressed="false">Suivre tout le texte</button>
+      <span class="muted" id="follow-note">Alerte si une version publiée ou un acte publié le modifie.</span>
     </div>
     <div class="viewer-nav" id="viewer-nav" style="display:none;">
       <button class="btn btn-sm" id="viewer-prev" type="button">Page précédente</button>
@@ -325,6 +331,7 @@
     $("btn-upgrade").style.display = user.plan === "free" && !orgInfo?.organization ? "" : "none";
     $("link-org").style.display = orgInfo?.organization ? "" : "none";
     $("link-admin").style.display = ["admin", "super_admin"].includes(user.role) ? "" : "none";
+    refreshWatch();
     renderQuotaNote();
     renderExpiryBanner(user);
   }
@@ -825,8 +832,53 @@
     $("viewer-alert").className = "alert info show";
   }
 
+  /* ---------- Veille réglementaire (phase 10) ---------- */
+  let watchAvailable = false;
+  async function refreshWatch() {
+    try {
+      const st = await XeerAPI.request("/api/watch/status");
+      watchAvailable = st.available;
+      $("link-watch").style.display = st.available ? "" : "none";
+      $("watch-badge").hidden = !st.unread;
+      $("watch-badge").textContent = st.unread > 99 ? "99+" : String(st.unread);
+      $("watch-badge").setAttribute("aria-label", `${st.unread} alerte(s) non lue(s)`);
+    } catch { watchAvailable = false; }
+  }
+  async function renderFollow(article) {
+    const box = $("viewer-follow");
+    box.hidden = !watchAvailable;
+    if (box.hidden) return;
+    const buttons = {
+      article: [$("btn-follow"), "follow_id", "Suivre cet article", "Article suivi · ne plus suivre"],
+      document: [$("btn-follow-doc"), "document_follow_id", "Suivre tout le texte", "Texte suivi · ne plus suivre"],
+    };
+    // Un passage sans numéro d'article ne se suit qu'à l'échelle du texte entier.
+    $("btn-follow").hidden = !article.article_number;
+    const refresh = async () => {
+      const st = await XeerAPI.request(`/api/watch/follows/by-article/${article.id}`);
+      for (const [btn, key, off, on] of Object.values(buttons)) {
+        btn.dataset.follow = st[key] || "";
+        btn.setAttribute("aria-pressed", String(!!st[key]));
+        btn.textContent = st[key] ? on : off;
+      }
+    };
+    try { await refresh(); } catch { box.hidden = true; return; }
+    for (const [scope, [btn]] of Object.entries(buttons)) {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          if (btn.dataset.follow) await XeerAPI.request(`/api/watch/follows/${btn.dataset.follow}`, { method: "DELETE" });
+          else await XeerAPI.request("/api/watch/follows", { method: "POST", body: { article_id: Number(article.id), scope } });
+          await refresh();
+        } catch (err) { showViewerAlert(err.message); }
+        btn.disabled = false;
+      };
+    }
+  }
+
   async function openSource(src) {
     if (!src) return;
+    $("viewer-follow").hidden = true;
     viewer.src = src; viewer.page = null;
     $("viewer-alert").className = "alert";
     $("viewer-img").removeAttribute("src");
@@ -845,6 +897,7 @@
           a.page_number ? `page ${a.page_number}` : null].filter(Boolean).join(" · ");
         $("viewer-text").textContent = a.text;
         viewer.src = { ...src, version_id: a.version_id };
+        renderFollow(a);
         if (a.image) await showPage(a.page_number);
         else showViewerAlert("Aperçu de page disponible uniquement pour les originaux PDF.");
       } catch (err) {

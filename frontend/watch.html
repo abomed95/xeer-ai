@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Xeer AI — Veille réglementaire</title>
+  <meta name="theme-color" content="#101B2D" />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("xeer_theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") {
+        t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    body { background: var(--bg); color: var(--text); margin: 0; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 16px; }
+    .head h1 { font-size: 1.3rem; margin: 0; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px; margin-bottom: 14px; }
+    .panel h2 { font-size: 1.02rem; margin: 0 0 10px; display: flex; justify-content: space-between;
+      align-items: center; gap: 8px; flex-wrap: wrap; }
+    .item { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 10px;
+      justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+    .item:first-of-type { border-top: 0; }
+    .item .main { flex: 1 1 260px; min-width: 0; }
+    .item.unread .main b::before { content: "● "; color: var(--gold); }
+    .tag { display: inline-block; font-size: 0.74rem; border: 1px solid var(--line); border-radius: 999px;
+      padding: 1px 8px; margin-left: 4px; }
+    .diff { white-space: pre-wrap; line-height: 1.6; background: var(--bg); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 10px; font-size: 0.92rem; overflow-wrap: anywhere; }
+    .diff del { background: rgba(185, 28, 28, 0.14); color: inherit; text-decoration: line-through; }
+    .diff ins { background: rgba(21, 128, 61, 0.16); color: inherit; text-decoration: none; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+    .detail[hidden] { display: none; }
+    .notice { font-size: 0.8rem; color: var(--muted); margin-top: 18px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Veille réglementaire</h1>
+      <div class="muted">Alertes sur les articles du droit de Djibouti que vous suivez.</div>
+    </div>
+    <a class="btn btn-sm" href="/app.html">Retour aux consultations</a>
+  </div>
+  <div class="alert" id="alert" role="status"></div>
+
+  <section class="panel detail" id="detail" hidden aria-live="polite"></section>
+
+  <section class="panel">
+    <h2><span>Alertes</span><button class="btn btn-sm btn-ghost" id="btn-read-all" type="button" hidden>Tout marquer comme lu</button></h2>
+    <div id="alerts"><p class="muted">Chargement…</p></div>
+  </section>
+
+  <section class="panel">
+    <h2><span>Articles suivis</span></h2>
+    <p class="muted">Pour suivre un article ou un texte entier : ouvrez une source citée par le moteur Droit de Djibouti, puis « Suivre cet article » ou « Suivre tout le texte ».</p>
+    <div id="follows"></div>
+  </section>
+
+  <p class="notice">Une alerte signale un événement enregistré dans le corpus (nouvelle version publiée, acte
+    modificatif publié lié à l'article par un éditeur, statut juridique documenté). Elle ne remplace pas la
+    lecture du Journal officiel. Outil d'aide à la recherche. Ne constitue pas un avis juridique.</p>
+</div>
+<script src="/assets/api.js"></script>
+<script src="/assets/render.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (d) => { try { return new Date(d).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }); } catch { return d; } };
+  const STATUS = (window.XeerRender && XeerRender.STATUS_LABELS) || {};
+  function alertMsg(text, kind = "error") { const a = $("alert"); a.textContent = text; a.className = `alert ${kind} show`; }
+
+  function label(a) {
+    if (!a.article_number) return `${a.title} (texte entier)`;
+    return `${a.details?.article_label || "Article " + a.article_number} — ${a.title}`;
+  }
+  const CHANGE = { modified: "modifié", added: "ajouté", removed: "retiré" };
+
+  function summary(a) {
+    const d = a.details || {};
+    if (a.kind === "amended" || a.kind === "repealed")
+      return `Acte : ${esc(d.amending_title)}${d.amending_article ? `, article ${esc(d.amending_article)}` : ""}${d.effective_date ? ` · effet le ${esc(d.effective_date)}` : ""}${d.note ? ` · ${esc(d.note)}` : ""}`;
+    if (a.kind === "status_changed")
+      return `Nouveau statut : ${esc(STATUS[d.legal_status] || d.legal_status)}${Array.isArray(d.articles) ? ` (articles ${esc(d.articles.join(", "))})` : d.articles === "all" ? " (tout le texte)" : ""} · ${esc(d.reason)}`;
+    if (a.kind === "new_version" && d.counts) {
+      const parts = Object.entries(d.counts).filter(([, n]) => n).map(([k, n]) => `${n} article(s) ${CHANGE[k]}${n > 1 ? "s" : ""}`);
+      const v = d.previous_version_label && d.version_label ? ` · version « ${esc(d.previous_version_label)} » → « ${esc(d.version_label)} »` : "";
+      return esc(parts.join(", ")) + v;
+    }
+    const v = [d.previous_version_label && `version « ${esc(d.previous_version_label)} »`, d.version_label && `version « ${esc(d.version_label)} »`].filter(Boolean);
+    return v.length === 2 ? `${v[0]} → ${v[1]}` : "";
+  }
+
+  async function loadAlerts() {
+    const list = await XeerAPI.request("/api/watch/alerts");
+    $("btn-read-all").hidden = !list.some((a) => !a.read_at);
+    $("alerts").innerHTML = list.length ? list.map((a) => `
+      <div class="item ${a.read_at ? "" : "unread"}">
+        <div class="main"><b>${esc(label(a))}</b><span class="tag">${esc(a.kind_label)}</span>
+          <div class="muted">${summary(a)}</div><div class="muted">${esc(fmt(a.created_at))}</div></div>
+        <button class="btn btn-sm" data-open="${a.id}" type="button">Voir</button>
+      </div>`).join("") : `<p class="muted">Aucune alerte pour l'instant.</p>`;
+    $("alerts").querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => openAlert(b.dataset.open)));
+  }
+
+  function renderDiff(diff) {
+    return diff.map(([op, t]) => op === "insert" ? `<ins>${esc(t)}</ins>` : op === "delete" ? `<del>${esc(t)}</del>` : esc(t)).join("");
+  }
+
+  async function openAlert(id) {
+    try {
+      const a = await XeerAPI.request(`/api/watch/alerts/${id}`);
+      let body = `<h2><span>${esc(label(a))} <span class="tag">${esc(a.kind_label)}</span></span>
+        <button class="btn btn-sm btn-ghost" id="btn-close-detail" type="button">Fermer</button></h2>
+        <p class="muted">${summary(a)}</p>`;
+      if (a.changes) {
+        body += a.changes.map((c) => `<h3 style="font-size:0.95rem; margin:14px 0 6px;">${esc(c.article_label || "Article " + c.article_number)} <span class="tag">${esc(CHANGE[c.change])}</span></h3>` +
+          (c.diff ? `<div class="diff">${renderDiff(c.diff)}</div>` : `<div class="diff">${esc(c.new_text ?? c.old_text ?? "")}</div>`)).join("");
+        if ((a.details.changes || []).length > a.changes.length)
+          body += `<p class="muted">${a.details.changes.length - a.changes.length} autre(s) article(s) concerné(s) : voir le texte dans la bibliothèque.</p>`;
+      } else if (a.diff) {
+        body += `<p class="muted">Différences (texte original, en français) : <del>supprimé</del> · <ins>ajouté</ins></p><div class="diff">${renderDiff(a.diff)}</div>
+          <details style="margin-top:8px;"><summary>Rédactions complètes</summary><div class="cols" style="margin-top:8px;">
+          <div><b>Ancienne rédaction</b><div class="diff">${esc(a.old_text)}</div></div>
+          <div><b>Nouvelle rédaction</b><div class="diff">${esc(a.new_text)}</div></div></div></details>`;
+      } else if (a.old_text) {
+        body += `<p><b>Dernière rédaction publiée :</b></p><div class="diff">${esc(a.old_text)}</div>`;
+      } else if (a.new_text) {
+        body += `<p><b>Rédaction de l'article visé :</b></p><div class="diff">${esc(a.new_text)}</div>`;
+      }
+      $("detail").innerHTML = body;
+      $("detail").hidden = false;
+      $("btn-close-detail").addEventListener("click", () => { $("detail").hidden = true; });
+      $("detail").scrollIntoView({ behavior: "smooth", block: "start" });
+      loadAlerts();
+    } catch (e) { alertMsg(e.message); }
+  }
+
+  async function loadFollows() {
+    const list = await XeerAPI.request("/api/watch/follows");
+    $("follows").innerHTML = list.length ? list.map((f) => `
+      <div class="item">
+        <div class="main"><b>${f.scope === "document" ? `${esc(f.title)} <span class="tag">texte entier</span>` : `${esc(f.article_label || "Article " + f.article_number)} — ${esc(f.title)}`}</b>
+          ${f.unread ? `<span class="tag">${esc(f.unread)} non lue(s)</span>` : ""}
+          <div class="muted">${f.published ? esc(STATUS[f.legal_status] || f.legal_status || "") : "Absent de la version publiée actuelle"} · suivi depuis le ${esc(fmt(f.created_at))}</div></div>
+        <button class="btn btn-sm btn-ghost" data-unfollow="${f.id}" type="button">Ne plus suivre</button>
+      </div>`).join("") : `<p class="muted">Aucun article suivi.</p>`;
+    $("follows").querySelectorAll("[data-unfollow]").forEach((b) => b.addEventListener("click", async () => {
+      try { await XeerAPI.request(`/api/watch/follows/${b.dataset.unfollow}`, { method: "DELETE" }); loadFollows(); }
+      catch (e) { alertMsg(e.message); }
+    }));
+  }
+
+  $("btn-read-all").addEventListener("click", async () => {
+    try { await XeerAPI.request("/api/watch/alerts/read-all", { method: "POST" }); loadAlerts(); loadFollows(); }
+    catch (e) { alertMsg(e.message); }
+  });
+
+  (async function bootstrap() {
+    if (!XeerAPI.getToken()) { location.href = "/app.html"; return; }
+    let status;
+    try { status = await XeerAPI.request("/api/watch/status"); }
+    catch (e) { if (e.status === 401) { location.href = "/app.html"; return; } return alertMsg(e.message); }
+    if (!status.available) {
+      $("alerts").innerHTML = ""; $("follows").innerHTML = "";
+      return alertMsg("La veille réglementaire n'est pas encore activée sur ce serveur.", "info");
+    }
+    try { await Promise.all([loadAlerts(), loadFollows()]); } catch (e) { alertMsg(e.message); }
+  })();
+})();
+</script>
+</body>
+</html>
