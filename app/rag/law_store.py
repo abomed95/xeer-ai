@@ -221,6 +221,12 @@ def transition(version_id: int, action: str, actor: str, reason: str | None = No
         _log(db, document_pk=v["document_pk"], version_id=version_id, action=action, actor=actor,
              from_status=v["validation_status"], to_status=to_status,
              details={"reason": reason} if reason else {})
+        if action == "publish":
+            # Veille réglementaire (phase 10) : alertes des articles suivis, même
+            # transaction, sous point de sauvegarde (jamais bloquant).
+            from app.services import watch
+
+            watch.on_publish(db, v["document_pk"], version_id, archived)
     return {"version_id": version_id, "from": v["validation_status"], "to": to_status,
             "archived_versions": archived}
 
@@ -247,6 +253,12 @@ def set_legal_status(version_id: int, legal_status: str, actor: str, reason: str
         _log(db, document_pk=v["document_pk"], version_id=version_id, action="set_status",
              actor=actor, to_status=legal_status,
              details={"reason": reason, "articles": article_numbers or "all"})
+        from datetime import datetime, timezone
+
+        from app.services import watch
+
+        watch.on_status(db, version_id, legal_status, reason.strip(), article_numbers or None,
+                        datetime.now(timezone.utc).isoformat())
     return count
 
 
@@ -572,6 +584,9 @@ def record_amendment(*, target_article_id: int, amending_document_id: str, effec
                       "amending_title": src["title"],
                       "amending_article": amending_article_number, "units": [u["id"] for u in units],
                       "effective_date": effective_date, "note": note.strip()})
+        from app.services import watch
+
+        watch.on_amendment(db, ids)
     return {"amendment_ids": ids, "units": len(units), "effect": effect}
 
 

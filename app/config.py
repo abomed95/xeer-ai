@@ -173,6 +173,8 @@ LAW_OCR_LANG = os.getenv("LAW_OCR_LANG", "fra")
 # par défaut : avec le runner « thread », l'import charge bge-m3 dans l'API
 # (≈ 2,1 Go), à n'activer que là où la mémoire est prévue (staging 4Gi).
 LAW_LIBRARY_ENABLED = os.getenv("LAW_LIBRARY_ENABLED", "0") == "1"
+# Veille réglementaire (phase 10) : articles suivis et alertes dans l'application.
+REGULATORY_WATCH_ENABLED = os.getenv("REGULATORY_WATCH_ENABLED", "0") == "1"
 # Où sont conservés les fichiers originaux : database (table legal_files,
 # partagée entre l'API et le job d'ingestion) | local (LAW_STORAGE_DIR, sur site).
 LAW_STORAGE_BACKEND = os.getenv("LAW_STORAGE_BACKEND", "database").strip()

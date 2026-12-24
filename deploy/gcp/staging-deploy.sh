@@ -77,6 +77,12 @@ if [[ "${STAGING_LAW_LIBRARY_ENABLED:-0}" == "1" ]]; then
   note "Bibliothèque juridique activée sur le staging (job ${STAGING_LAW_INGEST_JOB:-xeer-law-ingest-staging})"
 fi
 
+# Veille réglementaire (phase 10) : articles suivis et alertes (migration 0010).
+if [[ "${STAGING_REGULATORY_WATCH:-0}" == "1" ]]; then
+  LAW_ENV+=",REGULATORY_WATCH_ENABLED=1"
+  note "Veille réglementaire activée sur le staging"
+fi
+
 # PDF source du Xeer (visionneuse, phase 5) : bucket privé monté en lecture
 # seule. Prérequis : xeer-source-pdf.sh --apply. Les volumes sont remis à zéro
 # puis ajoutés : le déploiement reste rejouable.
