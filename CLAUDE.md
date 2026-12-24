@@ -78,6 +78,10 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   de `law_store` (publication, `record_amendment`, `set_legal_status`) sous point de sauvegarde : jamais
   bloquant. Aucune déduction automatique d'amendement ; acte modificatif = lien posé par un éditeur.
   `REGULATORY_WATCH_ENABLED=0` par défaut. Détails : `docs/WATCH.md`.
+- Page d'accueil (phase 11) : `frontend/index.html` sans aucun chiffre en dur ; volumes réels et
+  fonctions actives lus sur `GET /api/public/overview` (`app/routers/public.py`, publique, cache 5 min).
+  Les blocs `data-feature` restent masqués tant que le serveur ne confirme pas la fonction.
+  Tarifs et moyens de paiement inchangés. Détails : `docs/LANDING.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 
