@@ -68,12 +68,21 @@ def test_chaque_page_a_le_favicon(page):
 def test_logo_dans_les_en_tetes(page):
     html = page.read_text(encoding="utf-8")
     assert "brand-badge" not in html and "⚖️</span>Xeer" not in html
-    for tag in re.findall(r'<a class="brand"[^>]*>.*?</a>', html, re.S):
+    for tag in re.findall(r'<a class="brand[^"]*"[^>]*>.*?</a>', html, re.S):
         imgs = re.findall(r'<img [^>]*src="([^"]+)"[^>]*>', tag)
         assert imgs, tag
         assert all(_asset(src).is_file() for src in imgs)
         # Un seul texte alternatif « Xeer AI » par lien : les doublons sont décoratifs (alt="").
         assert len(re.findall(r'alt="Xeer AI"', tag)) == 1, tag
+
+
+@pytest.mark.parametrize("name", ["org.html", "watch.html", "app.html", "index.html",
+                                  "library.html", "admin.html"])
+def test_pages_principales_ont_le_logo(name):
+    html = (FRONT / name).read_text(encoding="utf-8")
+    assert re.search(r'<a class="brand[^"]*"[^>]*>\s*<img class="brand-logo', html)
+    if name in ("org.html", "watch.html", "app.html"):  # thème clair/sombre
+        assert "logo-couleur-fond-blanc.svg" in html and "logo-couleur-fond-sombre.svg" in html
 
 
 def test_service_worker_met_le_logo_en_cache():

@@ -8,8 +8,8 @@ Les trois premières pistes ne sont pas versionnées.
 
 | Usage | Fichier |
 |---|---|
-| Logo, fond sombre (accueil, pages légales, bibliothèque, admin, barre latérale, thème sombre) | `frontend/assets/brand/logo-couleur-fond-sombre.svg` |
-| Logo, fond clair (application en thème clair) | `frontend/assets/brand/logo-couleur-fond-blanc.svg` |
+| Logo, fond sombre (accueil, pages légales, bibliothèque, admin, barre latérale ; application, organisation et veille en thème sombre) | `frontend/assets/brand/logo-couleur-fond-sombre.svg` |
+| Logo, fond clair (application, organisation et veille en thème clair) | `frontend/assets/brand/logo-couleur-fond-blanc.svg` |
 | Symbole seul (barre de l'application sur mobile) | `frontend/assets/brand/symbole-couleur-fond-{blanc,sombre}.svg` |
 | Monochromes (or, blanc, noir), fond or | `frontend/assets/brand/logo-*.svg`, `symbole-*.svg` |
 | Favicon | `frontend/assets/favicon.svg`, `favicon-32.png`, `favicon-16.png` |

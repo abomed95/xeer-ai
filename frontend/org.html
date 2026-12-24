@@ -26,6 +26,7 @@
     .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
       border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 16px; }
     .head h1 { font-size: 1.3rem; margin: 0; }
+    .page-brand { margin-bottom: 10px; }
     .muted { color: var(--muted); font-size: 0.86rem; }
     .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
     .tab[aria-selected="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
@@ -84,6 +85,7 @@
   <div class="wrap">
     <div class="head">
       <div>
+        <a class="brand page-brand" href="/app.html" aria-label="Xeer AI, retour aux consultations"><img class="brand-logo logo-on-light" src="/assets/brand/logo-couleur-fond-blanc.svg" alt="Xeer AI" width="116" height="26" /><img class="brand-logo logo-on-dark" src="/assets/brand/logo-couleur-fond-sombre.svg" alt="" width="116" height="26" /></a>
         <h1 id="org-name">Mon organisation</h1>
         <div class="muted" id="org-meta"></div>
       </div>
