@@ -216,6 +216,7 @@ class LawEngine(Engine):
                 "document_title": r["document_title"],
                 "official_reference": r["official_reference"],
                 "document_type": r["document_type"],
+                "domain": r.get("domain"),
                 "issuing_authority": r.get("issuing_authority"),
                 # Dates connues seulement (jamais déduites) : None sinon.
                 "publication_date": _iso(r.get("publication_date")),

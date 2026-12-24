@@ -40,3 +40,15 @@ Métriques :
 Ces mesures servent aussi à calibrer `LAW_MIN_SIMILARITY` et
 `LAW_MIN_RERANK_SCORE` : un seuil trop haut fait monter les faux refus, trop
 bas les réponses sans base solide.
+
+## Jeux par domaine (phase 12)
+
+Un jeu par campagne d'élargissement dans `app/corpus/evals/<campagne>.jsonl` (même
+format ; champ facultatif `domain` sur une question de refus pour la déclarer caduque
+quand ce domaine est couvert). Mesure et enregistrement :
+
+```bash
+python -m app.corpus.evaluate --campaign fiscal --only-validated --record --actor EMAIL
+```
+
+Voir `docs/CORPUS_DOMAINS.md`.

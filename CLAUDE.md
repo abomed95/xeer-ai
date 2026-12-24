@@ -78,6 +78,13 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   de `law_store` (publication, `record_amendment`, `set_legal_status`) sous point de sauvegarde : jamais
   bloquant. Aucune déduction automatique d'amendement ; acte modificatif = lien posé par un éditeur.
   `REGULATORY_WATCH_ENABLED=0` par défaut. Détails : `docs/WATCH.md`.
+- Élargissement du corpus (phase 12) : campagnes par domaine `app/corpus/campaigns.py` (domaines du
+  vocabulaire fermé, + « marchés publics »), jeux d'évaluation `app/corpus/evals/<campagne>.jsonl`
+  (questions `a_valider` sans article ni réponse : un juriste les complète), mesure
+  `python -m app.corpus.evaluate --campaign X --only-validated --record --actor EMAIL` (précision de
+  domaine, refus caducs), tables `legal_corpus_targets` / `legal_domain_eval_runs` (migration 0011),
+  tableau de bord dans la bibliothèque. Aucun texte ajouté par le code ; état « prête » informatif.
+  `scripts/eval_law.py` reste compatible. Détails : `docs/CORPUS_DOMAINS.md`.
 - Page d'accueil (phase 11) : `frontend/index.html` sans aucun chiffre en dur ; volumes réels et
   fonctions actives lus sur `GET /api/public/overview` (`app/routers/public.py`, publique, cache 5 min).
   Les blocs `data-feature` restent masqués tant que le serveur ne confirme pas la fonction.

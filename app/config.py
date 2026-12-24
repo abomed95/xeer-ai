@@ -175,6 +175,15 @@ LAW_OCR_LANG = os.getenv("LAW_OCR_LANG", "fra")
 LAW_LIBRARY_ENABLED = os.getenv("LAW_LIBRARY_ENABLED", "0") == "1"
 # Veille réglementaire (phase 10) : articles suivis et alertes dans l'application.
 REGULATORY_WATCH_ENABLED = os.getenv("REGULATORY_WATCH_ENABLED", "0") == "1"
+
+# --- Élargissement du corpus (phase 12) : critères INFORMATIFS de préparation d'un
+# domaine (aucun texte n'est masqué ni bloqué). Voir docs/CORPUS_DOMAINS.md.
+LAW_CAMPAIGN_MIN_VALIDATED = int(os.getenv("LAW_CAMPAIGN_MIN_VALIDATED", "8"))
+LAW_CAMPAIGN_MIN_REFUSALS = int(os.getenv("LAW_CAMPAIGN_MIN_REFUSALS", "2"))
+LAW_CAMPAIGN_MIN_RECALL = float(os.getenv("LAW_CAMPAIGN_MIN_RECALL", "0.8"))
+LAW_CAMPAIGN_MIN_CORRECT_REFUSAL = float(os.getenv("LAW_CAMPAIGN_MIN_CORRECT_REFUSAL", "0.8"))
+LAW_CAMPAIGN_MAX_FALSE_REFUSAL = float(os.getenv("LAW_CAMPAIGN_MAX_FALSE_REFUSAL", "0.2"))
+LAW_CAMPAIGN_MIN_DOMAIN_PRECISION = float(os.getenv("LAW_CAMPAIGN_MIN_DOMAIN_PRECISION", "0.8"))
 # Où sont conservés les fichiers originaux : database (table legal_files,
 # partagée entre l'API et le job d'ingestion) | local (LAW_STORAGE_DIR, sur site).
 LAW_STORAGE_BACKEND = os.getenv("LAW_STORAGE_BACKEND", "database").strip()
