@@ -32,7 +32,7 @@ publics…), chacun avec son jeu d'évaluation. »
   3. **Jeu d'évaluation par campagne** (`app/corpus/evals/<campagne>.jsonl`, même format que
      `tests/eval/law_eval.jsonl`) :
      - 8 questions par domaine, dont 2 questions de refus (droit étranger, OHADA) et au moins une question en anglais ou en arabe ;
-     - **toutes `a_valider`, sans article ni réponse attendus** : un juriste les complète, en ajoute et les passe à `valide` (par PR, le fichier est versionné et son empreinte date les mesures).
+     - **toutes `a_valider`, sans article ni réponse attendus** : le responsable du corpus les complète, en ajoute et les passe à `valide` (par PR, le fichier est versionné et son empreinte date les mesures).
   4. **Mesure enregistrée** (table `legal_domain_eval_runs`), via
      `python -m app.corpus.evaluate --campaign fiscal --only-validated --record --actor EMAIL`.
      Elle s'exécute sur le staging (même image, Cloud Run Job), avec le corpus et les embeddings
@@ -49,6 +49,14 @@ Ce sont les métriques de la phase 3, plus deux nouveautés :
   publiés est écartée du calcul et signalée, jamais réécrite automatiquement. C'est le cas, dans
   le jeu pilote, de `law-008` (« vol avec violence », pénal) et `law-009` (« immatriculer une
   société », commercial) dès que des textes de ces domaines seront publiés.
+
+## Décisions (24/12/2026)
+- **Validation des jeux** : le responsable du corpus (AMD Digital) valide lui-même les jeux
+  d'évaluation (`a_valider` → `valide`). Une relecture par un juriste reste recommandée
+  pour les domaines sensibles (pénal, fiscal) avant de les annoncer publiquement.
+- **État « prête » informatif** : il ne masque ni ne bloque aucun texte publié. Un blocage
+  de la recherche par domaine pourra être étudié plus tard (nouvelle PR, drapeau désactivé
+  par défaut).
 
 ## États d'une campagne (informatifs)
 Aucun texte publié n'est masqué ni bloqué.
@@ -68,7 +76,7 @@ départ à recalibrer avec un juriste, pas des normes.
 1. Inscrire les textes à réunir dans le plan de corpus (bibliothèque).
 2. Déposer chaque texte obtenu légalement, avec le domaine de la campagne. Dates et statuts
    inconnus restent vides ou `to_verify`.
-3. Faire relire et valider le jeu d'évaluation du domaine par un juriste : articles attendus,
+3. Faire valider le jeu d'évaluation du domaine par le responsable du corpus : articles attendus,
    au moins 8 questions dont 2 refus, statut `valide`.
 4. Publier les textes, puis lancer la mesure `--only-validated --record` sur le staging.
 5. État « prête » : annoncer le domaine. Sinon, corriger le texte, le découpage, les seuils ou

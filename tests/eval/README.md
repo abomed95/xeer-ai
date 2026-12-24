@@ -5,7 +5,7 @@
 | Champ | Contenu |
 |---|---|
 | `id` | identifiant stable (`law-001`…) |
-| `status` | `a_valider` (rédigé sans juriste) ou `valide` (relu par un juriste) |
+| `status` | `a_valider` (rédigé sans validation) ou `valide` (relu et validé par le responsable du corpus, idéalement avec un juriste) |
 | `language` | `fr`, `en`, `ar` ou `so` |
 | `question` | la question posée |
 | `expected_articles` | `[{"document_id": "code-du-travail", "article_number": "12"}]` ; `null` tant que non renseigné ; `[]` si aucun article n'est attendu (refus) |
