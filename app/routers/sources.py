@@ -6,6 +6,7 @@ Rien n'est servi hors du corpus public publié ; voir app/services/sources.py.
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.deps import get_current_user
+from app.ratelimit import rate_limit_user
 from app.services import sources
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
@@ -19,7 +20,8 @@ def _not_found(exc: Exception) -> HTTPException:
 
 # Les routes .png sont déclarées AVANT leurs homologues JSON : « 3.png » ne
 # doit pas être lu comme un numéro de page invalide.
-@router.get("/xeer/pages/{page}.png")
+@router.get("/xeer/pages/{page}.png",
+            dependencies=[Depends(rate_limit_user("page_render", 120, 60))])
 def xeer_page_image(page: int, user: dict = Depends(get_current_user)):
     try:
         png = sources.xeer_page_png(page)
@@ -44,7 +46,8 @@ def law_article(article_id: int, user: dict = Depends(get_current_user)):
         raise _not_found(exc) from exc
 
 
-@router.get("/law/versions/{version_id}/pages/{page}.png")
+@router.get("/law/versions/{version_id}/pages/{page}.png",
+            dependencies=[Depends(rate_limit_user("page_render", 120, 60))])
 def law_page_image(version_id: int, page: int, user: dict = Depends(get_current_user)):
     if not sources.law_version_is_public(version_id):
         raise HTTPException(status_code=404, detail="Document introuvable ou non publié.")

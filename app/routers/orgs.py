@@ -18,6 +18,7 @@ from app.orgs import documents as org_documents
 from app.orgs import service
 from app.permissions import OrgContext, require
 from app.ratelimit import _client_ip as client_ip
+from app.ratelimit import rate_limit_user
 from app.services import audit
 from app.services.accounts import get_user_by_email
 
@@ -116,7 +117,8 @@ def invitations(ctx: OrgContext = Depends(require("org.invitations.manage"))):
     return service.list_invitations(ctx.organization_id)
 
 
-@router.post("/org/invitations", status_code=201)
+@router.post("/org/invitations", status_code=201,
+             dependencies=[Depends(rate_limit_user("org_invite", 50, 3600))])
 def invite(payload: InvitationPayload, request: Request,
            ctx: OrgContext = Depends(require("org.invitations.manage"))):
     try:
@@ -144,7 +146,8 @@ def revoke(invitation_id: int, request: Request,
     return {"revoked": invitation_id}
 
 
-@router.post("/org/invitations/accept")
+@router.post("/org/invitations/accept",
+             dependencies=[Depends(rate_limit_user("org_invite_accept", 10, 600))])
 def accept(payload: AcceptPayload, request: Request, user: dict = Depends(get_current_user)):
     try:
         inv = service.accept_invitation(payload.token, user)
@@ -192,10 +195,13 @@ def download(document_id: int, request: Request,
                     media_type=CONTENT_TYPES.get(meta["file_format"], "application/octet-stream"),
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}",
                              "Cache-Control": "private, no-store",
-                             "X-Content-Type-Options": "nosniff"})
+                             "X-Content-Type-Options": "nosniff",
+                             # Fichier client (HTML possible) : jamais exécuté sous notre origine.
+                             "Content-Security-Policy": "sandbox; default-src 'none'"})
 
 
-@router.post("/org/documents", status_code=201)
+@router.post("/org/documents", status_code=201,
+             dependencies=[Depends(rate_limit_user("org_upload", 30, 3600))])
 async def upload(request: Request, title: str = Query(..., min_length=1, max_length=500),
                  allow_ocr: bool = Query(True),
                  ctx: OrgContext = Depends(require("org.documents.upload"))):
@@ -268,14 +274,32 @@ def audit_logs(organization_id: int | None = Query(None), action: str | None = Q
                        before_id=before_id)
 
 
-@router.post("/audit-logs/events", status_code=204)
+@router.post("/audit-logs/events", status_code=204,
+             dependencies=[Depends(rate_limit_user("audit_client_event", 60, 60))])
 def client_event(payload: ExportEvent, request: Request, user: dict = Depends(get_current_user)):
     """Export fait dans le navigateur (PDF d'une réponse ou d'une consultation)."""
     if payload.action not in audit.CLIENT_ACTIONS:
         raise HTTPException(status_code=400, detail="Action non journalisable par le client.")
+    # La cible doit appartenir à l'appelant : sinon, n'importe qui pourrait inscrire
+    # au journal l'export d'une conversation ou d'une analyse qui n'est pas la sienne.
     if payload.analysis_id is not None:
+        from app.contracts import service as contracts_service
+
+        m = permissions.membership(user)
+        try:
+            found = m is not None and contracts_service.get(m.organization_id,
+                                                            payload.analysis_id) is not None
+        except org_documents.OrgDocumentError:
+            found = False
+        if not found:
+            raise HTTPException(status_code=404, detail="Analyse introuvable.")
         target_type, target_id = "contract_analysis", payload.analysis_id
     else:
+        if payload.conversation_id is not None:
+            from app.services.conversations import get_conversation
+
+            if get_conversation(payload.conversation_id, user["id"]) is None:
+                raise HTTPException(status_code=404, detail="Conversation introuvable.")
         target_type, target_id = "conversation", payload.conversation_id
     audit.record(payload.action, user=user, target_type=target_type, target_id=target_id,
                  details={"message_id": payload.message_id, "format": payload.format},

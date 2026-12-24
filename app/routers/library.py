@@ -26,7 +26,7 @@ from app.deps import get_current_user
 from app.ingest import formats, pdf, worker
 from app.ingest.pipeline import IngestError
 from app.rag import law_store, storage
-from app.ratelimit import _client_ip
+from app.ratelimit import _client_ip, rate_limit_user
 from app.services import audit
 
 router = APIRouter(prefix="/api/library", tags=["library"])
@@ -144,7 +144,8 @@ def _original(version_id: int) -> tuple[dict, bytes]:
     return v, data
 
 
-@router.get("/versions/{version_id}/pages/{page}.png")
+@router.get("/versions/{version_id}/pages/{page}.png",
+            dependencies=[Depends(rate_limit_user("page_render", 120, 60))])
 def page_image(version_id: int, page: int, user: dict = Depends(library_user)):
     v, data = _original(version_id)
     if v["file_format"] not in (None, "pdf"):
@@ -162,13 +163,16 @@ def original(version_id: int, user: dict = Depends(library_user)):
     ext = "." + (v["file_format"] or "pdf")
     name = urllib.parse.quote(v["original_filename"] or f"document{ext}")
     return Response(content=data, media_type=formats.FORMATS.get(ext, "application/octet-stream"),
-                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}",
+                             "Cache-Control": "private, no-store",
+                             "Content-Security-Policy": "sandbox; default-src 'none'"})
 
 
 # --------------------------------------------------------------------------
 # Dépôt
 # --------------------------------------------------------------------------
-@router.post("/upload", status_code=202)
+@router.post("/upload", status_code=202,
+             dependencies=[Depends(rate_limit_user("library_upload", 60, 3600))])
 async def upload(
     request: Request,
     document_id: str = Query(..., min_length=2, max_length=100),

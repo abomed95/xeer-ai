@@ -42,13 +42,28 @@ def _page_text(page) -> str:
         textpage.close()
 
 
+def safe_scale(page, scale: float, max_px: int | None = None) -> float:
+    """Échelle de rendu bornée : le plus grand côté de l'image ne dépasse pas max_px.
+
+    Une page aux dimensions démesurées (fichier piégé) donnerait sinon une image
+    de plusieurs gigaoctets en mémoire.
+    """
+    from app import config
+
+    limit = max_px or config.PAGE_RENDER_MAX_PX
+    width, height = page.get_size()
+    largest = max(width, height, 1.0)
+    return max(0.01, min(scale, limit / largest))
+
+
 def render_page_png(data: bytes, page_number: int, *, scale: float = 1.5) -> bytes:
     """Image PNG d'une page (numérotée à partir de 1), pour l'écran de validation."""
     doc = _open(data)
     try:
         if not 1 <= page_number <= len(doc):
             raise ValueError(f"Page {page_number} hors du document ({len(doc)} pages).")
-        image = doc[page_number - 1].render(scale=scale).to_pil()
+        page = doc[page_number - 1]
+        image = page.render(scale=safe_scale(page, scale)).to_pil()
         out = io.BytesIO()
         image.save(out, format="PNG", optimize=True)
         return out.getvalue()
@@ -67,7 +82,7 @@ def page_count(data: bytes) -> int:
 def _ocr(page, lang: str) -> str:
     import pytesseract
 
-    image = page.render(scale=300 / 72).to_pil()
+    image = page.render(scale=safe_scale(page, 300 / 72, 6000)).to_pil()
     return pytesseract.image_to_string(image, lang=lang)
 
 
@@ -84,6 +99,11 @@ def extract_pages(source, *, ocr_lang: str = "fra", allow_ocr: bool = True
     no_text: list[int] = []
     can_ocr = allow_ocr and ocr_available()
     try:
+        from app import config
+
+        if len(doc) > config.LAW_MAX_PDF_PAGES:
+            raise ValueError(f"PDF de {len(doc)} pages : au-delà de la limite de "
+                             f"{config.LAW_MAX_PDF_PAGES} pages (LAW_MAX_PDF_PAGES).")
         for index in range(len(doc)):
             page = doc[index]
             text = _page_text(page)

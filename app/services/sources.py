@@ -82,7 +82,10 @@ def xeer_page_png(page: int) -> bytes:
         doc = _xeer_pdf(str(path), path.stat().st_mtime)
         if not 1 <= page <= len(doc):
             raise SourceNotFound(f"Page {page} hors du PDF ({len(doc)} pages).")
-        image = doc[page - 1].render(scale=1.5).to_pil()
+        from app.ingest.pdf import safe_scale
+
+        pdf_page = doc[page - 1]
+        image = pdf_page.render(scale=safe_scale(pdf_page, 1.5)).to_pil()
     out = io.BytesIO()
     image.save(out, format="PNG", optimize=True)
     return out.getvalue()

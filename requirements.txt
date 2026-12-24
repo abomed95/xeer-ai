@@ -26,7 +26,7 @@ sentence-transformers==6.3.0
 # (pytesseract + binaire tesseract-ocr-fra installé dans l'image).
 pypdfium2==5.16.0
 pytesseract==0.3.13
-pillow==12.3.0
+pillow==13.0.0  # reportlab 5.1.3 exige pillow>=13 (12.3.0 rendait le fichier impossible à installer)
 
 # Espace organisations (phase 6) : chiffrement au repos des documents privés
 # (AES-256-GCM, HKDF). Aucune brique de chiffrement symétrique n'existait.

@@ -3,6 +3,6 @@
 # donc plus installés dans l'image de production.
 -r requirements.txt
 pymupdf==2.1
-pillow==12.3.0
+pillow==13.0.0
 pytesseract==0.3.13
 deep-translator==1.11.4

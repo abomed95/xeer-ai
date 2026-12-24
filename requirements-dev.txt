@@ -7,4 +7,11 @@ pytest==9.2.0
 httpx==0.28.1
 # Tests de la Bibliothèque juridique (PDF générés à la volée, rendu des pages)
 pypdfium2==5.16.0
-pillow==12.3.0
+pillow==13.0.0
+# Mêmes versions que requirements.txt : couche LLM (phase 2), chiffrement des
+# documents privés (phase 6), exports DOCX/PDF (phase 8). Sans eux, l'étape de
+# tests de cloudbuild.yaml échouait et aucune image n'était construite.
+openai==3.50.0
+cryptography==50.0.1
+python-docx==1.2.0
+reportlab==5.1.3
