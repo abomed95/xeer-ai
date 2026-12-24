@@ -51,4 +51,10 @@ quand ce domaine est couvert). Mesure et enregistrement :
 python -m app.corpus.evaluate --campaign fiscal --only-validated --record --actor EMAIL
 ```
 
+Aide à la validation (lecture seule, rien n'est écrit dans le jeu) :
+
+```bash
+python -m app.corpus.evaluate --campaign fiscal --suggest
+```
+
 Voir `docs/CORPUS_DOMAINS.md`.

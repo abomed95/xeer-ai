@@ -78,6 +78,7 @@ départ à recalibrer avec un juriste, pas des normes.
    inconnus restent vides ou `to_verify`.
 3. Faire valider le jeu d'évaluation du domaine par le responsable du corpus : articles attendus,
    au moins 8 questions dont 2 refus, statut `valide`.
+   Aide : `python -m app.corpus.evaluate --campaign fiscal --suggest` (voir ci-dessous).
 4. Publier les textes, puis lancer la mesure `--only-validated --record` sur le staging.
 5. État « prête » : annoncer le domaine. Sinon, corriger le texte, le découpage, les seuils ou
    le jeu, puis mesurer à nouveau.
@@ -109,3 +110,33 @@ les mêmes embeddings. On le lance avec d'autres arguments :
 gcloud run jobs execute xeer-law-ingest-staging --region=europe-west1 --wait \
   --args=-m,app.corpus.evaluate,--campaign,fiscal,--only-validated,--record,--actor,EMAIL
 ```
+
+## Aide à la validation : suggestion d'articles
+```bash
+python -m app.corpus.evaluate --campaign fiscal --suggest                   # toutes les questions
+python -m app.corpus.evaluate --campaign fiscal --suggest --ids fiscal-003  # une question
+python -m app.corpus.evaluate --campaign fiscal --suggest --no-domain-filter --json s.json
+```
+Pour chaque question, la commande affiche les articles que le moteur trouve **aujourd'hui**
+dans le corpus publié : identifiant du texte, numéro et libellé de l'article, domaine,
+statut juridique, score et extrait. Elle donne aussi la ligne JSON prête à recopier dans
+`expected_articles`. Par défaut, la recherche est limitée aux domaines de la campagne,
+plus les textes sans domaine.
+
+Exemple de sortie :
+```
+[fiscal-003] (a_valider) Quelles sont les obligations déclaratives d'une entreprise … ?
+    - <texte> art. 12 (Article 12) · fiscal · in_force · score 0.71
+      « … extrait de l'article … »
+      {"document_id": "<texte>", "article_number": "12"}
+```
+
+- **Lecture seule** : rien n'est écrit dans le jeu d'évaluation ni dans la base. Le choix
+  reste humain : lire l'article, puis recopier les bons.
+- Les passages **sous le seuil** de pertinence sont affichés et marqués `[sous le seuil]`.
+  Si le bon article n'apparaît que là, la recherche a un défaut à corriger (découpage, seuil) ;
+  ce n'est pas une raison d'écarter l'article.
+- Pour une question de refus, un avertissement s'affiche si des passages passent le seuil.
+- **Biais** : ne retenir que ce que le moteur trouve déjà gonflerait artificiellement le rappel.
+  Si l'article qui répond vraiment n'est pas dans la liste, l'ajouter à la main
+  (`--no-domain-filter` aide à le retrouver).

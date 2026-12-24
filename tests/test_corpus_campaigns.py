@@ -283,3 +283,71 @@ class TestCampagnes:
         report = evaluate.evaluate(items[:1], 5, False, _engine("ok"),
                                    campaign=campaigns.get("fiscal"))
         assert report["domain_precision"] == 1.0
+
+
+# --------------------------------------------------------------------------
+# Suggestion d'articles (aide à la validation, lecture seule)
+# --------------------------------------------------------------------------
+def test_suggest_s_utilise_seul():
+    for argv in (["--campaign", "fiscal", "--suggest", "--record"],
+                 ["--campaign", "fiscal", "--suggest", "--generate"],
+                 ["--all", "--suggest"]):
+        with pytest.raises(SystemExit):
+            evaluate.main(argv)
+
+
+@pg
+class TestSuggestion:
+    def test_candidats_sans_ecrire_dans_le_jeu(self, corpus_db, tmp_path, monkeypatch, capsys):
+        _ingest(FakeEmbedder())
+        _set_domain("code-fictif", "fiscal")
+        items = [
+            {"id": "fiscal-001", "status": "a_valider", "language": "fr",
+             "question": "Combien de jours de congé annuel payé ?", "expected_articles": None,
+             "expected_answer": None, "expect_refusal": False, "expect_somali_redirect": False},
+            {"id": "fiscal-002", "status": "a_valider", "language": "fr",
+             "question": "Combien de jours de congé annuel payé, encore ?",
+             "expected_articles": [], "expected_answer": None, "expect_refusal": True,
+             "expect_somali_redirect": False},
+        ]
+        path = tmp_path / "fiscal.jsonl"
+        raw = "".join(json.dumps(i, ensure_ascii=False) + "\n" for i in items)
+        path.write_text(raw, encoding="utf-8")
+        monkeypatch.setattr(campaigns, "EVALS_DIR", tmp_path)
+        from app.rag import embeddings
+
+        embeddings.set_embedder(FakeEmbedder())
+        try:
+            out_json = tmp_path / "suggestions.json"
+            assert evaluate.main(["--campaign", "fiscal", "--suggest", "--json",
+                                  str(out_json)]) == 0
+        finally:
+            embeddings.set_embedder(None)
+        text = capsys.readouterr().out
+        assert "à CONFIRMER" in text and "[fiscal-001]" in text
+        assert '{"document_id": "code-fictif", "article_number": "2"}' in text
+        assert "ATTENTION : refus attendu" in text
+        entries = json.loads(out_json.read_text(encoding="utf-8"))
+        first = entries[0]["candidates"]
+        assert first and first[0]["document_id"] == "code-fictif"
+        assert {"excerpt", "score", "below_threshold", "legal_status"} <= set(first[0])
+        assert len({(c["document_id"], c["article_number"]) for c in first}) == len(first)
+        # Lecture seule : le jeu d'évaluation n'est pas modifié.
+        assert path.read_text(encoding="utf-8") == raw
+
+    def test_filtre_de_domaine_et_identifiants(self, corpus_db):
+        _ingest(FakeEmbedder())
+        _set_domain("code-fictif", "travail")
+        item = {"id": "x", "status": "a_valider",
+                "question": "Combien de jours de congé annuel payé ?"}
+        engine = _engine("ok")
+        fiscal = campaigns.get("fiscal")
+        assert evaluate.suggest([item], 5, engine, campaign=fiscal)[0]["candidates"] == []
+        found = evaluate.suggest([item], 5, engine, campaign=fiscal, domain_filter=False)
+        assert found[0]["candidates"][0]["domain"] == "travail"
+        so = evaluate.suggest([{"id": "s", "status": "a_valider",
+                                "question": "Waa maxay xuquuqda shaqaalaha ee sharciga?"}], 5,
+                              engine)
+        assert so[0]["candidates"] == [] and "somali" in so[0]["note"]
+        with pytest.raises(SystemExit):
+            evaluate.main(["--campaign", "fiscal", "--suggest", "--ids", "inexistant"])

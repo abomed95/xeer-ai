@@ -4,6 +4,12 @@
     python -m app.corpus.evaluate --campaign fiscal --only-validated --record --actor EMAIL
     python -m app.corpus.evaluate --all --only-validated --record --actor EMAIL
     python -m app.corpus.evaluate --file tests/eval/law_eval.jsonl     # jeu général (phase 3)
+    python -m app.corpus.evaluate --campaign fiscal --suggest          # aide à la validation
+
+--suggest n'évalue rien et n'écrit rien : pour chaque question, il affiche les articles
+que le moteur trouve AUJOURD'HUI dans le corpus publié (y compris sous le seuil de
+pertinence, signalés), avec un extrait, pour aider la personne qui valide le jeu à
+renseigner expected_articles. Le choix reste humain : rien n'est recopié dans le jeu.
 
 Exige PostgreSQL (DATABASE_URL) avec le corpus publié et les embeddings configurés
 (LAW_EMBEDDING_*). Avec --generate, le fournisseur LLM du moteur Droit est appelé
@@ -97,6 +103,84 @@ def evaluate(items: list[dict], k: int, generate: bool, engine=None, *,
     }
 
 
+EXCERPT_CHARS = 220
+
+
+def suggest(items: list[dict], k: int, engine=None, *,
+            campaign: campaigns.Campaign | None = None, domain_filter: bool = True) -> list[dict]:
+    """Articles candidats par question, pour aider la validation humaine d'un jeu.
+
+    Lecture seule. Les passages sous le seuil de pertinence sont inclus et marqués
+    (below_threshold) : si le bon article n'apparaît que là, la question révèle un
+    défaut de recherche à corriger, pas un article à ignorer. Avec une campagne et
+    domain_filter, la recherche est limitée à ses domaines (plus les textes sans
+    domaine, comme les filtres d'espace).
+    """
+    from app.engines.law_engine import LawEngine, detect_language
+    from app.rag import hybrid_search
+
+    engine = engine or LawEngine()
+    filters = None
+    if campaign and domain_filter:
+        filters = {"domains": tuple(workspaces.fold(d) for d in campaign.domains)}
+    out = []
+    for item in items:
+        entry = {"id": item["id"], "status": item.get("status"), "question": item["question"],
+                 "expect_refusal": bool(item.get("expect_refusal")),
+                 "current_expected": item.get("expected_articles"), "candidates": []}
+        if item.get("expect_somali_redirect") or detect_language(item["question"]) == "so":
+            entry["note"] = "question en somali : réorientation, aucune recherche"
+            out.append(entry)
+            continue
+        seen = set()
+        for hit in engine._hits(item["question"], filters, k):
+            p = engine._to_passage(hit)
+            key = (p.metadata["document_id"], p.metadata["article_number"])
+            if key in seen:
+                continue
+            seen.add(key)
+            text = " ".join(p.text.split())
+            entry["candidates"].append({
+                "document_id": key[0], "article_number": key[1],
+                "article_label": p.metadata.get("article_label"),
+                "document_title": p.metadata.get("document_title"),
+                "domain": p.metadata.get("domain"),
+                "legal_status": p.metadata.get("legal_status"),
+                "score": None if p.score is None else round(float(p.score), 3),
+                "below_threshold": not hybrid_search.is_relevant(hit),
+                "excerpt": text[:EXCERPT_CHARS] + ("…" if len(text) > EXCERPT_CHARS else ""),
+            })
+        out.append(entry)
+    return out
+
+
+def format_suggestions(entries: list[dict]) -> str:
+    lines = ["Suggestions d'articles : à CONFIRMER en lisant le texte. Rien n'est écrit dans le "
+             "jeu d'évaluation.", ""]
+    for e in entries:
+        tag = "refus attendu" if e["expect_refusal"] else e["status"]
+        lines.append(f"[{e['id']}] ({tag}) {e['question']}")
+        if e.get("note"):
+            lines.append(f"    {e['note']}")
+        elif not e["candidates"]:
+            lines.append("    aucun passage trouvé")
+        for c in e["candidates"]:
+            flag = "  [sous le seuil]" if c["below_threshold"] else ""
+            label = c["article_label"] or "sans libellé"
+            domain = c["domain"] or "sans domaine"
+            lines.append(f"    - {c['document_id']} art. {c['article_number'] or '?'} ({label})"
+                         f" · {domain} · {c['legal_status']} · score {c['score']}{flag}")
+            lines.append(f"      « {c['excerpt']} »")
+            if c["article_number"] and not e["expect_refusal"]:
+                lines.append("      " + json.dumps({"document_id": c["document_id"],
+                                                    "article_number": c["article_number"]},
+                                                   ensure_ascii=False))
+        if e["expect_refusal"] and any(not c["below_threshold"] for c in e["candidates"]):
+            lines.append("    ATTENTION : refus attendu mais des passages passent le seuil.")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def load(path: Path, only_validated: bool) -> list[dict]:
     items = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
              if line.strip()]
@@ -134,7 +218,35 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--actor", help="adresse de la personne qui lance la mesure")
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--suggest", action="store_true",
+                        help="aide à la validation : articles candidats (lecture seule)")
+    parser.add_argument("--ids", help="avec --suggest : identifiants, séparés par des virgules")
+    parser.add_argument("--no-domain-filter", action="store_true",
+                        help="avec --suggest : chercher dans tout le corpus publié")
     args = parser.parse_args(argv)
+
+    if args.suggest:
+        if args.record or args.generate or args.all:
+            parser.error("--suggest s'utilise seul, avec --campaign ou --file.")
+        if args.campaign:
+            camp = campaigns.get(args.campaign)
+            items, _ = campaigns.load_eval(args.campaign)
+        else:
+            camp = None
+            items = load(args.file or Path("tests/eval/law_eval.jsonl"), args.only_validated)
+        if args.ids:
+            wanted_ids = {i.strip() for i in args.ids.split(",") if i.strip()}
+            unknown = wanted_ids - {i["id"] for i in items}
+            if unknown:
+                parser.error(f"identifiant(s) inconnu(s) : {', '.join(sorted(unknown))}")
+            items = [i for i in items if i["id"] in wanted_ids]
+        entries = suggest(items, args.k, campaign=camp,
+                          domain_filter=not args.no_domain_filter)
+        print(format_suggestions(entries))
+        if args.json:
+            args.json.write_text(json.dumps(entries, ensure_ascii=False, indent=2),
+                                 encoding="utf-8")
+        return 0
 
     if args.campaign or args.all:
         codes = [args.campaign] if args.campaign else [c.code for c in campaigns.CAMPAIGNS]
