@@ -152,6 +152,12 @@ table.data th, table.data td { padding: 8px; border-bottom: 1px solid var(--line
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.02rem; text-decoration: none; color: var(--text); }
 .brand-mark { width: 28px; height: 28px; border: 1px solid var(--gold); border-radius: 6px; display: grid; place-items: center; color: var(--gold); }
 .brand span { color: var(--gold); }
+/* Logo : version claire ou sombre selon le thème ; symbole seul sur petit écran. */
+.brand-logo { display: block; height: 26px; width: auto; }
+.brand-symbol { display: none; height: 26px; width: auto; }
+.logo-on-dark { display: none; }
+:root[data-theme="dark"] .brand-logo.logo-on-light { display: none; }
+:root[data-theme="dark"] .brand-logo.logo-on-dark { display: block; }
 
 .main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .topbar {
@@ -303,6 +309,10 @@ table.data th, table.data td { padding: 8px; border-bottom: 1px solid var(--line
 @media (max-width: 520px) {
   .topbar { padding: 6px 8px; }
   .topbar .brand-text, .topbar .btn .txt, #plan-chip { display: none; }
+  .topbar .brand-symbol.logo-on-light { display: block; }
+  :root[data-theme="dark"] .topbar .brand-symbol.logo-on-light { display: none; }
+  :root[data-theme="dark"] .topbar .brand-symbol.logo-on-dark { display: block; }
+  :root[data-theme="dark"] .topbar .brand-logo { display: none; }
   .engine-bar { padding: 6px 10px; }
   .msg.bot { padding: 12px; }
   .block { padding: 10px; }

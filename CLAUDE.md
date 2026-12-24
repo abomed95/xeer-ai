@@ -95,6 +95,10 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   post-déploiement `python -m app.ops.smoke --url URL [--expect law=on,...]` (lecture seule).
   `tests/test_release_guards.py` fige les 24 routes historiques de `main`, la chaîne de migrations
   et les drapeaux coupés par défaut.
+- Logo (phase 14) : version « nouvelle proposition » de Claude Design, sources `docs/brand/logo/`,
+  fichiers servis `frontend/assets/brand/` + icônes/favicon/og-cover dans `frontend/assets/`, logo
+  des exports `app/drafting/assets/logo-xeer-ai.png`. Ne jamais accoler le symbole au logo.
+  Détails : `docs/brand/LOGO.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

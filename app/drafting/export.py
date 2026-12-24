@@ -5,15 +5,21 @@ page, dans un encadré sous le titre, et la mention « Outil d'aide à la
 recherche. Ne constitue pas un avis juridique. » en pied de page. Les faits
 fournis par l'utilisateur sont recopiés tels quels sous un titre qui les dit
 non vérifiés. Rien n'est complété : un champ vide devient « [à compléter] ».
+Le logo Xeer AI figure en haut à gauche de chaque page s'il est présent dans
+l'image ; le marquage, lui, est toujours écrit.
 """
 import io
 import re
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 from app.drafting.generator import LETTER_CLOSING, LETTER_OPENING, PLACEHOLDER
 
 BULLET_RE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+# Logo horizontal, version pour fond blanc (rendu PNG du SVG de docs/brand/logo).
+LOGO = Path(__file__).with_name("assets") / "logo-xeer-ai.png"
+LOGO_RATIO = 202 / 900  # hauteur / largeur du PNG
 
 
 def blocks(body: str) -> list[tuple[str, str]]:
@@ -88,7 +94,7 @@ def _sections(content: dict):
 def to_docx(content: dict) -> bytes:
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
-    from docx.shared import Pt, RGBColor
+    from docx.shared import Mm, Pt, RGBColor
 
     red = RGBColor(0x9B, 0x1C, 0x1C)
     doc = Document()
@@ -100,6 +106,8 @@ def to_docx(content: dict) -> bytes:
     head.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = head.add_run(content["mark"].upper())
     r.bold, r.font.size, r.font.color.rgb = True, Pt(9), red
+    if LOGO.is_file():  # sous le marquage, qui reste la première ligne de chaque page
+        section.header.add_paragraph().add_run().add_picture(str(LOGO), width=Mm(30))
     foot = section.footer.paragraphs[0]
     foot.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = foot.add_run(f"{content['notice']} — {content['mark']}.")
@@ -175,6 +183,10 @@ def to_pdf(content: dict) -> bytes:
 
     def frame(canvas, doc_):
         canvas.saveState()
+        if LOGO.is_file():
+            w = 28 * mm
+            canvas.drawImage(str(LOGO), 18 * mm, A4[1] - 15 * mm, width=w, height=w * LOGO_RATIO,
+                             mask="auto")
         canvas.setFont("Helvetica-Bold", 8.5)
         canvas.setFillColor(red)
         canvas.drawCentredString(A4[0] / 2, A4[1] - 12 * mm, content["mark"].upper())

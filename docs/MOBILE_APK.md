@@ -41,7 +41,9 @@ npx cap open android    # build APK depuis Android Studio
 
 ## Icônes
 
-Les icônes vectorielles sont dans `frontend/assets/icon.svg` et
-`icon-maskable.svg`. PWABuilder/Bubblewrap génèrent automatiquement les PNG
-aux bonnes tailles à partir du manifest ; si un outil exige des PNG, exportez
-le SVG en 192×192 et 512×512 (par ex. avec Inkscape ou https://svgtopng.com).
+Icônes du logo Xeer AI (phase 14, `docs/brand/LOGO.md`) : vectorielles
+(`frontend/assets/icon.svg`, `icon-maskable.svg`) et PNG prêts à l'emploi
+(`icon-192.png`, `icon-512.png`, `icon-maskable-192.png`, `icon-maskable-512.png`),
+tous déclarés dans le manifest. L'icône d'un APK déjà installé ne change qu'avec
+une nouvelle version : régénérer avec Bubblewrap/PWABuilder, incrémenter
+`versionCode`, publier.
