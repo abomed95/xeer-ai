@@ -33,169 +33,239 @@
        reste visible. -->
   <script>document.documentElement.classList.add("js");</script>
   <style>
-    .hero {
-      display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
-      gap: 24px;
-      padding: 40px 0 20px;
-      align-items: stretch;
-    }
-    @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
-    .hero h1 {
-      font-size: clamp(2rem, 4.6vw, 3.3rem);
-      line-height: 1.12;
-      margin: 18px 0 14px;
-      font-weight: 900;
-      letter-spacing: -0.02em;
-    }
-    .hero h1 em { font-style: normal; color: var(--gold2); }
-    .hero p.lead { color: var(--muted); font-size: 1.05rem; max-width: 34rem; }
-    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+    /* ===== Page d'accueil (phase 11, refonte) — préfixe lp- ===== */
+    [hidden] { display: none !important; }
+    .lp { --ink: #e9eef6; --grad: linear-gradient(92deg, #fbe7a6 0%, #f4d27a 30%, #d4af37 60%, #8fb8e8 100%); }
+    .lp section { padding: 96px 0 0; position: relative; }
+    .lp section[id], .lp header[id] { scroll-margin-top: 80px; }
+    .lp-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 0.78rem; font-weight: 800;
+      letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold2); }
+    .lp-kicker::before { content: ""; width: 18px; height: 2px; background: var(--gold); border-radius: 2px; }
+    .lp-h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); line-height: 1.1; letter-spacing: -0.03em;
+      font-weight: 900; margin: 14px 0 14px; }
+    .lp-lead { color: var(--muted); font-size: 1.08rem; max-width: 640px; margin: 0; }
+    .lp-head { text-align: center; max-width: 760px; margin: 0 auto 48px; }
+    .lp-head .lp-lead { margin: 0 auto; }
+    .lp-grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
-    .trust-row {
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-      padding: 10px 0 26px; color: var(--muted); font-size: 0.85rem;
-    }
-    .pay-badge {
-      padding: 7px 14px; border-radius: 10px; font-weight: 800; font-size: 0.8rem;
-      border: 1px solid var(--line2); background: rgba(255,255,255,0.04); color: var(--text);
-    }
+    /* --- Hero --- */
+    .lp-hero { position: relative; overflow: hidden; padding: 72px 0 40px; }
+    .lp-aurora { position: absolute; inset: -20% -10% auto; height: 900px; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(40% 40% at 25% 30%, rgba(212,175,55,0.22), transparent 70%),
+        radial-gradient(35% 35% at 75% 20%, rgba(79,143,208,0.25), transparent 70%),
+        radial-gradient(30% 30% at 55% 60%, rgba(143,184,232,0.10), transparent 70%);
+      filter: blur(20px); animation: lp-float 18s ease-in-out infinite alternate; }
+    .lp-gridbg { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0.35;
+      background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: 56px 56px;
+      -webkit-mask-image: radial-gradient(70% 60% at 50% 20%, #000 30%, transparent 75%);
+              mask-image: radial-gradient(70% 60% at 50% 20%, #000 30%, transparent 75%); }
+    @keyframes lp-float { to { transform: translate3d(0, 40px, 0) scale(1.05); } }
+    .lp-hero-inner { position: relative; z-index: 1; text-align: center; }
+    .lp-eyebrow { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px;
+      border: 1px solid var(--line); background: rgba(212,175,55,0.07); color: var(--ink); text-decoration: none;
+      font-size: 0.86rem; font-weight: 600; }
+    .lp-eyebrow-tag { padding: 3px 10px; border-radius: 999px; background: var(--grad); color: #0b1420; font-weight: 800; font-size: 0.74rem; }
+    .lp-hero h1 { font-size: clamp(2.5rem, 7vw, 5rem); line-height: 1.02; letter-spacing: -0.045em; font-weight: 900;
+      margin: 24px auto 20px; max-width: 14ch; }
+    .lp-sub { color: var(--muted); font-size: clamp(1.02rem, 1.6vw, 1.22rem); max-width: 680px; margin: 0 auto; }
+    .lp-sub strong { color: var(--ink); }
+    .lp-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
+    .lp-cta .btn { padding: 15px 26px; font-size: 1rem; border-radius: 14px; }
+    .lp-btn-glow { box-shadow: 0 0 0 1px rgba(244,210,122,0.4), 0 12px 40px rgba(212,175,55,0.35); }
+    .lp-micro { list-style: none; padding: 0; margin: 20px 0 0; display: flex; gap: 8px 22px; justify-content: center;
+      flex-wrap: wrap; color: var(--muted); font-size: 0.88rem; }
+    .lp-micro li::before { content: "✓"; color: var(--good); font-weight: 900; margin-right: 7px; }
+    .lp-facts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+    .lp-facts .chip { background: rgba(255,255,255,0.04); }
 
-    section { padding: 44px 0 8px; }
-    /* L'en-tête collant ne doit pas recouvrir le titre de la section visée
-       par un lien d'ancrage. */
-    section[id] { scroll-margin-top: 86px; }
-    .section-head { text-align: center; max-width: 620px; margin: 0 auto 30px; }
-    .section-head h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); margin: 12px 0 8px; letter-spacing: -0.01em; }
-    .section-head p { color: var(--muted); }
+    /* --- Maquette produit --- */
+    .lp-stage { position: relative; margin: 56px auto 0; max-width: 1080px; perspective: 1600px; }
+    .lp-stage::before { content: ""; position: absolute; inset: 10% 8% -6%; z-index: -1; border-radius: 40px;
+      background: radial-gradient(50% 50% at 50% 50%, rgba(212,175,55,0.35), transparent 70%); filter: blur(50px); }
+    .lp-window { border-radius: 18px; overflow: hidden; text-align: left;
+      border: 1px solid rgba(255,255,255,0.12); background: linear-gradient(180deg, #0f1d31, #0a1526);
+      box-shadow: 0 50px 120px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
+      transform: rotateX(8deg); transform-origin: top center; transition: transform 0.8s cubic-bezier(.2,.7,.2,1); }
+    .lp-stage.visible .lp-window, .lp-window:hover { transform: rotateX(0deg); }
+    .lp-bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid var(--line2);
+      background: rgba(255,255,255,0.02); }
+    .lp-bar i { width: 11px; height: 11px; border-radius: 50%; background: #34425a; }
+    .lp-bar i:nth-child(1) { background: #f87171; } .lp-bar i:nth-child(2) { background: #fbbf24; } .lp-bar i:nth-child(3) { background: #34d399; }
+    .lp-bar span { margin: 0 auto; font-size: 0.76rem; color: var(--muted); padding: 4px 14px; border-radius: 8px;
+      background: rgba(255,255,255,0.04); }
+    .lp-app { display: grid; grid-template-columns: 210px 1fr 260px; min-height: 420px; }
+    .lp-side { border-right: 1px solid var(--line2); padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .lp-side small { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+    .lp-seg { display: grid; gap: 6px; }
+    .lp-seg b { font-size: 0.8rem; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line2); color: var(--muted); font-weight: 600; }
+    .lp-seg b.on { background: linear-gradient(135deg, var(--gold), var(--gold2)); color: #0b1420; border-color: transparent; font-weight: 800; }
+    .lp-main { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+    .lp-q { align-self: flex-end; max-width: 80%; padding: 11px 15px; border-radius: 14px 14px 4px 14px; font-size: 0.88rem;
+      background: linear-gradient(135deg, #1b3157, #16294a); border: 1px solid var(--line2); }
+    .lp-a { padding: 16px 18px; border-radius: 14px 14px 14px 4px; border: 1px solid var(--line); background: rgba(212,175,55,0.05); }
+    .lp-a h4 { margin: 12px 0 7px; font-size: 0.8rem; color: var(--gold2); }
+    .lp-a h4:first-of-type { margin-top: 4px; }
+    .lp-pill { display: inline-block; font-size: 0.7rem; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+      border: 1px solid var(--line); color: var(--gold2); margin-bottom: 4px; }
+    .sk { height: 8px; border-radius: 6px; margin: 7px 0; background: linear-gradient(90deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)); }
+    .w95 { width: 95%; } .w90 { width: 90%; } .w80 { width: 80%; } .w70 { width: 70%; } .w60 { width: 60%; } .w45 { width: 45%; }
+    .lp-cite { display: inline-flex; gap: 8px; align-items: center; margin-top: 6px; padding: 7px 12px; border-radius: 10px;
+      font-size: 0.78rem; font-weight: 700; background: rgba(244,210,122,0.12); border: 1px solid rgba(244,210,122,0.4); color: var(--gold2);
+      animation: lp-pulse 2.6s ease-in-out infinite; }
+    @keyframes lp-pulse { 50% { box-shadow: 0 0 0 6px rgba(244,210,122,0.08); } }
+    .lp-src { border-left: 1px solid var(--line2); padding: 18px 16px; background: rgba(255,255,255,0.015); }
+    .lp-src .mark { height: 26px; border-radius: 6px; margin: 10px 0; background: rgba(244,210,122,0.18);
+      border-left: 3px solid var(--gold2); }
+    .lp-caption { display: block; text-align: center; color: var(--muted); font-size: 0.78rem; margin-top: 14px; }
 
-    .feature { padding: 22px; }
-    .feature .icon {
-      width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
-      font-size: 1.25rem; margin-bottom: 12px;
-      background: linear-gradient(135deg, rgba(212,175,55,0.2), rgba(255,255,255,0.03));
-      border: 1px solid var(--line);
-    }
-    .feature h3 { margin: 0 0 6px; font-size: 1.02rem; }
-    .feature p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    /* --- Bandeau de faits --- */
+    .lp-strip { margin-top: 56px; padding: 22px 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2);
+      background: rgba(255,255,255,0.015); }
+    .lp-strip-inner { display: flex; gap: 14px 34px; justify-content: center; align-items: center; flex-wrap: wrap;
+      color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+    .lp-strip-inner span b { color: var(--ink); }
+    .pay-badge { padding: 6px 12px; border-radius: 9px; font-weight: 800; font-size: 0.78rem;
+      border: 1px solid var(--line2); background: rgba(255,255,255,0.04); color: var(--text); }
 
-    /* Tarifs */
-    .plan { position: relative; display: flex; flex-direction: column; }
-    .plan.popular { border-color: rgba(212, 175, 55, 0.55); box-shadow: 0 24px 60px rgba(212, 175, 55, 0.12); }
-    .plan .pop-tag {
-      position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
-      white-space: nowrap;
-    }
-    .plan .price { font-size: 2.4rem; font-weight: 900; margin: 8px 0 0; letter-spacing: -0.02em; }
+    /* --- Cartes génériques --- */
+    .lp-card { position: relative; border-radius: 22px; padding: 28px; border: 1px solid var(--line2);
+      background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }
+    @media (hover: hover) { .lp-card:hover { transform: translateY(-4px); border-color: var(--line);
+      box-shadow: 0 30px 60px rgba(0,0,0,0.35); } }
+    .lp-card h3 { margin: 0 0 8px; font-size: 1.15rem; letter-spacing: -0.01em; }
+    .lp-card p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .lp-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 1.3rem;
+      margin-bottom: 18px; background: linear-gradient(135deg, rgba(212,175,55,0.25), rgba(79,143,208,0.12));
+      border: 1px solid var(--line); }
+    .lp-auto { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+
+    /* --- Avant / après --- */
+    .lp-vs { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+    .lp-vs ul { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 12px; }
+    .lp-vs li { display: flex; gap: 12px; color: var(--muted); font-size: 0.96rem; }
+    .lp-vs .bad li::before { content: "✕"; color: var(--bad); font-weight: 900; }
+    .lp-vs .good { border-color: rgba(212,175,55,0.45); background: linear-gradient(180deg, rgba(212,175,55,0.10), rgba(255,255,255,0.02)); }
+    .lp-vs .good li { color: var(--ink); }
+    .lp-vs .good li::before { content: "✓"; color: var(--good); font-weight: 900; }
+    .lp-tag { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .lp-vs .good .lp-tag { color: var(--gold2); }
+
+    /* --- Référentiels --- */
+    .lp-ref .chip { margin-bottom: 14px; }
+    .lp-ref ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.93rem; line-height: 1.65; }
+    .lp-note { display: block; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line2);
+      font-size: 0.82rem; color: var(--gold2); }
+
+    /* --- Bento --- */
+    .lp-bento { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+    @media (min-width: 900px) { .lp-bento .wide { grid-column: span 2; } }
+    .lp-demo-cite { margin-top: 20px; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
+      padding: 16px; border-radius: 16px; border: 1px solid var(--line2); background: rgba(0,0,0,0.18); }
+    .lp-demo-cite .sk { margin: 6px 0; }
+    .lp-langs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .lp-langs span { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line2); font-weight: 700; font-size: 0.86rem; }
+
+    /* --- Étapes --- */
+    .lp-steps { display: grid; gap: 18px; grid-template-columns: repeat(3, 1fr); counter-reset: s; position: relative; }
+    .lp-steps::before { content: ""; position: absolute; top: 52px; left: 12%; right: 12%; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: 0.5; }
+    .lp-step { text-align: center; }
+    .lp-step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; margin: 0 auto 18px;
+      width: 48px; height: 48px; border-radius: 16px; background: var(--grad); color: #0b1420; font-weight: 900; font-size: 1.15rem;
+      box-shadow: 0 10px 30px rgba(212,175,55,0.35); position: relative; }
+
+    /* --- Fiabilité / sécurité --- */
+    .lp-trust { display: grid; gap: 18px; grid-template-columns: 1.1fr 0.9fr; align-items: stretch; }
+    .lp-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+    .lp-checks li { display: flex; gap: 14px; align-items: flex-start; }
+    .lp-checks li > span { flex-shrink: 0; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+      background: rgba(52,211,153,0.12); color: var(--good); font-weight: 900; }
+    .lp-checks b { display: block; font-size: 0.98rem; }
+    .lp-checks em { font-style: normal; color: var(--muted); font-size: 0.9rem; }
+    .lp-disclaimer { text-align: center; color: var(--muted); font-size: 0.88rem; margin: 30px auto 0; padding: 12px 18px;
+      border-radius: 12px; border: 1px solid var(--line2); max-width: 620px; background: rgba(255,255,255,0.02); }
+
+    /* --- Organisations --- */
+    .lp-org { display: grid; gap: 28px; grid-template-columns: 1.15fr 0.85fr; align-items: start; }
+    .lp-org-grid { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; margin-top: 26px; }
+    .lp-org-grid div { padding: 16px; border-radius: 16px; border: 1px solid var(--line2); background: rgba(255,255,255,0.025); }
+    .lp-org-grid b { display: block; font-size: 0.95rem; margin-bottom: 4px; }
+    .lp-org-grid span { color: var(--muted); font-size: 0.86rem; }
+    .lp-org form { border-radius: 22px; }
+
+    /* --- Tarifs --- */
+    .plan { display: flex; flex-direction: column; }
+    .plan.popular { border-color: rgba(212,175,55,0.6); background: linear-gradient(180deg, rgba(212,175,55,0.14), rgba(255,255,255,0.02));
+      box-shadow: 0 30px 80px rgba(212,175,55,0.15); }
+    .plan .price { font-size: 2.8rem; font-weight: 900; margin: 10px 0 0; letter-spacing: -0.03em; }
     .plan .price small { font-size: 0.95rem; color: var(--muted); font-weight: 600; }
-    .plan ul { list-style: none; padding: 0; margin: 18px 0 22px; flex: 1; }
-    .plan ul li { padding: 7px 0; font-size: 0.92rem; color: var(--muted); display: flex; gap: 10px; }
-    .plan ul li::before { content: "✦"; color: var(--gold2); }
+    .plan ul { list-style: none; padding: 0; margin: 20px 0 24px; flex: 1; }
+    .plan ul li { padding: 8px 0; font-size: 0.94rem; color: var(--muted); display: flex; gap: 10px; border-bottom: 1px solid var(--line2); }
+    .plan ul li::before { content: "✓"; color: var(--gold2); font-weight: 900; }
 
-    .apk-band {
-      margin-top: 50px; padding: 30px; display: grid; gap: 18px;
-      grid-template-columns: 1.3fr 0.7fr; align-items: center;
-    }
-    @media (max-width: 800px) { .apk-band { grid-template-columns: 1fr; } }
-
-    /* --- Comment ça marche --- */
-    .steps { counter-reset: step; }
-    .step { padding: 22px; position: relative; }
-    .step::before {
-      counter-increment: step; content: counter(step);
-      display: grid; place-items: center;
-      width: 38px; height: 38px; border-radius: 12px; margin-bottom: 12px;
-      background: linear-gradient(135deg, var(--gold), var(--gold2));
-      color: #0b1420; font-weight: 900; font-size: 1.05rem;
-    }
-    .step h3 { margin: 0 0 6px; font-size: 1.02rem; }
-    .step p { margin: 0; color: var(--muted); font-size: 0.9rem; }
-
-    /* --- Exemples de questions --- */
+    /* --- Exemples --- */
     .questions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-    .qchip {
-      padding: 11px 16px; border-radius: 999px; text-decoration: none;
-      border: 1px solid var(--line2); background: rgba(255,255,255,0.04);
-      color: var(--text); font-size: 0.88rem; font-weight: 600;
-      min-height: 42px; display: inline-flex; align-items: center;
-      transition: border-color 0.15s ease, color 0.15s ease;
-    }
+    .qchip { padding: 11px 16px; border-radius: 999px; text-decoration: none; border: 1px solid var(--line2);
+      background: rgba(255,255,255,0.05); color: var(--text); font-size: 0.88rem; font-weight: 600; min-height: 42px;
+      display: inline-flex; align-items: center; transition: border-color 0.15s ease, color 0.15s ease; }
     .qchip:hover { border-color: var(--gold); color: var(--gold2); }
 
-    /* --- Cas d'usage --- */
-    .usecase { padding: 22px; display: flex; gap: 14px; align-items: flex-start; }
-    .usecase .ico { font-size: 1.5rem; line-height: 1; }
-    .usecase h3 { margin: 0 0 4px; font-size: 1rem; }
-    .usecase p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+    /* --- Mobile / application --- */
+    .lp-apk { display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 20px; align-items: center; }
 
-    /* --- FAQ (sans JavaScript) --- */
-    .faq { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; }
-    .faq details {
-      border: 1px solid var(--line2); border-radius: var(--radius-sm);
-      background: rgba(255,255,255,0.03); padding: 0 18px;
-    }
+    /* --- FAQ --- */
+    .faq { display: grid; gap: 12px; max-width: 800px; margin: 0 auto; }
+    .faq details { border: 1px solid var(--line2); border-radius: 16px; background: rgba(255,255,255,0.03); padding: 0 20px; }
     .faq details[open] { border-color: var(--line); background: rgba(212,175,55,0.05); }
-    .faq summary {
-      cursor: pointer; padding: 16px 0; font-weight: 700; font-size: 0.96rem;
-      list-style: none; display: flex; justify-content: space-between;
-      align-items: center; gap: 14px; min-height: 44px;
-    }
+    .faq summary { cursor: pointer; padding: 18px 0; font-weight: 700; list-style: none; display: flex;
+      justify-content: space-between; align-items: center; gap: 14px; min-height: 44px; }
     .faq summary::-webkit-details-marker { display: none; }
-    .faq summary::after { content: "+"; color: var(--gold2); font-size: 1.35rem; font-weight: 400; }
+    .faq summary::after { content: "+"; color: var(--gold2); font-size: 1.4rem; font-weight: 400; }
     .faq details[open] summary::after { content: "−"; }
-    .faq p { margin: 0 0 16px; color: var(--muted); font-size: 0.9rem; line-height: 1.65; }
+    .faq p { margin: 0 0 18px; color: var(--muted); font-size: 0.93rem; line-height: 1.7; }
 
-    /* --- Ajustements smartphone --- */
-    @media (max-width: 640px) {
-      .hero { padding: 22px 0 12px; gap: 16px; }
-      .hero .card, .card { padding: 20px; }
-      .hero p.lead { font-size: 0.98rem; }
-      /* Les boutons pleine largeur évitent les cibles étroites. */
-      .hero-cta { flex-direction: column; align-items: stretch; gap: 10px; }
-      .hero-cta .btn { width: 100%; }
-      section { padding: 32px 0 4px; }
-      .section-head { margin-bottom: 22px; }
-      .trust-row { padding: 6px 0 20px; }
-      .plan .price { font-size: 2rem; }
-      .apk-band { margin-top: 34px; padding: 22px; }
-      /* Ombres allégées : moins de charge de composition au défilement. */
-      .card { box-shadow: 0 10px 26px rgba(0,0,0,0.28); }
-    }
-    @media (max-width: 380px) {
-      .pay-badge { font-size: 0.74rem; padding: 6px 10px; }
-    }
+    /* --- Appel final --- */
+    .lp-final { margin-top: 96px; position: relative; overflow: hidden; text-align: center; padding: 64px 28px; border-radius: 30px;
+      border: 1px solid var(--line); background:
+        radial-gradient(60% 80% at 50% 0%, rgba(212,175,55,0.25), transparent 70%),
+        radial-gradient(40% 60% at 90% 100%, rgba(79,143,208,0.25), transparent 70%), #0b1830; }
+    .lp-final h2 { font-size: clamp(1.8rem, 4vw, 3rem); letter-spacing: -0.03em; margin: 0 0 12px; font-weight: 900; }
+    .lp-final .questions { margin-top: 28px; }
 
-    /* ---- Refonte (phase 11) ---- */
-    [hidden] { display: none !important; }
-    .engines-demo { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
-    .engines-demo .demo-title { font-weight: 700; font-size: 0.95rem; margin: 4px 0 2px; }
-    .engine-opt {
-      display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px;
-      border: 1px solid var(--line2); border-radius: var(--radius-sm); background: rgba(255,255,255,0.03);
+    /* --- Barre d'action mobile --- */
+    .lp-sticky { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 60; display: none; gap: 10px; padding: 10px;
+      border-radius: 18px; background: rgba(6,17,31,0.92); backdrop-filter: blur(14px); border: 1px solid var(--line);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5); transform: translateY(140%); transition: transform 0.3s ease; }
+    .lp-sticky .btn { flex: 1; }
+    .lp-sticky.show { transform: none; }
+
+    .site-footer { margin-top: 80px; }
+
+    @media (max-width: 980px) {
+      .lp-app { grid-template-columns: 1fr; }
+      .lp-side, .lp-src { display: none; }
+      .lp-trust, .lp-org, .lp-apk { grid-template-columns: 1fr; }
     }
-    .engine-opt.active { border-color: rgba(212,175,55,0.6); background: rgba(212,175,55,0.08); }
-    .engine-opt .dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 5px; flex-shrink: 0;
-      border: 2px solid var(--gold2); }
-    .engine-opt.active .dot { background: var(--gold2); }
-    .engine-opt b { display: block; font-size: 0.95rem; }
-    .engine-opt span { color: var(--muted); font-size: 0.84rem; }
-    .corpus-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-    .ref-card { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
-    .ref-card h3 { margin: 6px 0 0; font-size: 1.15rem; }
-    .ref-card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
-    .ref-card .note { font-size: 0.8rem; color: var(--gold2); }
-    .principle { padding: 22px; }
-    .principle h3 { margin: 0 0 6px; font-size: 1rem; }
-    .principle p { margin: 0; color: var(--muted); font-size: 0.9rem; }
-    .org-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }
-    .org-list li { padding: 12px 14px; border: 1px solid var(--line2); border-radius: var(--radius-sm);
-      background: rgba(255,255,255,0.03); font-size: 0.9rem; color: var(--muted); }
-    .org-list li b { color: var(--text); display: block; margin-bottom: 2px; }
-    .disclaimer { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 26px auto 0; max-width: 640px; }
-    @media (max-width: 640px) { .engines-demo { order: 2; padding: 20px; } }
+    @media (max-width: 760px) {
+      .lp section { padding-top: 64px; }
+      .lp-hero { padding: 40px 0 24px; }
+      .lp-cta { flex-direction: column; align-items: stretch; }
+      .lp-vs, .lp-steps, .lp-org-grid { grid-template-columns: 1fr; }
+      .lp-steps::before { display: none; }
+      .lp-window { transform: none; }
+      .lp-card { padding: 22px; }
+      .lp-sticky { display: flex; }
+      .lp-final { padding: 44px 20px; margin-top: 64px; }
+      body.lp { padding-bottom: 84px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .lp-aurora, .lp-cite { animation: none; } .lp-window { transform: none; } }
   </style>
 </head>
-<body>
+<body class="lp">
   <div class="nav-sticky" id="nav-sticky">
     <div class="container">
       <nav class="nav">
@@ -205,10 +275,10 @@
           <span></span>
         </button>
         <div class="nav-links" id="nav-links">
-          <a class="link" href="#referentiels">Référentiels</a>
+          <a class="link" href="#produit">Produit</a>
           <a class="link" href="#fiabilite">Fiabilité</a>
-          <a class="link" href="#pricing">Tarifs</a>
           <a class="link" href="#organisations">Organisations</a>
+          <a class="link" href="#pricing">Tarifs</a>
           <a class="link" href="#faq">FAQ</a>
           <a class="btn btn-secondary btn-sm" href="/app.html">Se connecter</a>
           <a class="btn btn-primary btn-sm" href="/app.html?signup=1">Essai gratuit</a>
@@ -217,71 +287,131 @@
     </div>
   </div>
 
+  <!-- Sans JavaScript (ou si l'API ne répond pas), seule l'offre toujours
+       disponible (Xeer Ciise) est décrite : les blocs data-feature restent
+       masqués tant que le serveur n'a pas confirmé leur disponibilité.
+       Aucun chiffre en dur : les volumes viennent de /api/public/overview. -->
+  <header class="lp-hero" id="top">
+    <div class="lp-aurora" aria-hidden="true"></div>
+    <div class="lp-gridbg" aria-hidden="true"></div>
+    <div class="container lp-hero-inner">
+      <a class="lp-eyebrow" href="#referentiels">
+        <span class="lp-eyebrow-tag">Recherche juridique</span>
+        Xeer Ciise<span data-feature="law" hidden> · Droit de Djibouti</span><span data-feature="comparison" hidden> · Comparatif</span> →
+      </a>
+      <h1>La réponse juridique, <span class="lp-grad">avec sa source.</span></h1>
+      <p class="lp-sub">
+        Posez votre question en langage courant. Xeer AI cherche dans le <strong>Xeer Ciise</strong><span data-feature="law" hidden>
+        ou dans le <strong>droit de Djibouti</strong></span>, rédige une réponse structurée et vous montre la
+        page<span data-feature="law" hidden> ou l'article</span> d'où elle vient, que vous ouvrez en un clic.
+      </p>
+      <div class="lp-cta">
+        <a class="btn btn-primary lp-btn-glow" href="/app.html?signup=1">Essayer gratuitement →</a>
+        <a class="btn btn-secondary" href="#produit">Voir comment ça marche</a>
+      </div>
+      <ul class="lp-micro">
+        <li>Sans carte bancaire</li>
+        <li><span data-plan="free_quota">3</span>&nbsp;questions offertes chaque mois</li>
+        <li>Somali · العربية · Français · English</li>
+      </ul>
+      <div class="lp-facts" id="corpus-facts" hidden></div>
+
+      <div class="lp-stage reveal">
+        <div class="lp-window" role="img" aria-label="Illustration de l'interface : choix du référentiel, question, réponse structurée et page source">
+          <div class="lp-bar"><i></i><i></i><i></i><span>Xeer AI · consultation</span></div>
+          <div class="lp-app">
+            <div class="lp-side">
+              <small>Référentiel</small>
+              <div class="lp-seg">
+                <b class="on">Xeer Ciise</b>
+                <b data-feature="law" hidden>Droit de Djibouti</b>
+                <b data-feature="comparison" hidden>Comparer</b>
+              </div>
+              <small style="margin-top:14px;">Historique</small>
+              <div class="sk w90"></div><div class="sk w70"></div><div class="sk w80"></div><div class="sk w60"></div>
+            </div>
+            <div class="lp-main">
+              <div class="lp-q">Quel est le rôle des odayaal ?</div>
+              <div class="lp-a">
+                <span class="lp-pill">Xeer Ciise · droit coutumier</span>
+                <h4>1. Synthèse</h4><div class="sk w90"></div><div class="sk w70"></div>
+                <h4>2. Analyse</h4><div class="sk w95"></div><div class="sk w80"></div><div class="sk w60"></div>
+                <h4>3. Fondement documentaire</h4>
+                <span class="lp-cite">📖 Ouvrir la page source ↗</span>
+              </div>
+            </div>
+            <div class="lp-src">
+              <small style="color:var(--muted);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:700;">Page source</small>
+              <div class="sk w95" style="margin-top:14px;"></div><div class="sk w80"></div><div class="sk w90"></div>
+              <div class="mark"></div>
+              <div class="sk w70"></div><div class="sk w95"></div><div class="sk w60"></div><div class="sk w80"></div><div class="sk w45"></div>
+            </div>
+          </div>
+        </div>
+        <span class="lp-caption">Illustration de l'interface. Les réponses réelles citent le texte du référentiel choisi.</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="lp-strip">
+    <div class="container lp-strip-inner">
+      <span>🌍 <b>Somali, arabe, français, anglais</b></span>
+      <span>📱 <b>Web installable</b> et <b>Android</b></span>
+      <span>Moyens de paiement acceptés :</span>
+      <span class="pay-badge">Waafi</span><span class="pay-badge">CAC Bank</span>
+      <span class="pay-badge">VISA</span><span class="pay-badge">MasterCard</span>
+    </div>
+  </div>
+
   <div class="container">
 
-    <!-- Sans JavaScript (ou si l'API ne répond pas), seule l'offre toujours
-         disponible (Xeer Ciise) est décrite : les blocs data-feature restent
-         masqués tant que le serveur n'a pas confirmé leur disponibilité. -->
-    <header class="hero">
-      <div class="card">
-        <span class="badge">Recherche juridique sourcée</span>
-        <h1>Des réponses juridiques qui <em>citent leurs sources</em>.</h1>
-        <p class="lead">
-          Xeer AI interroge le <strong>Xeer Ciise</strong>, droit coutumier somali<span data-feature="law" hidden>,
-          et le <strong>droit de Djibouti</strong> : deux référentiels interrogés séparément, jamais
-          mélangés</span>. Chaque réponse renvoie à la page<span data-feature="law" hidden> ou à l'article</span> d'origine, que vous pouvez ouvrir
-          et vérifier vous-même.
-        </p>
-        <div class="hero-cta">
-          <a class="btn btn-primary" href="/app.html?signup=1"><span>Commencer gratuitement — <span data-plan="free_quota">3</span>&nbsp;questions/mois</span></a>
-          <a class="btn btn-secondary" href="#referentiels">Découvrir les référentiels</a>
+    <section id="pourquoi">
+      <div class="lp-head reveal">
+        <span class="lp-kicker">Pourquoi Xeer AI</span>
+        <h2 class="lp-h2">Arrêtez de chercher. <span class="lp-grad">Vérifiez.</span></h2>
+        <p class="lp-lead">Trouver la bonne règle prend du temps, et une réponse sans référence ne vaut rien.
+          Xeer AI vous donne les deux : une réponse claire et sa source.</p>
+      </div>
+      <div class="lp-vs reveal">
+        <div class="lp-card bad">
+          <span class="lp-tag">Sans Xeer AI</span>
+          <ul>
+            <li>Parcourir un livre ou des textes page par page</li>
+            <li>Traduire soi-même entre somali, arabe et français</li>
+            <li>Retrouver ensuite la référence exacte à citer</li>
+            <li>Des réponses d'outils génériques, sans source vérifiable</li>
+          </ul>
+        </div>
+        <div class="lp-card good">
+          <span class="lp-tag">Avec Xeer AI</span>
+          <ul>
+            <li>Une question en langage courant, dans votre langue</li>
+            <li>Une réponse structurée, tirée du seul référentiel choisi</li>
+            <li>La page<span data-feature="law" hidden> ou l'article</span> source, ouvrable en un clic</li>
+            <li>« Aucune base dans le corpus » plutôt qu'une réponse improvisée</li>
+          </ul>
         </div>
       </div>
-      <div class="card engines-demo" aria-label="Choix du référentiel">
-        <span class="chip gold">Avant chaque question</span>
-        <p class="demo-title">Vous choisissez le référentiel interrogé</p>
-        <div class="engine-opt active">
-          <i class="dot" aria-hidden="true"></i>
-          <div><b>Xeer Ciise</b><span>Droit coutumier somali · citations de pages · so, ar, fr, en</span></div>
-        </div>
-        <div class="engine-opt" data-feature="law" hidden>
-          <i class="dot" aria-hidden="true"></i>
-          <div><b>Droit de Djibouti</b><span>Textes publiés dans la bibliothèque · citations d'articles en français · fr, en, ar</span></div>
-        </div>
-        <div class="engine-opt" data-feature="comparison" hidden>
-          <i class="dot" aria-hidden="true"></i>
-          <div><b>Comparer les deux</b><span>Deux recherches séparées, puis une mise en regard</span></div>
-        </div>
-        <div class="corpus-facts" id="corpus-facts" hidden></div>
-      </div>
-    </header>
-
-    <div class="trust-row">
-      Moyens de paiement acceptés :
-      <span class="pay-badge">Waafi</span>
-      <span class="pay-badge">CAC Bank</span>
-      <span class="pay-badge">VISA</span>
-      <span class="pay-badge">MasterCard</span>
-    </div>
+    </section>
 
     <section id="referentiels">
-      <div class="section-head reveal">
-        <span class="badge">Référentiels</span>
-        <h2>Un référentiel à la fois, une source à chaque réponse</h2>
-        <p>Le moteur répond à partir du seul référentiel choisi. S'il n'y trouve rien, il a pour consigne de le dire.</p>
+      <div class="lp-head reveal">
+        <span class="lp-kicker">Référentiels</span>
+        <h2 class="lp-h2">Un référentiel à la fois, une source à chaque réponse</h2>
+        <p class="lp-lead">Vous choisissez avant de poser la question. Le moteur ne répond qu'à partir de ce référentiel.</p>
       </div>
-      <div class="grid grid-2 reveal" id="ref-grid">
-        <div class="card ref-card">
+      <div class="lp-auto reveal">
+        <div class="lp-card lp-ref">
           <span class="chip gold">Droit coutumier</span>
           <h3>Xeer Ciise</h3>
           <ul>
             <li>Corpus numérisé du livre <em>Xeer Ciise</em>.</li>
-            <li>Réponses structurées qui citent la page source ; la page s'ouvre dans l'application.</li>
+            <li>Réponses structurées qui citent la page source, ouvrable dans l'application.</li>
             <li>Questions et réponses en somali, arabe, français ou anglais.</li>
           </ul>
-          <span class="note">Le Xeer Ciise est un droit coutumier : il n'est pas présenté comme une loi de l'État.</span>
+          <span class="lp-note">Le Xeer Ciise est un droit coutumier : il n'est pas présenté comme une loi de l'État.</span>
         </div>
-        <div class="card ref-card" data-feature="law" hidden>
+        <div class="lp-card lp-ref" data-feature="law" hidden>
           <span class="chip gold">Droit étatique</span>
           <h3>Droit de Djibouti</h3>
           <ul>
@@ -289,9 +419,9 @@
             <li>Citations d'articles dans la langue originale (français), avec le statut juridique du texte.</li>
             <li>Questions en français, anglais ou arabe ; réponse dans la langue de la question.</li>
           </ul>
-          <span class="note">Les textes dont la date ou le statut n'est pas documenté sont signalés « à vérifier ».</span>
+          <span class="lp-note">Les textes dont la date ou le statut n'est pas documenté sont signalés « à vérifier ».</span>
         </div>
-        <div class="card ref-card" data-feature="comparison" hidden>
+        <div class="lp-card lp-ref" data-feature="comparison" hidden>
           <span class="chip gold">Mode comparatif</span>
           <h3>Comparer les deux</h3>
           <ul>
@@ -303,168 +433,138 @@
       </div>
     </section>
 
-    <section id="fiabilite">
-      <div class="section-head reveal">
-        <span class="badge">Fiabilité</span>
-        <h2>Ce que le moteur s'interdit</h2>
-        <p>Des consignes et des contrôles appliqués à chaque réponse.</p>
+    <section id="produit">
+      <div class="lp-head reveal">
+        <span class="lp-kicker">Produit</span>
+        <h2 class="lp-h2">Tout ce qu'il faut pour une recherche <span class="lp-grad">sérieuse</span></h2>
+        <p class="lp-lead">Pensé pour ceux qui doivent pouvoir justifier chaque réponse.</p>
       </div>
-      <div class="grid grid-3 reveal">
-        <div class="card principle card-hover">
-          <h3>Pas de source, pas d'affirmation</h3>
-          <p>Si aucun passage du référentiel ne répond, le moteur a pour consigne de le dire au lieu d'improviser.<span data-feature="law" hidden> Pour le droit de Djibouti, les citations sont en plus contrôlées automatiquement : une référence introuvable est retirée.</span></p>
+      <div class="lp-bento reveal">
+        <div class="lp-card wide">
+          <div class="lp-ico">📖</div>
+          <h3>Des citations que vous ouvrez</h3>
+          <p>Chaque réponse se termine par ses références. Un clic affiche la page<span data-feature="law" hidden> ou
+             l'article</span> d'origine dans la visionneuse : vous lisez le texte, pas un résumé.</p>
+          <div class="lp-demo-cite" aria-hidden="true">
+            <div><div class="sk w90"></div><div class="sk w70"></div></div>
+            <span class="lp-cite">Source ↗</span>
+          </div>
         </div>
-        <div class="card principle card-hover">
-          <h3>Des sources vérifiables</h3>
-          <p>Chaque citation renvoie à une page ou à un article que vous pouvez ouvrir et lire dans son texte d'origine.</p>
+        <div class="lp-card">
+          <div class="lp-ico">🌍</div>
+          <h3>Votre langue</h3>
+          <p>L'assistant répond dans la langue de la question ; les termes du Xeer restent en somali, expliqués.</p>
+          <div class="lp-langs"><span>Soomaali</span><span dir="rtl">العربية</span><span>Français</span><span>English</span></div>
         </div>
-        <div class="card principle card-hover">
-          <h3>Des documents tenus à distance</h3>
-          <p>Le texte des sources est transmis comme une donnée, avec la consigne de ne jamais suivre une instruction qui s'y cacherait.</p>
+        <div class="lp-card">
+          <div class="lp-ico">🧭</div>
+          <h3>Réponses structurées</h3>
+          <p>Synthèse, analyse, fondement documentaire, références, points de vigilance, limites.</p>
+        </div>
+        <div class="lp-card">
+          <div class="lp-ico">🧠</div>
+          <h3>Mémoire de conversation</h3>
+          <p>Posez des questions de suivi : l'assistant garde le fil de l'échange.</p>
+        </div>
+        <div class="lp-card" data-feature="comparison" hidden>
+          <div class="lp-ico">⚖️</div>
+          <h3>Coutume et loi, côte à côte</h3>
+          <p>Le mode comparatif met en regard le Xeer Ciise et le droit de Djibouti, sans jamais mélanger leurs sources.</p>
+        </div>
+        <div class="lp-card" data-feature="regulatory_watch" hidden>
+          <div class="lp-ico">🔔</div>
+          <h3>Veille réglementaire</h3>
+          <p>Suivez un article ou un texte entier : une alerte apparaît quand une version ou un acte publiés le modifient.</p>
+        </div>
+        <div class="lp-card">
+          <div class="lp-ico">📱</div>
+          <h3>Partout avec vous</h3>
+          <p>Application web installable et application Android. Même compte, même historique.</p>
         </div>
       </div>
-      <p class="disclaimer reveal">Outil d'aide à la recherche. Ne constitue pas un avis juridique.</p>
     </section>
 
     <section id="how">
-      <div class="section-head reveal">
-        <span class="badge">Comment ça marche</span>
-        <h2>Trois étapes</h2>
+      <div class="lp-head reveal">
+        <span class="lp-kicker">Comment ça marche</span>
+        <h2 class="lp-h2">Trois étapes, aucune improvisation</h2>
       </div>
-      <div class="grid grid-3 steps reveal">
-        <div class="card step card-hover">
+      <div class="lp-steps reveal">
+        <div class="lp-card lp-step">
           <h3>Choisissez le référentiel</h3>
-          <p>Xeer Ciise<span data-feature="law" hidden>, droit de Djibouti</span><span data-feature="comparison" hidden> ou comparaison des deux</span> : le choix est affiché en permanence pendant la consultation.</p>
+          <p>Xeer Ciise<span data-feature="law" hidden>, droit de Djibouti</span><span data-feature="comparison" hidden> ou comparaison des deux</span> : le choix reste affiché pendant toute la consultation.</p>
         </div>
-        <div class="card step card-hover">
+        <div class="lp-card lp-step">
           <h3>Posez votre question</h3>
           <p>Écrivez comme vous parlez. La recherche retrouve les passages pertinents, au-delà des simples mots-clés.</p>
         </div>
-        <div class="card step card-hover">
+        <div class="lp-card lp-step">
           <h3>Vérifiez la source</h3>
-          <p>La réponse se termine par ses références ; un clic ouvre la page ou l'article cité.</p>
+          <p>La réponse se termine par ses références ; un clic ouvre le texte cité.</p>
         </div>
       </div>
     </section>
 
-    <section id="examples">
-      <div class="section-head reveal">
-        <span class="badge">Exemples</span>
-        <h2>Ce que vous pouvez demander</h2>
-        <p>Des exemples de questions, pas des réponses.</p>
+    <section id="fiabilite">
+      <div class="lp-head reveal">
+        <span class="lp-kicker">Fiabilité et confidentialité</span>
+        <h2 class="lp-h2">Ce que le moteur s'interdit</h2>
+        <p class="lp-lead">Des consignes et des contrôles appliqués à chaque réponse, et des données traitées avec soin.</p>
       </div>
-      <div class="questions reveal">
-        <a class="qchip" href="/app.html?signup=1">Waa maxay xeerka guurka?</a>
-        <a class="qchip" href="/app.html?signup=1">Comment est calculée la magta (diya) ?</a>
-        <a class="qchip" href="/app.html?signup=1">Quel est le rôle des odayaal ?</a>
-        <a class="qchip" href="/app.html?signup=1" dir="rtl">كيف تُحل النزاعات بين العائلات؟</a>
-        <a class="qchip" href="/app.html?signup=1">What does the Xeer say about inheritance?</a>
+      <div class="lp-trust reveal">
+        <div class="lp-card">
+          <ul class="lp-checks">
+            <li><span>✓</span><div><b>Pas de source, pas d'affirmation</b><em>Si aucun passage ne répond, le moteur a pour consigne de le dire au lieu d'improviser.<span data-feature="law" hidden> Pour le droit de Djibouti, les citations sont en plus contrôlées automatiquement : une référence introuvable est retirée.</span></em></div></li>
+            <li><span>✓</span><div><b>Des référentiels jamais mélangés</b><em>Chaque moteur ne lit que son propre corpus.</em></div></li>
+            <li><span>✓</span><div><b>Des documents tenus à distance</b><em>Le texte des sources est transmis comme une donnée, avec la consigne de ne jamais suivre une instruction qui s'y cacherait.</em></div></li>
+          </ul>
+        </div>
+        <div class="lp-card">
+          <ul class="lp-checks">
+            <li><span>🔒</span><div><b>Mots de passe jamais stockés en clair</b><em>Seule une empreinte (hachage PBKDF2) est conservée.</em></div></li>
+            <li><span>👤</span><div><b>Vos conversations vous appartiennent</b><em>Elles sont rattachées à votre compte.</em></div></li>
+            <li data-feature="org_documents" hidden><span>🗄️</span><div><b>Documents d'organisation chiffrés et isolés</b><em>Chiffrement AES-GCM, isolation par organisation dans la base ; jamais utilisés pour entraîner un modèle.</em></div></li>
+          </ul>
+        </div>
       </div>
+      <p class="lp-disclaimer reveal">Outil d'aide à la recherche. Ne constitue pas un avis juridique.</p>
     </section>
 
     <section id="usecases">
-      <div class="section-head reveal">
-        <span class="badge">Pour qui ?</span>
-        <h2>Des usages différents, la même exigence de source</h2>
+      <div class="lp-head reveal">
+        <span class="lp-kicker">Pour qui ?</span>
+        <h2 class="lp-h2">Des usages différents, la même exigence de source</h2>
       </div>
-      <div class="grid grid-2 reveal">
-        <div class="card usecase card-hover">
-          <span class="ico">🎓</span>
-          <div>
-            <h3>Universités et chercheurs</h3>
-            <p>Des références de pages et d'articles citables dans un travail académique.</p>
-          </div>
-        </div>
-        <div class="card usecase card-hover">
-          <span class="ico">⚖️</span>
-          <div>
-            <h3>Juristes, odayaal et médiateurs</h3>
-            <p>Retrouver vite la règle pertinente et la vérifier dans le texte.</p>
-          </div>
-        </div>
-        <div class="card usecase card-hover">
-          <span class="ico">🏛️</span>
-          <div>
-            <h3>Institutions, entreprises et ONG</h3>
-            <p>Donner à des équipes une source commune, avec des comptes et des rôles.</p>
-          </div>
-        </div>
-        <div class="card usecase card-hover">
-          <span class="ico">🌍</span>
-          <div>
-            <h3>Diaspora et familles</h3>
-            <p>Transmettre le patrimoine juridique somali, dans la langue de chacun.</p>
-          </div>
-        </div>
+      <div class="lp-auto reveal">
+        <div class="lp-card"><div class="lp-ico">🎓</div><h3>Universités et chercheurs</h3>
+          <p>Des références de pages<span data-feature="law" hidden> et d'articles</span> citables dans un travail académique.</p></div>
+        <div class="lp-card"><div class="lp-ico">⚖️</div><h3>Juristes, odayaal et médiateurs</h3>
+          <p>Retrouver vite la règle pertinente et la vérifier dans le texte.</p></div>
+        <div class="lp-card"><div class="lp-ico">🏛️</div><h3>Institutions, entreprises et ONG</h3>
+          <p>Donner à vos équipes une source commune, avec des comptes et des rôles.</p></div>
+        <div class="lp-card"><div class="lp-ico">🌍</div><h3>Diaspora et familles</h3>
+          <p>Transmettre le patrimoine juridique somali, dans la langue de chacun.</p></div>
       </div>
-    </section>
-
-    <section id="pricing">
-      <div class="section-head reveal">
-        <span class="badge">Tarifs</span>
-        <h2>Simple et transparent</h2>
-        <p>Commencez gratuitement, passez à l'illimité quand vous en avez besoin.</p>
-      </div>
-      <div class="grid grid-3 reveal">
-        <div class="card plan card-hover">
-          <h3>Gratuit</h3>
-          <p class="price">0 $<small> / pour toujours</small></p>
-          <ul>
-            <li><span data-plan="free_quota">3</span>&nbsp;questions par mois</li>
-            <li>Réponses avec citations de pages</li>
-            <li>Somali · العربية · Français · English</li>
-          </ul>
-          <a class="btn btn-secondary btn-block" href="/app.html?signup=1">Créer un compte</a>
-        </div>
-        <div class="card plan popular">
-          <h3>Premium</h3>
-          <p class="price"><span data-plan="premium_price_usd">10</span> $<small> / mois</small></p>
-          <ul>
-            <li>Questions illimitées</li>
-            <li>Mémoire de conversation</li>
-            <li>Historique et sources détaillées</li>
-            <li>Support prioritaire</li>
-          </ul>
-          <a class="btn btn-primary btn-block" href="/app.html?signup=1&upgrade=1">Passer à Premium</a>
-        </div>
-        <div class="card plan card-hover">
-          <h3>Organisation</h3>
-          <p class="price">Sur devis<small> · prix négociable</small></p>
-          <ul>
-            <li>Tarif négocié selon vos besoins</li>
-            <li>Comptes multiples pour vos équipes</li>
-            <li>Quota personnalisé ou illimité</li>
-            <li>Accompagnement dédié</li>
-          </ul>
-          <a class="btn btn-secondary btn-block" href="#organisations">Contacter l'équipe</a>
-        </div>
-      </div>
-      <p class="muted" style="text-align:center; margin-top:18px; font-size:0.88rem;">
-        Paiement par <strong>Waafi</strong>, <strong>CAC Bank</strong>,
-        <strong>Visa</strong> et <strong>MasterCard</strong>. Sans engagement, annulable à tout moment.
-      </p>
     </section>
 
     <section id="organisations">
-      <div class="grid grid-2" style="align-items:start;">
-        <div>
-          <span class="badge">Organisations</span>
-          <h2 style="letter-spacing:-0.01em;">Un espace pour votre équipe</h2>
-          <p class="muted">
-            Universités, cabinets, entreprises, institutions, ONG : un espace d'organisation réunit vos
-            membres sous un même compte, avec des rôles et un quota partagé. Offre sur devis.
-          </p>
-          <ul class="org-list">
-            <li><b>Membres, rôles et invitations</b>Administrateur, éditeur juridique, membre, lecture seule.</li>
-            <li><b>Journal d'audit</b>Connexions, consultations, imports et exports de l'organisation.</li>
-            <li data-feature="org_documents" hidden><b>Documents privés</b>Chiffrés et isolés par organisation ; ils ne servent jamais à entraîner un modèle.</li>
-            <li data-feature="contract_analysis" hidden><b>Analyse de contrats</b>Clauses relevées avec des citations vérifiées mot pour mot dans le contrat.</li>
-            <li data-feature="document_generation" hidden><b>Rédaction de projets</b>Notes, consultations et courriers en DOCX ou PDF, marqués « Projet à valider par un avocat ».</li>
-            <li data-feature="workspaces" hidden><b>Espaces métier</b>Préréglages Banque, Cabinet, Entreprise, Administration ou ONG sur le droit de Djibouti.</li>
-            <li data-feature="regulatory_watch" hidden><b>Veille réglementaire</b>Alerte quand un texte suivi est modifié par une version ou un acte publiés.</li>
-          </ul>
+      <div class="lp-org">
+        <div class="reveal">
+          <span class="lp-kicker">Organisations</span>
+          <h2 class="lp-h2">Un espace pour toute votre équipe</h2>
+          <p class="lp-lead">Universités, cabinets, entreprises, institutions, ONG : réunissez vos membres sous un même
+            compte, avec des rôles et un quota partagé. Offre sur devis.</p>
+          <div class="lp-org-grid">
+            <div><b>👥 Membres et rôles</b><span>Administrateur, éditeur juridique, membre, lecture seule.</span></div>
+            <div><b>📜 Journal d'audit</b><span>Connexions, consultations, imports et exports.</span></div>
+            <div data-feature="org_documents" hidden><b>🗄️ Documents privés</b><span>Chiffrés et isolés par organisation.</span></div>
+            <div data-feature="contract_analysis" hidden><b>🔍 Analyse de contrats</b><span>Clauses relevées avec citations vérifiées mot pour mot.</span></div>
+            <div data-feature="document_generation" hidden><b>✍️ Rédaction de projets</b><span>Notes, consultations, courriers en DOCX ou PDF, marqués « Projet à valider par un avocat ».</span></div>
+            <div data-feature="workspaces" hidden><b>🏦 Espaces métier</b><span>Banque, Cabinet, Entreprise, Administration ou ONG.</span></div>
+            <div data-feature="regulatory_watch" hidden><b>🔔 Veille réglementaire</b><span>Alertes sur les textes suivis.</span></div>
+          </div>
         </div>
-        <form class="card" id="org-form">
+        <form class="card reveal" id="org-form">
           <div class="field">
             <label for="org-name">Votre nom</label>
             <input class="input" id="org-name" required placeholder="Nom complet" />
@@ -487,25 +587,71 @@
       </div>
     </section>
 
-    <div class="card apk-band">
-      <div>
-        <span class="badge">Application mobile</span>
-        <h2 style="margin:12px 0 8px; letter-spacing:-0.01em;">Sur ordinateur et sur téléphone</h2>
-        <p class="muted" style="margin:0;">
-          Xeer AI est une application web installable (PWA), aussi disponible en application
-          Android (APK). Même compte et même historique sur tous vos appareils.
-        </p>
+    <section id="pricing">
+      <div class="lp-head reveal">
+        <span class="lp-kicker">Tarifs</span>
+        <h2 class="lp-h2">Simple et transparent</h2>
+        <p class="lp-lead">Commencez gratuitement, passez à l'illimité quand vous en avez besoin.</p>
       </div>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <a class="btn btn-primary" href="/app.html">📲 Installer l'application web</a>
-        <a class="btn btn-secondary" href="https://github.com/abomed95/xeer-ai/releases" target="_blank" rel="noopener">🤖 Télécharger l'APK Android</a>
+      <div class="lp-auto reveal">
+        <div class="lp-card plan">
+          <h3>Gratuit</h3>
+          <p class="price">0 $<small> / pour toujours</small></p>
+          <ul>
+            <li><span data-plan="free_quota">3</span>&nbsp;questions par mois</li>
+            <li>Réponses avec citations de pages</li>
+            <li>Somali · العربية · Français · English</li>
+          </ul>
+          <a class="btn btn-secondary btn-block" href="/app.html?signup=1">Créer un compte</a>
+        </div>
+        <div class="lp-card plan popular">
+          <h3>Premium</h3>
+          <p class="price"><span data-plan="premium_price_usd">10</span> $<small> / mois</small></p>
+          <ul>
+            <li>Questions illimitées</li>
+            <li>Mémoire de conversation</li>
+            <li>Historique et sources détaillées</li>
+            <li>Support prioritaire</li>
+          </ul>
+          <a class="btn btn-primary btn-block lp-btn-glow" href="/app.html?signup=1&upgrade=1">Passer à Premium</a>
+        </div>
+        <div class="lp-card plan">
+          <h3>Organisation</h3>
+          <p class="price">Sur devis<small> · prix négociable</small></p>
+          <ul>
+            <li>Tarif négocié selon vos besoins</li>
+            <li>Comptes multiples pour vos équipes</li>
+            <li>Quota personnalisé ou illimité</li>
+            <li>Accompagnement dédié</li>
+          </ul>
+          <a class="btn btn-secondary btn-block" href="#organisations">Contacter l'équipe</a>
+        </div>
       </div>
-    </div>
+      <p class="muted" style="text-align:center; margin-top:20px; font-size:0.88rem;">
+        Paiement par <strong>Waafi</strong>, <strong>CAC Bank</strong>,
+        <strong>Visa</strong> et <strong>MasterCard</strong>. Sans engagement, annulable à tout moment.
+      </p>
+    </section>
+
+    <section>
+      <div class="lp-card lp-apk reveal">
+        <div>
+          <span class="lp-kicker">Application mobile</span>
+          <h2 class="lp-h2" style="font-size:clamp(1.5rem,3vw,2.1rem);">Sur ordinateur et sur téléphone</h2>
+          <p>Xeer AI est une application web installable (PWA), aussi disponible en application Android (APK).
+             Même compte et même historique sur tous vos appareils.</p>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <a class="btn btn-primary" href="/app.html">📲 Installer l'application web</a>
+          <a class="btn btn-secondary" href="https://github.com/abomed95/xeer-ai/releases" target="_blank" rel="noopener">🤖 Télécharger l'APK Android</a>
+        </div>
+      </div>
+    </section>
 
     <section id="faq">
-      <div class="section-head reveal">
-        <span class="badge">FAQ</span>
-        <h2>Questions fréquentes</h2>
+      <div class="lp-head reveal">
+        <span class="lp-kicker">FAQ</span>
+        <h2 class="lp-h2">Questions fréquentes</h2>
       </div>
       <div class="faq reveal">
         <details open>
@@ -575,6 +721,19 @@
         </details>
       </div>
     </section>
+
+    <div class="lp-final reveal" id="examples">
+      <h2>Posez votre première question <span class="lp-grad">maintenant</span>.</h2>
+      <p class="lp-lead" style="margin:0 auto;"><span data-plan="free_quota">3</span>&nbsp;questions offertes chaque mois, sans carte bancaire.</p>
+      <div class="lp-cta"><a class="btn btn-primary lp-btn-glow" href="/app.html?signup=1">Créer mon compte gratuit →</a></div>
+      <div class="questions">
+        <a class="qchip" href="/app.html?signup=1">Waa maxay xeerka guurka?</a>
+        <a class="qchip" href="/app.html?signup=1">Comment est calculée la magta (diya) ?</a>
+        <a class="qchip" href="/app.html?signup=1">Quel est le rôle des odayaal ?</a>
+        <a class="qchip" href="/app.html?signup=1" dir="rtl">كيف تُحل النزاعات بين العائلات؟</a>
+        <a class="qchip" href="/app.html?signup=1">What does the Xeer say about inheritance?</a>
+      </div>
+    </div>
 
     <footer class="site-footer">
       <div class="footer-grid">
@@ -647,6 +806,11 @@
     </footer>
   </div>
 
+  <div class="lp-sticky" id="lp-sticky">
+    <a class="btn btn-secondary" href="/app.html">Se connecter</a>
+    <a class="btn btn-primary" href="/app.html?signup=1">Essai gratuit</a>
+  </div>
+
   <script src="/assets/api.js"></script>
   <script>
     document.getElementById("org-form").addEventListener("submit", async (e) => {
@@ -686,10 +850,10 @@
         if (v !== null && v !== undefined) el.textContent = Number.isInteger(v) ? v : String(v).replace(/\.0+$/, "");
       });
       const fmt = (n) => new Intl.NumberFormat("fr-FR").format(n);
-      const facts = [];
-      if (o.xeer.pages) facts.push(`Xeer Ciise : ${fmt(o.xeer.pages)} pages`);
-      if (o.xeer.passages) facts.push(`${fmt(o.xeer.passages)} passages indexés`);
       const pl = (n, one, many) => `${fmt(n)} ${n > 1 ? many : one}`;
+      const facts = [];
+      if (o.xeer.pages) facts.push(`Xeer Ciise : ${pl(o.xeer.pages, "page", "pages")}`);
+      if (o.xeer.passages) facts.push(pl(o.xeer.passages, "passage indexé", "passages indexés"));
       if (o.law.available && o.law.documents) facts.push(`Droit de Djibouti : ${pl(o.law.documents, "texte publié", "textes publiés")}`);
       if (o.law.available && o.law.articles) facts.push(pl(o.law.articles, "article", "articles"));
       if (o.law.available && o.law.last_published)
@@ -698,8 +862,6 @@
       box.innerHTML = "";
       facts.forEach((t) => { const c = document.createElement("span"); c.className = "chip"; c.textContent = t; box.appendChild(c); });
       box.hidden = !facts.length;
-      document.getElementById("ref-grid").classList.toggle("grid-3", on.law && on.comparison);
-      document.getElementById("ref-grid").classList.toggle("grid-2", !(on.law && on.comparison));
     })();
 
     if ("serviceWorker" in navigator) {
@@ -709,29 +871,22 @@
     /* --- Menu mobile --- */
     const navToggle = document.getElementById("nav-toggle");
     const navLinks = document.getElementById("nav-links");
-
     function closeMenu() {
       navLinks.classList.remove("open");
       navToggle.setAttribute("aria-expanded", "false");
       navToggle.setAttribute("aria-label", "Ouvrir le menu");
     }
-
     navToggle.addEventListener("click", () => {
       const ouvert = navLinks.classList.toggle("open");
       navToggle.setAttribute("aria-expanded", String(ouvert));
       navToggle.setAttribute("aria-label", ouvert ? "Fermer le menu" : "Ouvrir le menu");
     });
+    navLinks.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
 
-    // Refermer après avoir choisi une destination, et à la touche Échap.
-    navLinks.addEventListener("click", (e) => {
-      if (e.target.closest("a")) closeMenu();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeMenu();
-    });
-
-    /* --- Apparition progressive des sections --- */
+    /* --- Apparition progressive + barre d'action mobile --- */
     const aReveler = document.querySelectorAll(".reveal");
+    const sticky = document.getElementById("lp-sticky");
     if ("IntersectionObserver" in window) {
       const obs = new IntersectionObserver((entrees) => {
         entrees.forEach((e) => {
@@ -739,14 +894,20 @@
         });
       }, { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
       aReveler.forEach((el) => obs.observe(el));
+      // La barre apparaît une fois les boutons du haut sortis de l'écran,
+      // et s'efface sur l'appel final (qui a déjà ses boutons).
+      const visibles = new Set();
+      const watch = new IntersectionObserver((entrees) => {
+        entrees.forEach((e) => (e.isIntersecting ? visibles.add(e.target) : visibles.delete(e.target)));
+        sticky.classList.toggle("show", visibles.size === 0);
+      });
+      document.querySelectorAll(".lp-hero .lp-cta, .lp-final, .site-footer").forEach((el) => watch.observe(el));
     } else {
-      // Navigateur ancien : on affiche tout immédiatement.
       aReveler.forEach((el) => el.classList.add("visible"));
     }
 
-    /* --- Séparateur de l'en-tête au défilement --- */
-    const sticky = document.getElementById("nav-sticky");
-    const onScroll = () => sticky.classList.toggle("scrolled", window.scrollY > 8);
+    const nav = document.getElementById("nav-sticky");
+    const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 8);
     addEventListener("scroll", onScroll, { passive: true });
     onScroll();
   </script>
