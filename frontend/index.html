@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Xeer AI — L'assistant IA du Xeer Ciise</title>
-  <meta name="description" content="Explorez le droit coutumier somali (Xeer Ciise) avec une IA de recherche sémantique : réponses structurées, citations de pages, en somali, arabe, français et anglais." />
+  <title>Xeer AI — Recherche juridique sourcée : Xeer Ciise et droit de Djibouti</title>
+  <meta name="description" content="Xeer AI : recherche juridique dont chaque réponse cite sa source. Xeer Ciise (droit coutumier somali) avec citations de pages, en somali, arabe, français et anglais." />
   <meta name="theme-color" content="#0c1728" />
   <link rel="canonical" href="https://xeer-ai-579714985139.europe-west1.run.app/" />
   <!-- Aperçu lors du partage (WhatsApp, Facebook, LinkedIn, X…) -->
@@ -52,18 +52,6 @@
     .hero p.lead { color: var(--muted); font-size: 1.05rem; max-width: 34rem; }
     .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
 
-    .preview-chat { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
-    .bubble {
-      padding: 13px 16px;
-      border-radius: 16px;
-      font-size: 0.9rem;
-      max-width: 88%;
-      line-height: 1.5;
-    }
-    .bubble.q { align-self: flex-end; background: linear-gradient(135deg, #1b3157, #16294a); border: 1px solid var(--line2); }
-    .bubble.a { align-self: flex-start; background: rgba(212, 175, 55, 0.08); border: 1px solid var(--line); }
-    .bubble .src { display: block; margin-top: 8px; font-size: 0.76rem; color: var(--gold2); }
-
     .trust-row {
       display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
       padding: 10px 0 26px; color: var(--muted); font-size: 0.85rem;
@@ -109,19 +97,6 @@
       grid-template-columns: 1.3fr 0.7fr; align-items: center;
     }
     @media (max-width: 800px) { .apk-band { grid-template-columns: 1fr; } }
-
-    /* --- Bandeau de chiffres --- */
-    .stats {
-      display: grid; gap: 14px; grid-template-columns: repeat(2, 1fr);
-      margin: 8px 0 6px;
-    }
-    @media (min-width: 760px) { .stats { grid-template-columns: repeat(4, 1fr); } }
-    .stat { padding: 20px; text-align: center; }
-    .stat .num {
-      font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 900;
-      color: var(--gold2); letter-spacing: -0.02em; display: block;
-    }
-    .stat .lbl { color: var(--muted); font-size: 0.82rem; margin-top: 2px; display: block; }
 
     /* --- Comment ça marche --- */
     .steps { counter-reset: step; }
@@ -180,18 +155,44 @@
       .hero-cta .btn { width: 100%; }
       section { padding: 32px 0 4px; }
       .section-head { margin-bottom: 22px; }
-      .bubble { max-width: 100%; font-size: 0.86rem; }
       .trust-row { padding: 6px 0 20px; }
       .plan .price { font-size: 2rem; }
       .apk-band { margin-top: 34px; padding: 22px; }
       /* Ombres allégées : moins de charge de composition au défilement. */
       .card { box-shadow: 0 10px 26px rgba(0,0,0,0.28); }
-      .preview-chat { order: 2; }
     }
     @media (max-width: 380px) {
-      .stats { grid-template-columns: 1fr; }
       .pay-badge { font-size: 0.74rem; padding: 6px 10px; }
     }
+
+    /* ---- Refonte (phase 11) ---- */
+    [hidden] { display: none !important; }
+    .engines-demo { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+    .engines-demo .demo-title { font-weight: 700; font-size: 0.95rem; margin: 4px 0 2px; }
+    .engine-opt {
+      display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px;
+      border: 1px solid var(--line2); border-radius: var(--radius-sm); background: rgba(255,255,255,0.03);
+    }
+    .engine-opt.active { border-color: rgba(212,175,55,0.6); background: rgba(212,175,55,0.08); }
+    .engine-opt .dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 5px; flex-shrink: 0;
+      border: 2px solid var(--gold2); }
+    .engine-opt.active .dot { background: var(--gold2); }
+    .engine-opt b { display: block; font-size: 0.95rem; }
+    .engine-opt span { color: var(--muted); font-size: 0.84rem; }
+    .corpus-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    .ref-card { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+    .ref-card h3 { margin: 6px 0 0; font-size: 1.15rem; }
+    .ref-card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
+    .ref-card .note { font-size: 0.8rem; color: var(--gold2); }
+    .principle { padding: 22px; }
+    .principle h3 { margin: 0 0 6px; font-size: 1rem; }
+    .principle p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .org-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }
+    .org-list li { padding: 12px 14px; border: 1px solid var(--line2); border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.03); font-size: 0.9rem; color: var(--muted); }
+    .org-list li b { color: var(--text); display: block; margin-bottom: 2px; }
+    .disclaimer { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 26px auto 0; max-width: 640px; }
+    @media (max-width: 640px) { .engines-demo { order: 2; padding: 20px; } }
   </style>
 </head>
 <body>
@@ -204,11 +205,11 @@
           <span></span>
         </button>
         <div class="nav-links" id="nav-links">
-          <a class="link" href="#features">Fonctionnalités</a>
-          <a class="link" href="#how">Comment ça marche</a>
+          <a class="link" href="#referentiels">Référentiels</a>
+          <a class="link" href="#fiabilite">Fiabilité</a>
           <a class="link" href="#pricing">Tarifs</a>
-          <a class="link" href="#faq">FAQ</a>
           <a class="link" href="#organisations">Organisations</a>
+          <a class="link" href="#faq">FAQ</a>
           <a class="btn btn-secondary btn-sm" href="/app.html">Se connecter</a>
           <a class="btn btn-primary btn-sm" href="/app.html?signup=1">Essai gratuit</a>
         </div>
@@ -218,126 +219,130 @@
 
   <div class="container">
 
+    <!-- Sans JavaScript (ou si l'API ne répond pas), seule l'offre toujours
+         disponible (Xeer Ciise) est décrite : les blocs data-feature restent
+         masqués tant que le serveur n'a pas confirmé leur disponibilité. -->
     <header class="hero">
       <div class="card">
-        <span class="badge">Patrimoine juridique somali · IA</span>
-        <h1>Le savoir du <em>Xeer Ciise</em>, à portée de question.</h1>
+        <span class="badge">Recherche juridique sourcée</span>
+        <h1>Des réponses juridiques qui <em>citent leurs sources</em>.</h1>
         <p class="lead">
-          Xeer AI répond à vos questions sur le droit coutumier somali à partir du
-          corpus numérisé du Xeer Ciise — avec des réponses structurées, des
-          citations de pages vérifiables et la mémoire de vos conversations.
-          En somali, arabe, français ou anglais.
+          Xeer AI interroge le <strong>Xeer Ciise</strong>, droit coutumier somali<span data-feature="law" hidden>,
+          et le <strong>droit de Djibouti</strong> : deux référentiels interrogés séparément, jamais
+          mélangés</span>. Chaque réponse renvoie à la page<span data-feature="law" hidden> ou à l'article</span> d'origine, que vous pouvez ouvrir
+          et vérifier vous-même.
         </p>
         <div class="hero-cta">
-          <a class="btn btn-primary" href="/app.html?signup=1">Commencer gratuitement — 3 questions/mois</a>
-          <a class="btn btn-secondary" href="#pricing">Voir les tarifs</a>
+          <a class="btn btn-primary" href="/app.html?signup=1"><span>Commencer gratuitement — <span data-plan="free_quota">3</span>&nbsp;questions/mois</span></a>
+          <a class="btn btn-secondary" href="#referentiels">Découvrir les référentiels</a>
         </div>
       </div>
-      <div class="card preview-chat" aria-hidden="true">
-        <span class="chip gold">Aperçu en direct</span>
-        <div class="bubble q">Waa maxay xeerka guurka ee beesha Ciise?</div>
-        <div class="bubble a">
-          🔹 <strong>Qeexid</strong> — Xeerka guurku waa nidaamka dhaqameed ee
-          lagu maamulo guurka iyo xiriirka qoyska…
-          <span class="src">📌 Xigasho : bogga 47 · sources vérifiées</span>
+      <div class="card engines-demo" aria-label="Choix du référentiel">
+        <span class="chip gold">Avant chaque question</span>
+        <p class="demo-title">Vous choisissez le référentiel interrogé</p>
+        <div class="engine-opt active">
+          <i class="dot" aria-hidden="true"></i>
+          <div><b>Xeer Ciise</b><span>Droit coutumier somali · citations de pages · so, ar, fr, en</span></div>
         </div>
-        <div class="bubble q" dir="rtl">كيف تُحل النزاعات بين العائلات؟</div>
-        <div class="bubble a" dir="rtl">
-          🔹 <strong>التعريف</strong> — تُحل النزاعات عبر وساطة كبار السن
-          (odayaal) وفق أعراف الحير…
-          <span class="src" dir="ltr">📌 المرجع : bogga 63 · مذكرة المحادثة نشطة</span>
+        <div class="engine-opt" data-feature="law" hidden>
+          <i class="dot" aria-hidden="true"></i>
+          <div><b>Droit de Djibouti</b><span>Textes publiés dans la bibliothèque · citations d'articles en français · fr, en, ar</span></div>
         </div>
+        <div class="engine-opt" data-feature="comparison" hidden>
+          <i class="dot" aria-hidden="true"></i>
+          <div><b>Comparer les deux</b><span>Deux recherches séparées, puis une mise en regard</span></div>
+        </div>
+        <div class="corpus-facts" id="corpus-facts" hidden></div>
       </div>
     </header>
 
     <div class="trust-row">
-      Paiements sécurisés :
+      Moyens de paiement acceptés :
       <span class="pay-badge">Waafi</span>
       <span class="pay-badge">CAC Bank</span>
       <span class="pay-badge">VISA</span>
       <span class="pay-badge">MasterCard</span>
     </div>
 
-    <div class="stats reveal">
-      <div class="card stat card-hover">
-        <span class="num">131</span>
-        <span class="lbl">pages numérisées du Xeer Ciise</span>
-      </div>
-      <div class="card stat card-hover">
-        <span class="num">173</span>
-        <span class="lbl">passages indexés et citables</span>
-      </div>
-      <div class="card stat card-hover">
-        <span class="num">4</span>
-        <span class="lbl">langues : so · ar · fr · en</span>
-      </div>
-      <div class="card stat card-hover">
-        <span class="num">100 %</span>
-        <span class="lbl">réponses avec page source</span>
-      </div>
-    </div>
-
-    <section id="features">
+    <section id="referentiels">
       <div class="section-head reveal">
-        <span class="badge">Fonctionnalités</span>
-        <h2>Une plateforme pensée pour la fiabilité</h2>
-        <p>Chaque réponse s'appuie sur le corpus authentique, jamais sur l'improvisation.</p>
+        <span class="badge">Référentiels</span>
+        <h2>Un référentiel à la fois, une source à chaque réponse</h2>
+        <p>Le moteur répond à partir du seul référentiel choisi. S'il n'y trouve rien, il a pour consigne de le dire.</p>
+      </div>
+      <div class="grid grid-2 reveal" id="ref-grid">
+        <div class="card ref-card">
+          <span class="chip gold">Droit coutumier</span>
+          <h3>Xeer Ciise</h3>
+          <ul>
+            <li>Corpus numérisé du livre <em>Xeer Ciise</em>.</li>
+            <li>Réponses structurées qui citent la page source ; la page s'ouvre dans l'application.</li>
+            <li>Questions et réponses en somali, arabe, français ou anglais.</li>
+          </ul>
+          <span class="note">Le Xeer Ciise est un droit coutumier : il n'est pas présenté comme une loi de l'État.</span>
+        </div>
+        <div class="card ref-card" data-feature="law" hidden>
+          <span class="chip gold">Droit étatique</span>
+          <h3>Droit de Djibouti</h3>
+          <ul>
+            <li>Textes déposés, relus et publiés par des éditeurs juridiques dans la bibliothèque.</li>
+            <li>Citations d'articles dans la langue originale (français), avec le statut juridique du texte.</li>
+            <li>Questions en français, anglais ou arabe ; réponse dans la langue de la question.</li>
+          </ul>
+          <span class="note">Les textes dont la date ou le statut n'est pas documenté sont signalés « à vérifier ».</span>
+        </div>
+        <div class="card ref-card" data-feature="comparison" hidden>
+          <span class="chip gold">Mode comparatif</span>
+          <h3>Comparer les deux</h3>
+          <ul>
+            <li>La question est posée séparément au Xeer Ciise et au droit de Djibouti.</li>
+            <li>Les deux réponses, chacune avec ses sources, sont ensuite mises en regard.</li>
+            <li>Les deux corpus ne sont jamais fusionnés dans une même réponse.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="fiabilite">
+      <div class="section-head reveal">
+        <span class="badge">Fiabilité</span>
+        <h2>Ce que le moteur s'interdit</h2>
+        <p>Des consignes et des contrôles appliqués à chaque réponse.</p>
       </div>
       <div class="grid grid-3 reveal">
-        <div class="card feature card-hover">
-          <div class="icon">🔎</div>
-          <h3>Recherche sémantique</h3>
-          <p>Le moteur RAG retrouve les passages les plus pertinents du corpus numérisé du Xeer Ciise.</p>
+        <div class="card principle card-hover">
+          <h3>Pas de source, pas d'affirmation</h3>
+          <p>Si aucun passage du référentiel ne répond, le moteur a pour consigne de le dire au lieu d'improviser.<span data-feature="law" hidden> Pour le droit de Djibouti, les citations sont en plus contrôlées automatiquement : une référence introuvable est retirée.</span></p>
         </div>
-        <div class="card feature card-hover">
-          <div class="icon">📖</div>
-          <h3>Citations vérifiables</h3>
-          <p>Chaque réponse cite ses pages sources : définition, explication, importance.</p>
+        <div class="card principle card-hover">
+          <h3>Des sources vérifiables</h3>
+          <p>Chaque citation renvoie à une page ou à un article que vous pouvez ouvrir et lire dans son texte d'origine.</p>
         </div>
-        <div class="card feature card-hover">
-          <div class="icon">🧠</div>
-          <h3>Mémoire de conversation</h3>
-          <p>Posez des questions de suivi : l'assistant garde le fil de l'échange.</p>
-        </div>
-        <div class="card feature card-hover">
-          <div class="icon">🌍</div>
-          <h3>Multilingue</h3>
-          <p>Somali, arabe, français, anglais — l'assistant répond dans la langue de votre question.</p>
-        </div>
-        <div class="card feature card-hover">
-          <div class="icon">📱</div>
-          <h3>Web &amp; mobile (APK)</h3>
-          <p>Application web installable (PWA) et application Android pour un accès partout.</p>
-        </div>
-        <div class="card feature card-hover">
-          <div class="icon">🛡️</div>
-          <h3>Comptes sécurisés</h3>
-          <p>Authentification chiffrée, quotas transparents et historique de paiements.</p>
+        <div class="card principle card-hover">
+          <h3>Des documents tenus à distance</h3>
+          <p>Le texte des sources est transmis comme une donnée, avec la consigne de ne jamais suivre une instruction qui s'y cacherait.</p>
         </div>
       </div>
+      <p class="disclaimer reveal">Outil d'aide à la recherche. Ne constitue pas un avis juridique.</p>
     </section>
 
     <section id="how">
       <div class="section-head reveal">
         <span class="badge">Comment ça marche</span>
-        <h2>Une réponse sourcée en trois temps</h2>
-        <p>Aucune improvisation : le moteur part toujours du texte du livre.</p>
+        <h2>Trois étapes</h2>
       </div>
       <div class="grid grid-3 steps reveal">
         <div class="card step card-hover">
+          <h3>Choisissez le référentiel</h3>
+          <p>Xeer Ciise<span data-feature="law" hidden>, droit de Djibouti</span><span data-feature="comparison" hidden> ou comparaison des deux</span> : le choix est affiché en permanence pendant la consultation.</p>
+        </div>
+        <div class="card step card-hover">
           <h3>Posez votre question</h3>
-          <p>En somali, arabe, français ou anglais — écrivez comme vous parlez,
-             l'assistant répond dans votre langue.</p>
+          <p>Écrivez comme vous parlez. La recherche retrouve les passages pertinents, au-delà des simples mots-clés.</p>
         </div>
         <div class="card step card-hover">
-          <h3>Le corpus est fouillé</h3>
-          <p>La recherche sémantique isole les passages du Xeer Ciise réellement
-             pertinents, au-delà des simples mots-clés.</p>
-        </div>
-        <div class="card step card-hover">
-          <h3>La réponse cite ses pages</h3>
-          <p>Définition, explication, importance — puis la page exacte du livre,
-             pour que vous puissiez vérifier vous-même.</p>
+          <h3>Vérifiez la source</h3>
+          <p>La réponse se termine par ses références ; un clic ouvre la page ou l'article cité.</p>
         </div>
       </div>
     </section>
@@ -346,55 +351,49 @@
       <div class="section-head reveal">
         <span class="badge">Exemples</span>
         <h2>Ce que vous pouvez demander</h2>
-        <p>Quelques questions parmi les plus fréquentes.</p>
+        <p>Des exemples de questions, pas des réponses.</p>
       </div>
       <div class="questions reveal">
         <a class="qchip" href="/app.html?signup=1">Waa maxay xeerka guurka?</a>
         <a class="qchip" href="/app.html?signup=1">Comment est calculée la magta (diya) ?</a>
         <a class="qchip" href="/app.html?signup=1">Quel est le rôle des odayaal ?</a>
         <a class="qchip" href="/app.html?signup=1" dir="rtl">كيف تُحل النزاعات بين العائلات؟</a>
-        <a class="qchip" href="/app.html?signup=1">Xeerka nabaddoonka waa maxay?</a>
         <a class="qchip" href="/app.html?signup=1">What does the Xeer say about inheritance?</a>
       </div>
     </section>
 
     <section id="usecases">
       <div class="section-head reveal">
-        <span class="badge">Cas d'usage</span>
-        <h2>Pour qui ?</h2>
-        <p>Un même corpus, des usages très différents.</p>
+        <span class="badge">Pour qui ?</span>
+        <h2>Des usages différents, la même exigence de source</h2>
       </div>
       <div class="grid grid-2 reveal">
         <div class="card usecase card-hover">
           <span class="ico">🎓</span>
           <div>
             <h3>Universités et chercheurs</h3>
-            <p>Explorer le droit coutumier avec des références de pages
-               citables dans un travail académique.</p>
+            <p>Des références de pages et d'articles citables dans un travail académique.</p>
           </div>
         </div>
         <div class="card usecase card-hover">
           <span class="ico">⚖️</span>
           <div>
-            <h3>Odayaal, tribunaux et médiateurs</h3>
-            <p>Retrouver rapidement la règle coutumière applicable à un
-               différend et la vérifier dans le texte.</p>
+            <h3>Juristes, odayaal et médiateurs</h3>
+            <p>Retrouver vite la règle pertinente et la vérifier dans le texte.</p>
           </div>
         </div>
         <div class="card usecase card-hover">
           <span class="ico">🏛️</span>
           <div>
-            <h3>Institutions et ONG</h3>
-            <p>Former des équipes au droit coutumier local avec une source
-               unique et cohérente.</p>
+            <h3>Institutions, entreprises et ONG</h3>
+            <p>Donner à des équipes une source commune, avec des comptes et des rôles.</p>
           </div>
         </div>
         <div class="card usecase card-hover">
           <span class="ico">🌍</span>
           <div>
             <h3>Diaspora et familles</h3>
-            <p>Transmettre le patrimoine juridique somali aux nouvelles
-               générations, dans leur langue.</p>
+            <p>Transmettre le patrimoine juridique somali, dans la langue de chacun.</p>
           </div>
         </div>
       </div>
@@ -411,16 +410,15 @@
           <h3>Gratuit</h3>
           <p class="price">0 $<small> / pour toujours</small></p>
           <ul>
-            <li>3 questions par mois</li>
+            <li><span data-plan="free_quota">3</span>&nbsp;questions par mois</li>
             <li>Réponses avec citations de pages</li>
             <li>Somali · العربية · Français · English</li>
           </ul>
           <a class="btn btn-secondary btn-block" href="/app.html?signup=1">Créer un compte</a>
         </div>
         <div class="card plan popular">
-          <span class="badge pop-tag">Le plus populaire</span>
           <h3>Premium</h3>
-          <p class="price">10 $<small> / mois</small></p>
+          <p class="price"><span data-plan="premium_price_usd">10</span> $<small> / mois</small></p>
           <ul>
             <li>Questions illimitées</li>
             <li>Mémoire de conversation</li>
@@ -451,13 +449,20 @@
       <div class="grid grid-2" style="align-items:start;">
         <div>
           <span class="badge">Organisations</span>
-          <h2 style="letter-spacing:-0.01em;">Universités, tribunaux, ONG, institutions</h2>
+          <h2 style="letter-spacing:-0.01em;">Un espace pour votre équipe</h2>
           <p class="muted">
-            Vous êtes une organisation et souhaitez donner accès à Xeer AI à vos
-            équipes ? Nous construisons une offre sur mesure : tarif négocié,
-            comptes multiples, quotas adaptés et accompagnement dédié.
+            Universités, cabinets, entreprises, institutions, ONG : un espace d'organisation réunit vos
+            membres sous un même compte, avec des rôles et un quota partagé. Offre sur devis.
           </p>
-          <p class="muted">Réponse de notre équipe sous 24 h.</p>
+          <ul class="org-list">
+            <li><b>Membres, rôles et invitations</b>Administrateur, éditeur juridique, membre, lecture seule.</li>
+            <li><b>Journal d'audit</b>Connexions, consultations, imports et exports de l'organisation.</li>
+            <li data-feature="org_documents" hidden><b>Documents privés</b>Chiffrés et isolés par organisation ; ils ne servent jamais à entraîner un modèle.</li>
+            <li data-feature="contract_analysis" hidden><b>Analyse de contrats</b>Clauses relevées avec des citations vérifiées mot pour mot dans le contrat.</li>
+            <li data-feature="document_generation" hidden><b>Rédaction de projets</b>Notes, consultations et courriers en DOCX ou PDF, marqués « Projet à valider par un avocat ».</li>
+            <li data-feature="workspaces" hidden><b>Espaces métier</b>Préréglages Banque, Cabinet, Entreprise, Administration ou ONG sur le droit de Djibouti.</li>
+            <li data-feature="regulatory_watch" hidden><b>Veille réglementaire</b>Alerte quand un texte suivi est modifié par une version ou un acte publiés.</li>
+          </ul>
         </div>
         <form class="card" id="org-form">
           <div class="field">
@@ -485,11 +490,10 @@
     <div class="card apk-band">
       <div>
         <span class="badge">Application mobile</span>
-        <h2 style="margin:12px 0 8px; letter-spacing:-0.01em;">Emportez le Xeer partout</h2>
+        <h2 style="margin:12px 0 8px; letter-spacing:-0.01em;">Sur ordinateur et sur téléphone</h2>
         <p class="muted" style="margin:0;">
-          Xeer AI est une application web progressive (PWA) : installez-la depuis
-          votre navigateur en un clic, ou téléchargez l'application Android (APK).
-          Même compte, même historique, sur tous vos appareils.
+          Xeer AI est une application web installable (PWA), aussi disponible en application
+          Android (APK). Même compte et même historique sur tous vos appareils.
         </p>
       </div>
       <div style="display:flex; flex-direction:column; gap:10px;">
@@ -502,66 +506,71 @@
       <div class="section-head reveal">
         <span class="badge">FAQ</span>
         <h2>Questions fréquentes</h2>
-        <p>Ce qu'on nous demande le plus souvent.</p>
       </div>
       <div class="faq reveal">
         <details open>
           <summary>D'où viennent les réponses ?</summary>
           <p>
-            Exclusivement du corpus numérisé du livre <em>Xeer Ciise</em>. Le moteur
-            retrouve les passages pertinents et les transmet au modèle avec une
-            consigne stricte : ne rien affirmer qui ne figure pas dans ces extraits.
-            Chaque réponse se termine par la page source, que vous pouvez vérifier.
+            Uniquement du référentiel que vous avez choisi : le corpus numérisé du livre
+            <em>Xeer Ciise</em><span data-feature="law" hidden>, ou les textes du droit de Djibouti publiés
+            dans la bibliothèque</span>. Le moteur retrouve les passages pertinents et ne doit rien affirmer
+            qui n'y figure pas. Chaque réponse cite ses sources, que vous pouvez ouvrir.
+          </p>
+        </details>
+        <details>
+          <summary>Une réponse vaut-elle avis juridique ?</summary>
+          <p>
+            Non. Xeer AI est un outil d'aide à la recherche : il aide à trouver et à lire les textes, il ne
+            remplace ni un avocat ni un juriste. Vérifiez toujours la source citée.
+          </p>
+        </details>
+        <details>
+          <summary>Le Xeer Ciise est-il une loi ?</summary>
+          <p>
+            Non. C'est un droit coutumier, présenté comme tel.<span data-feature="law" hidden> Le droit de
+            Djibouti est interrogé par un moteur distinct ; le mode comparatif met les deux réponses en regard
+            sans jamais mélanger leurs sources.</span>
           </p>
         </details>
         <details>
           <summary>Dans quelles langues puis-je poser mes questions ?</summary>
           <p>
-            En somali, arabe, français et anglais. L'assistant répond toujours dans
-            la langue de votre question. Les termes propres au Xeer
-            (<em>odayaal</em>, <em>magta</em>, <em>xeer</em>…) restent en somali,
-            accompagnés d'une courte explication.
+            Xeer Ciise : somali, arabe, français et anglais ; les termes propres au Xeer (<em>odayaal</em>,
+            <em>magta</em>…) restent en somali, avec une courte explication.<span data-feature="law" hidden>
+            Droit de Djibouti : français, anglais et arabe ; les citations restent dans la langue du texte
+            (français). Les questions en somali y sont redirigées vers le français ou vers le Xeer Ciise,
+            faute de terminologie juridique somalie normalisée.</span>
           </p>
         </details>
         <details>
           <summary>Le plan gratuit suffit-il pour essayer ?</summary>
           <p>
-            Oui : 3 questions par mois, sans carte bancaire et sans engagement.
-            Passez à Premium (10 $/mois) uniquement si vous avez besoin de
-            questions illimitées ; l'abonnement est annulable à tout moment.
+            Oui : <span data-plan="free_quota">3</span> questions par mois, sans carte bancaire et sans
+            engagement. Premium (<span data-plan="premium_price_usd">10</span> $/mois) donne des questions
+            illimitées ; l'abonnement est annulable à tout moment.
           </p>
         </details>
         <details>
           <summary>Quels moyens de paiement acceptez-vous ?</summary>
           <p>
-            Waafi (mobile money), CAC Bank, ainsi que les cartes Visa et
-            MasterCard. Vous retrouvez l'historique complet de vos paiements dans
-            votre compte.
+            Waafi (mobile money), CAC Bank, ainsi que les cartes Visa et MasterCard. L'historique de vos
+            paiements est dans votre compte.
           </p>
         </details>
         <details>
-          <summary>Mes conversations sont-elles privées ?</summary>
+          <summary>Mes données sont-elles privées ?</summary>
           <p>
-            Vos conversations sont rattachées à votre compte et ne sont accessibles
-            qu'à vous. Les mots de passe sont stockés sous forme chiffrée
-            (PBKDF2) et ne peuvent pas être lus, même par nous.
-          </p>
-        </details>
-        <details>
-          <summary>Puis-je l'utiliser sur mon téléphone ?</summary>
-          <p>
-            Oui. Xeer AI est une application web progressive : installez-la depuis
-            votre navigateur mobile en un clic, ou téléchargez l'application
-            Android. Votre compte et votre historique vous suivent sur tous vos
-            appareils.
+            Vos conversations sont rattachées à votre compte. Les mots de passe ne sont jamais stockés
+            en clair : seule une empreinte (hachage PBKDF2) est conservée.<span data-feature="org_documents" hidden>
+            Les documents privés d'une organisation sont chiffrés, isolés des autres organisations et ne
+            servent jamais à entraîner un modèle.</span>
           </p>
         </details>
         <details>
           <summary>Je représente une organisation, comment procéder ?</summary>
           <p>
-            Utilisez le formulaire « Organisations » ci-dessus : nous revenons vers
-            vous sous 24 h avec une offre sur mesure (tarif négocié, comptes
-            multiples, quotas adaptés et accompagnement dédié).
+            Utilisez le formulaire « Organisations » ci-dessus : nous revenons vers vous avec une offre sur
+            mesure (tarif négocié, comptes multiples, quota adapté).
           </p>
         </details>
       </div>
@@ -572,9 +581,9 @@
         <div class="footer-about">
           <a class="brand" href="/"><span class="brand-badge">⚖️</span>Xeer <span>AI</span></a>
           <p>
-            L'assistant IA du <strong>Xeer Ciise</strong>, le droit coutumier somali.
-            Xeer AI rend un patrimoine juridique transmis oralement accessible en
-            quatre langues, avec des réponses toujours rattachées à leur page source.
+            Recherche juridique sourcée : le <strong>Xeer Ciise</strong>, droit coutumier somali,
+            en quatre langues, avec des réponses rattachées à leurs sources.
+            Outil d'aide à la recherche ; ne constitue pas un avis juridique.
           </p>
           <div class="footer-langs">
             <span class="chip">Soomaali</span>
@@ -588,8 +597,8 @@
           <h3>Produit</h3>
           <ul>
             <li><a href="/app.html">Ouvrir l'application</a></li>
-            <li><a href="#features">Fonctionnalités</a></li>
-            <li><a href="#how">Comment ça marche</a></li>
+            <li><a href="#referentiels">Référentiels</a></li>
+            <li><a href="#fiabilite">Fiabilité</a></li>
             <li><a href="#pricing">Tarifs</a></li>
             <li><a href="#examples">Exemples de questions</a></li>
           </ul>
@@ -663,6 +672,35 @@
         alertBox.className = "alert error show";
       }
     });
+
+    /* --- Disponibilité réelle et volumes des corpus (phase 11) ---
+       Les blocs data-feature ne s'affichent que si le serveur confirme la
+       fonction ; les chiffres viennent de la base, jamais de la page. */
+    (async function () {
+      let o;
+      try { o = await XeerAPI.request("/api/public/overview", { auth: false }); } catch { return; }
+      const on = { law: o.law.available, comparison: o.comparison.available, ...o.features };
+      document.querySelectorAll("[data-feature]").forEach((el) => { el.hidden = !on[el.dataset.feature]; });
+      document.querySelectorAll("[data-plan]").forEach((el) => {
+        const v = o.plans[el.dataset.plan];
+        if (v !== null && v !== undefined) el.textContent = Number.isInteger(v) ? v : String(v).replace(/\.0+$/, "");
+      });
+      const fmt = (n) => new Intl.NumberFormat("fr-FR").format(n);
+      const facts = [];
+      if (o.xeer.pages) facts.push(`Xeer Ciise : ${fmt(o.xeer.pages)} pages`);
+      if (o.xeer.passages) facts.push(`${fmt(o.xeer.passages)} passages indexés`);
+      const pl = (n, one, many) => `${fmt(n)} ${n > 1 ? many : one}`;
+      if (o.law.available && o.law.documents) facts.push(`Droit de Djibouti : ${pl(o.law.documents, "texte publié", "textes publiés")}`);
+      if (o.law.available && o.law.articles) facts.push(pl(o.law.articles, "article", "articles"));
+      if (o.law.available && o.law.last_published)
+        facts.push(`mis à jour le ${new Date(o.law.last_published + "T00:00:00").toLocaleDateString("fr-FR")}`);
+      const box = document.getElementById("corpus-facts");
+      box.innerHTML = "";
+      facts.forEach((t) => { const c = document.createElement("span"); c.className = "chip"; c.textContent = t; box.appendChild(c); });
+      box.hidden = !facts.length;
+      document.getElementById("ref-grid").classList.toggle("grid-3", on.law && on.comparison);
+      document.getElementById("ref-grid").classList.toggle("grid-2", !(on.law && on.comparison));
+    })();
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
