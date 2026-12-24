@@ -73,7 +73,7 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   org_admin sans compte (`POST /api/admin/organizations/{id}/invitations`).
   Le moteur Xeer n'est pas concerné. Détails : `docs/WORKSPACES.md`.
 - Veille réglementaire (phase 10) : `app/services/watch.py` + `app/routers/watch.py` (`/api/watch/...`),
-  page `frontend/watch.html`, bouton « Suivre cet article » dans la visionneuse. Tables
+  page `frontend/watch.html`, boutons « Suivre cet article » / « Suivre tout le texte » dans la visionneuse. Tables
   `legal_article_follows` / `regulatory_alerts` (migration 0010). Alertes écrites dans la transaction
   de `law_store` (publication, `record_amendment`, `set_legal_status`) sous point de sauvegarde : jamais
   bloquant. Aucune déduction automatique d'amendement ; acte modificatif = lien posé par un éditeur.

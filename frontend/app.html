@@ -141,6 +141,7 @@
     </div>
     <div class="viewer-follow" id="viewer-follow" hidden>
       <button class="btn btn-sm" id="btn-follow" type="button" aria-pressed="false">Suivre cet article</button>
+      <button class="btn btn-sm btn-ghost" id="btn-follow-doc" type="button" aria-pressed="false">Suivre tout le texte</button>
       <span class="muted" id="follow-note">Alerte si une version publiée ou un acte publié le modifie.</span>
     </div>
     <div class="viewer-nav" id="viewer-nav" style="display:none;">
@@ -844,30 +845,35 @@
     } catch { watchAvailable = false; }
   }
   async function renderFollow(article) {
-    const box = $("viewer-follow"), btn = $("btn-follow");
-    box.hidden = !(watchAvailable && article.article_number);
+    const box = $("viewer-follow");
+    box.hidden = !watchAvailable;
     if (box.hidden) return;
-    const set = (id) => {
-      btn.dataset.follow = id || "";
-      btn.setAttribute("aria-pressed", String(!!id));
-      btn.textContent = id ? "Article suivi · ne plus suivre" : "Suivre cet article";
+    const buttons = {
+      article: [$("btn-follow"), "follow_id", "Suivre cet article", "Article suivi · ne plus suivre"],
+      document: [$("btn-follow-doc"), "document_follow_id", "Suivre tout le texte", "Texte suivi · ne plus suivre"],
     };
-    btn.dataset.article = article.id;
-    try { set((await XeerAPI.request(`/api/watch/follows/by-article/${article.id}`)).follow_id); }
-    catch { box.hidden = true; return; }
-    btn.onclick = async () => {
-      btn.disabled = true;
-      try {
-        if (btn.dataset.follow) {
-          await XeerAPI.request(`/api/watch/follows/${btn.dataset.follow}`, { method: "DELETE" });
-          set(null);
-        } else {
-          await XeerAPI.request("/api/watch/follows", { method: "POST", body: { article_id: Number(article.id) } });
-          set((await XeerAPI.request(`/api/watch/follows/by-article/${article.id}`)).follow_id);
-        }
-      } catch (err) { showViewerAlert(err.message); }
-      btn.disabled = false;
+    // Un passage sans numéro d'article ne se suit qu'à l'échelle du texte entier.
+    $("btn-follow").hidden = !article.article_number;
+    const refresh = async () => {
+      const st = await XeerAPI.request(`/api/watch/follows/by-article/${article.id}`);
+      for (const [btn, key, off, on] of Object.values(buttons)) {
+        btn.dataset.follow = st[key] || "";
+        btn.setAttribute("aria-pressed", String(!!st[key]));
+        btn.textContent = st[key] ? on : off;
+      }
     };
+    try { await refresh(); } catch { box.hidden = true; return; }
+    for (const [scope, [btn]] of Object.entries(buttons)) {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          if (btn.dataset.follow) await XeerAPI.request(`/api/watch/follows/${btn.dataset.follow}`, { method: "DELETE" });
+          else await XeerAPI.request("/api/watch/follows", { method: "POST", body: { article_id: Number(article.id), scope } });
+          await refresh();
+        } catch (err) { showViewerAlert(err.message); }
+        btn.disabled = false;
+      };
+    }
   }
 
   async function openSource(src) {

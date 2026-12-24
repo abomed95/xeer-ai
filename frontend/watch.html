@@ -66,7 +66,7 @@
 
   <section class="panel">
     <h2><span>Articles suivis</span></h2>
-    <p class="muted">Pour suivre un article : ouvrez une source citée par le moteur Droit de Djibouti, puis « Suivre cet article ».</p>
+    <p class="muted">Pour suivre un article ou un texte entier : ouvrez une source citée par le moteur Droit de Djibouti, puis « Suivre cet article » ou « Suivre tout le texte ».</p>
     <div id="follows"></div>
   </section>
 
@@ -84,14 +84,23 @@
   const STATUS = (window.XeerRender && XeerRender.STATUS_LABELS) || {};
   function alertMsg(text, kind = "error") { const a = $("alert"); a.textContent = text; a.className = `alert ${kind} show`; }
 
-  function label(a) { return `${a.details?.article_label || "Article " + a.article_number} — ${a.title}`; }
+  function label(a) {
+    if (!a.article_number) return `${a.title} (texte entier)`;
+    return `${a.details?.article_label || "Article " + a.article_number} — ${a.title}`;
+  }
+  const CHANGE = { modified: "modifié", added: "ajouté", removed: "retiré" };
 
   function summary(a) {
     const d = a.details || {};
     if (a.kind === "amended" || a.kind === "repealed")
       return `Acte : ${esc(d.amending_title)}${d.amending_article ? `, article ${esc(d.amending_article)}` : ""}${d.effective_date ? ` · effet le ${esc(d.effective_date)}` : ""}${d.note ? ` · ${esc(d.note)}` : ""}`;
     if (a.kind === "status_changed")
-      return `Nouveau statut : ${esc(STATUS[d.legal_status] || d.legal_status)} · ${esc(d.reason)}`;
+      return `Nouveau statut : ${esc(STATUS[d.legal_status] || d.legal_status)}${Array.isArray(d.articles) ? ` (articles ${esc(d.articles.join(", "))})` : d.articles === "all" ? " (tout le texte)" : ""} · ${esc(d.reason)}`;
+    if (a.kind === "new_version" && d.counts) {
+      const parts = Object.entries(d.counts).filter(([, n]) => n).map(([k, n]) => `${n} article(s) ${CHANGE[k]}${n > 1 ? "s" : ""}`);
+      const v = d.previous_version_label && d.version_label ? ` · version « ${esc(d.previous_version_label)} » → « ${esc(d.version_label)} »` : "";
+      return esc(parts.join(", ")) + v;
+    }
     const v = [d.previous_version_label && `version « ${esc(d.previous_version_label)} »`, d.version_label && `version « ${esc(d.version_label)} »`].filter(Boolean);
     return v.length === 2 ? `${v[0]} → ${v[1]}` : "";
   }
@@ -118,7 +127,12 @@
       let body = `<h2><span>${esc(label(a))} <span class="tag">${esc(a.kind_label)}</span></span>
         <button class="btn btn-sm btn-ghost" id="btn-close-detail" type="button">Fermer</button></h2>
         <p class="muted">${summary(a)}</p>`;
-      if (a.diff) {
+      if (a.changes) {
+        body += a.changes.map((c) => `<h3 style="font-size:0.95rem; margin:14px 0 6px;">${esc(c.article_label || "Article " + c.article_number)} <span class="tag">${esc(CHANGE[c.change])}</span></h3>` +
+          (c.diff ? `<div class="diff">${renderDiff(c.diff)}</div>` : `<div class="diff">${esc(c.new_text ?? c.old_text ?? "")}</div>`)).join("");
+        if ((a.details.changes || []).length > a.changes.length)
+          body += `<p class="muted">${a.details.changes.length - a.changes.length} autre(s) article(s) concerné(s) : voir le texte dans la bibliothèque.</p>`;
+      } else if (a.diff) {
         body += `<p class="muted">Différences (texte original, en français) : <del>supprimé</del> · <ins>ajouté</ins></p><div class="diff">${renderDiff(a.diff)}</div>
           <details style="margin-top:8px;"><summary>Rédactions complètes</summary><div class="cols" style="margin-top:8px;">
           <div><b>Ancienne rédaction</b><div class="diff">${esc(a.old_text)}</div></div>
@@ -140,7 +154,7 @@
     const list = await XeerAPI.request("/api/watch/follows");
     $("follows").innerHTML = list.length ? list.map((f) => `
       <div class="item">
-        <div class="main"><b>${esc(f.article_label || "Article " + f.article_number)} — ${esc(f.title)}</b>
+        <div class="main"><b>${f.scope === "document" ? `${esc(f.title)} <span class="tag">texte entier</span>` : `${esc(f.article_label || "Article " + f.article_number)} — ${esc(f.title)}`}</b>
           ${f.unread ? `<span class="tag">${esc(f.unread)} non lue(s)</span>` : ""}
           <div class="muted">${f.published ? esc(STATUS[f.legal_status] || f.legal_status || "") : "Absent de la version publiée actuelle"} · suivi depuis le ${esc(fmt(f.created_at))}</div></div>
         <button class="btn btn-sm btn-ghost" data-unfollow="${f.id}" type="button">Ne plus suivre</button>

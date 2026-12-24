@@ -3,7 +3,8 @@
 Backlog : « alerte quand un document publié modifie un article suivi ».
 
 Un compte suit un article du corpus PUBLIC publié, identifié par (document,
-numéro d'article) : le suivi survit aux nouvelles versions. Les alertes naissent
+numéro d'article), ou le TEXTE ENTIER (scope « document ») : le suivi survit aux
+nouvelles versions. Les alertes naissent
 d'événements du corpus, jamais d'une déduction du LLM :
   - publication d'une nouvelle version du document : article modifié (texte
     différent, espaces ignorés) ou retiré, par comparaison avec la version
@@ -32,15 +33,18 @@ from app.database import get_db
 
 log = logging.getLogger(__name__)
 
-KINDS = ("modified", "removed", "amended", "repealed", "status_changed")
+KINDS = ("modified", "removed", "amended", "repealed", "status_changed", "new_version")
+SCOPES = ("article", "document")
 KIND_FR = {
     "modified": "Texte modifié par une nouvelle version publiée",
     "removed": "Article absent de la nouvelle version publiée",
     "amended": "Modifié par un acte publié",
     "repealed": "Abrogé par un acte publié",
     "status_changed": "Statut juridique mis à jour",
+    "new_version": "Nouvelle version publiée du texte suivi",
 }
 MAX_FOLLOWS = 200
+MAX_DIFFS = 30          # articles détaillés dans une alerte « texte entier »
 
 
 class WatchError(Exception):
@@ -99,29 +103,37 @@ _PUBLIC_ARTICLE = (
     "AND d.organization_id IS NULL")
 
 
-def follow(user_id: int, article_id: int) -> dict:
+def follow(user_id: int, article_id: int, scope: str = "article") -> dict:
+    """Suivre l'article publié `article_id`, ou (scope « document ») tout son texte."""
     _require()
+    if scope not in SCOPES:
+        raise WatchError("Portée attendue : article ou document.")
     with get_db() as db:
         row = db.execute(_PUBLIC_ARTICLE, (article_id,)).fetchone()
         if row is None:
             raise WatchError("Article introuvable ou non publié.", 404)
         art = dict(row)
-        if not (art["article_number"] or "").strip():
+        number = (art["article_number"] or "").strip() or None
+        if scope == "article" and number is None:
             raise WatchError("Ce passage n'a pas de numéro d'article : il ne peut pas être suivi "
-                             "d'une version à l'autre.")
+                             "d'une version à l'autre (suivre le texte entier).")
+        if scope == "document":
+            number = None
         count = dict(db.execute("SELECT count(*) AS n FROM legal_article_follows "
                                 "WHERE user_id = ?", (user_id,)).fetchone())["n"]
         existing = db.execute(
             "SELECT id FROM legal_article_follows WHERE user_id = ? AND document_id = ? "
-            "AND article_number = ?", (user_id, art["document_pk"], art["article_number"])
-        ).fetchone()
+            "AND scope = ? AND article_number IS NOT DISTINCT FROM ?",
+            (user_id, art["document_pk"], scope, number)).fetchone()
         if existing is None:
             if count >= MAX_FOLLOWS:
-                raise WatchError(f"Limite de {MAX_FOLLOWS} articles suivis atteinte.")
-            db.execute("INSERT INTO legal_article_follows (user_id, document_id, article_number) "
-                       "VALUES (?, ?, ?)", (user_id, art["document_pk"], art["article_number"]))
-    return {"document_id": art["document_id"], "title": art["title"],
-            "article_number": art["article_number"], "article_label": art["article_label"],
+                raise WatchError(f"Limite de {MAX_FOLLOWS} suivis atteinte.")
+            db.execute("INSERT INTO legal_article_follows (user_id, document_id, scope, "
+                       "article_number) VALUES (?, ?, ?, ?)",
+                       (user_id, art["document_pk"], scope, number))
+    return {"document_id": art["document_id"], "title": art["title"], "scope": scope,
+            "article_number": number,
+            "article_label": art["article_label"] if scope == "article" else None,
             "following": True}
 
 
@@ -133,15 +145,20 @@ def unfollow(user_id: int, follow_id: int) -> bool:
         return (cur.rowcount or 0) > 0
 
 
-def is_following(user_id: int, article_id: int) -> int | None:
-    """Identifiant du suivi de l'article (toutes versions), ou None."""
+def is_following(user_id: int, article_id: int) -> dict:
+    """Suivis qui couvrent l'article : {"follow_id": article, "document_follow_id": texte}."""
     _require()
     with get_db() as db:
-        row = db.execute(
-            "SELECT f.id FROM legal_article_follows f JOIN legal_articles a "
-            "ON a.document_id = f.document_id AND a.article_number = f.article_number "
-            "WHERE f.user_id = ? AND a.id = ?", (user_id, article_id)).fetchone()
-    return dict(row)["id"] if row else None
+        rows = db.execute(
+            "SELECT f.id, f.scope FROM legal_article_follows f JOIN legal_articles a "
+            "ON a.document_id = f.document_id WHERE f.user_id = ? AND a.id = ? "
+            "AND (f.scope = 'document' OR f.article_number = a.article_number)",
+            (user_id, article_id)).fetchall()
+    out = {"follow_id": None, "document_follow_id": None}
+    for r in rows:
+        r = dict(r)
+        out["follow_id" if r["scope"] == "article" else "document_follow_id"] = r["id"]
+    return out
 
 
 def list_follows(user_id: int) -> list[dict]:
@@ -149,7 +166,10 @@ def list_follows(user_id: int) -> list[dict]:
     _require()
     with get_db() as db:
         rows = db.execute(
-            "SELECT f.id, f.article_number, f.created_at, d.document_id, d.title, "
+            "SELECT f.id, f.scope, f.article_number, f.created_at, d.document_id, d.title, "
+            "d.legal_status AS document_status, "
+            "EXISTS (SELECT 1 FROM legal_document_versions v WHERE v.document_id = d.id "
+            " AND v.validation_status = 'published') AS document_published, "
             "(SELECT a.id FROM legal_articles a WHERE a.document_id = f.document_id "
             " AND a.article_number = f.article_number AND a.validation_status = 'published' "
             " ORDER BY a.position, a.chunk_index LIMIT 1) AS article_id, "
@@ -162,12 +182,18 @@ def list_follows(user_id: int) -> list[dict]:
             "(SELECT count(*) FROM regulatory_alerts r WHERE r.follow_id = f.id "
             " AND r.read_at IS NULL) AS unread "
             "FROM legal_article_follows f JOIN legal_documents d ON d.id = f.document_id "
-            "WHERE f.user_id = ? ORDER BY d.title, f.article_number", (user_id,)).fetchall()
+            "WHERE f.user_id = ? ORDER BY d.title, f.scope DESC, f.article_number",
+            (user_id,)).fetchall()
     out = []
     for r in rows:
         r = dict(r)
         r["created_at"] = str(r["created_at"])
-        r["published"] = r["article_id"] is not None
+        if r["scope"] == "document":
+            r["published"] = bool(r["document_published"])
+            r["legal_status"] = r["document_status"]
+            r["article_label"] = None
+        else:
+            r["published"] = r["article_id"] is not None
         out.append(r)
     return out
 
@@ -233,9 +259,21 @@ def get_alert(user_id: int, alert_id: int) -> dict:
         if alert["read_at"] is None:
             db.execute("UPDATE regulatory_alerts SET read_at = now() WHERE id = ?", (alert_id,))
         old = new = None
-        if alert["previous_version_id"]:
+        if alert["kind"] == "new_version":
+            alert["changes"] = []
+            for c in (alert["details"].get("changes") or [])[:MAX_DIFFS]:
+                o, _ = _article_text(db, alert["previous_version_id"], c["article_number"]) \
+                    if alert["previous_version_id"] else (None, None)
+                n, meta = _article_text(db, alert["version_id"], c["article_number"]) \
+                    if alert["version_id"] else (None, None)
+                alert["changes"].append({
+                    **c, "old_text": o, "new_text": n, "article_id": meta["id"] if meta else None,
+                    "diff": _diff(o, n) if (o is not None and n is not None) else None})
+            alert["old_text"] = alert["new_text"] = alert["diff"] = None
+            return alert
+        if alert["previous_version_id"] and alert["article_number"]:
             old, _ = _article_text(db, alert["previous_version_id"], alert["article_number"])
-        if alert["version_id"]:
+        if alert["version_id"] and alert["article_number"]:
             new, meta = _article_text(db, alert["version_id"], alert["article_number"])
             if meta:
                 alert["article_id"] = meta["id"]
@@ -271,20 +309,40 @@ def _guarded(name: str, db, fn, *args) -> int:
 
 
 def _insert(db, follow: dict, *, kind: str, version_id, previous_version_id=None,
-            amendment_id=None, event_key: str, details: dict) -> int:
+            amendment_id=None, event_key: str, details: dict, article_number=...) -> int:
+    number = follow["article_number"] if article_number is ... else article_number
     cur = db.execute(
         "INSERT INTO regulatory_alerts (follow_id, user_id, kind, document_id, article_number, "
         "version_id, previous_version_id, amendment_id, event_key, details) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) ON CONFLICT (follow_id, event_key) DO NOTHING",
-        (follow["id"], follow["user_id"], kind, follow["document_id"], follow["article_number"],
+        (follow["id"], follow["user_id"], kind, follow["document_id"], number,
          version_id, previous_version_id, amendment_id, event_key,
          json.dumps(details, ensure_ascii=False, default=str)))
     return cur.rowcount or 0
 
 
+def _doc_follows(db, document_pk: int) -> list[dict]:
+    return [dict(r) for r in db.execute(
+        "SELECT id, user_id, document_id, article_number FROM legal_article_follows "
+        "WHERE document_id = ? AND scope = 'document'", (document_pk,)).fetchall()]
+
+
+def _numbered_texts(db, version_id: int) -> dict[str, tuple[str, str]]:
+    """{numéro: (libellé, texte réassemblé)} des articles numérotés d'une version."""
+    out: dict[str, list] = {}
+    for r in db.execute(
+            "SELECT article_number, article_label, text FROM legal_articles WHERE version_id = ? "
+            "AND article_number IS NOT NULL ORDER BY position, chunk_index",
+            (version_id,)).fetchall():
+        r = dict(r)
+        entry = out.setdefault(r["article_number"], [r["article_label"], []])
+        entry[1].append(r["text"])
+    return {k: (v[0], "\n".join(v[1])) for k, v in out.items()}
+
+
 def _follows(db, document_pk: int, numbers: list[str] | None = None) -> list[dict]:
     sql = ("SELECT id, user_id, document_id, article_number FROM legal_article_follows "
-           "WHERE document_id = ?")
+           "WHERE document_id = ? AND scope = 'article'")
     params: tuple = (document_pk,)
     if numbers is not None:
         sql += " AND article_number = ANY(?)"
@@ -322,6 +380,32 @@ def _publish(db, document_pk: int, version_id: int, previous: list[int]) -> int:
                 n += _insert(db, f, kind="modified", version_id=version_id,
                              previous_version_id=prev, event_key=f"publish:{version_id}",
                              details=base)
+    # 1 bis) Texte entier suivi : UNE alerte récapitulant les articles modifiés,
+    # ajoutés ou retirés (rien si aucun texte d'article n'a changé).
+    doc_follows = _doc_follows(db, document_pk)
+    if doc_follows and previous:
+        prev = max(previous)
+        old_map, new_map = _numbered_texts(db, prev), _numbered_texts(db, version_id)
+        changes = []
+        for num in sorted(set(old_map) | set(new_map), key=_num_key):
+            if num not in new_map:
+                changes.append({"article_number": num, "article_label": old_map[num][0],
+                                "change": "removed"})
+            elif num not in old_map:
+                changes.append({"article_number": num, "article_label": new_map[num][0],
+                                "change": "added"})
+            elif _norm(old_map[num][1]) != _norm(new_map[num][1]):
+                changes.append({"article_number": num, "article_label": new_map[num][0],
+                                "change": "modified"})
+        if changes:
+            details = {"changes": changes, "version_label": _version_label(db, version_id),
+                       "previous_version_label": _version_label(db, prev),
+                       "counts": {k: sum(1 for c in changes if c["change"] == k)
+                                  for k in ("modified", "added", "removed")}}
+            for f in doc_follows:
+                n += _insert(db, f, kind="new_version", version_id=version_id,
+                             previous_version_id=prev, event_key=f"publish:{version_id}",
+                             details=details, article_number=None)
     # 2) Ce document est un acte modificatif déjà lié à des articles : il devient publié.
     rows = db.execute(
         "SELECT m.id FROM legal_amendments m WHERE m.amending_document_id = ?",
@@ -329,6 +413,11 @@ def _publish(db, document_pk: int, version_id: int, previous: list[int]) -> int:
     for r in rows:
         n += _amendment(db, dict(r)["id"])
     return n
+
+
+def _num_key(num: str):
+    """Tri naturel des numéros d'article (2 < 10 < 10 bis)."""
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", num or "")]
 
 
 def _amendment(db, amendment_id: int) -> int:
@@ -352,14 +441,18 @@ def _amendment(db, amendment_id: int) -> int:
         return 0
     n = 0
     key = f"amend:{m['amending_document_id']}:{m['target_version_id']}:{m['effect']}"
+    details = {"article_label": m["article_label"], "note": m["note"],
+               "amending_title": m["amending_title"], "amending_document_id": m["amending_slug"],
+               "amending_article": m["amending_article_number"],
+               "effective_date": m["effective_date"]}
     for f in _follows(db, m["target_document_pk"], [m["article_number"]]):
         n += _insert(db, f, kind=m["effect"], version_id=m["target_version_id"],
-                     amendment_id=m["id"], event_key=key, details={
-                         "article_label": m["article_label"], "note": m["note"],
-                         "amending_title": m["amending_title"],
-                         "amending_document_id": m["amending_slug"],
-                         "amending_article": m["amending_article_number"],
-                         "effective_date": m["effective_date"]})
+                     amendment_id=m["id"], event_key=key, details=details)
+    # Texte entier suivi : une alerte par article visé (clé distincte par article).
+    for f in _doc_follows(db, m["target_document_pk"]):
+        n += _insert(db, f, kind=m["effect"], version_id=m["target_version_id"],
+                     amendment_id=m["id"], event_key=f"{key}:{m['article_number']}",
+                     details=details, article_number=m["article_number"])
     return n
 
 
@@ -370,6 +463,13 @@ def _status(db, version_id: int, legal_status: str, reason: str,
     if v is None or dict(v)["validation_status"] != "published":
         return 0
     n = 0
+    for f in _doc_follows(db, dict(v)["document_id"]):
+        n += _insert(db, f, kind="status_changed", version_id=version_id,
+                     event_key=f"status:{version_id}:{legal_status}:{stamp}",
+                     details={"legal_status": legal_status, "reason": reason,
+                              "articles": sorted(article_numbers, key=_num_key)
+                              if article_numbers else "all"},
+                     article_number=None)
     for f in _follows(db, dict(v)["document_id"], article_numbers):
         _, meta = _article_text(db, version_id, f["article_number"])
         if meta is None:

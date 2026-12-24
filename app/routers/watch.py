@@ -4,6 +4,8 @@ Tout utilisateur connecté peut suivre un article du corpus PUBLIC publié (les
 mêmes articles que ceux que les réponses citent et que /api/sources ouvre).
 Chaque route est filtrée par l'utilisateur courant côté serveur.
 """
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -15,6 +17,8 @@ router = APIRouter(prefix="/api/watch", tags=["watch"])
 
 class FollowIn(BaseModel):
     article_id: int = Field(ge=1)
+    # « article » : cet article ; « document » : tout le texte qui le contient.
+    scope: Literal["article", "document"] = "article"
 
 
 def _err(exc: watch.WatchError) -> HTTPException:
@@ -39,7 +43,7 @@ def follows(user: dict = Depends(get_current_user)):
 @router.post("/follows", status_code=201)
 def follow(payload: FollowIn, user: dict = Depends(get_current_user)):
     try:
-        return watch.follow(user["id"], payload.article_id)
+        return watch.follow(user["id"], payload.article_id, payload.scope)
     except watch.WatchError as exc:
         raise _err(exc) from exc
 
@@ -47,7 +51,7 @@ def follow(payload: FollowIn, user: dict = Depends(get_current_user)):
 @router.get("/follows/by-article/{article_id}")
 def following(article_id: int, user: dict = Depends(get_current_user)):
     try:
-        return {"follow_id": watch.is_following(user["id"], article_id)}
+        return watch.is_following(user["id"], article_id)
     except watch.WatchError as exc:
         raise _err(exc) from exc
 

@@ -505,6 +505,19 @@ def test_postgresql_0010_veille_reglementaire():
             params = {"f": follow, "u": user, "d": doc}
             assert conn.execute(insert, params).rowcount == 1
             assert conn.execute(insert, params).rowcount == 0      # dédoublonnée
+            doc_follow = text("INSERT INTO legal_article_follows (user_id, document_id, scope) "
+                              "VALUES (:u, :d, 'document')")
+            conn.execute(doc_follow, {"u": user, "d": doc})
+            for sql, word in ((doc_follow, "unique"),
+                              (text("INSERT INTO legal_article_follows (user_id, document_id) "
+                                    "VALUES (:u, :d)"), "check")):
+                bad = conn.begin_nested()
+                try:
+                    conn.execute(sql, {"u": user, "d": doc})
+                    raise AssertionError("suivi invalide accepté")
+                except Exception as exc:  # noqa: BLE001
+                    bad.rollback()
+                    assert word in str(exc).lower()
         migrate.downgrade("0009_organization_workspace", url=url)
         engine.dispose()
         tables = set(inspect(engine).get_table_names())

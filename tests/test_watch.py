@@ -76,19 +76,74 @@ class TestVeille:
     def test_suivre_un_article(self):
         out = self._follow("2")
         assert out == {"document_id": "code-fictif", "title": "Code fictif de test",
-                       "article_number": "2", "article_label": out["article_label"],
-                       "following": True}
+                       "scope": "article", "article_number": "2",
+                       "article_label": out["article_label"], "following": True}
         self._follow("2")                                   # idempotent
         follows = self.c.get("/api/watch/follows", headers=self.u).json()
         assert len(follows) == 1 and follows[0]["published"] and follows[0]["unread"] == 0
-        fid = self.c.get(f"/api/watch/follows/by-article/{self._article('2')}",
-                         headers=self.u).json()["follow_id"]
+        by = self.c.get(f"/api/watch/follows/by-article/{self._article('2')}",
+                        headers=self.u).json()
+        assert by["document_follow_id"] is None
+        fid = by["follow_id"]
         assert fid == follows[0]["id"]
         # Isolation : un autre compte ne voit ni ne supprime ce suivi.
         assert self.c.get("/api/watch/follows", headers=self.other).json() == []
         assert self.c.delete(f"/api/watch/follows/{fid}", headers=self.other).status_code == 404
         assert self.c.delete(f"/api/watch/follows/{fid}", headers=self.u).status_code == 200
         assert self.c.get("/api/watch/follows", headers=self.u).json() == []
+
+    def _follow_doc(self, headers=None):
+        r = self.c.post("/api/watch/follows", headers=headers or self.u,
+                        json={"article_id": self._article("3"), "scope": "document"})
+        assert r.status_code == 201, r.text
+        assert r.json()["scope"] == "document" and r.json()["article_number"] is None
+        return r.json()
+
+    def test_suivre_le_texte_entier(self):
+        self._follow_doc()
+        self._follow_doc()                                  # idempotent
+        self._follow("2")                                   # article ET texte : deux suivis
+        follows = self.c.get("/api/watch/follows", headers=self.u).json()
+        assert sorted(f["scope"] for f in follows) == ["article", "document"]
+        doc = next(f for f in follows if f["scope"] == "document")
+        assert doc["published"] and doc["article_number"] is None
+        by = self.c.get(f"/api/watch/follows/by-article/{self._article('6')}",
+                        headers=self.u).json()
+        assert by == {"follow_id": None, "document_follow_id": doc["id"]}
+        assert self.c.post("/api/watch/follows", headers=self.u,
+                           json={"article_id": self._article("2"), "scope": "chapitre"}
+                           ).status_code == 422
+
+    def test_texte_entier_nouvelle_version(self):
+        self._follow_doc()
+        v2 = _ingest(self.emb, pages=V2_PAGES, checksum="c" * 64)
+        [alert] = self._alerts()
+        assert alert["kind"] == "new_version" and alert["article_number"] is None
+        assert alert["details"]["counts"] == {"modified": 1, "added": 0, "removed": 1}
+        assert [(c["article_number"], c["change"]) for c in alert["details"]["changes"]] == [
+            ("2", "modified"), ("6", "removed")]
+        detail = self.c.get(f"/api/watch/alerts/{alert['id']}", headers=self.u).json()
+        art2 = detail["changes"][0]
+        assert ["insert", "trente-cinq "] in art2["diff"]
+        assert art2["article_id"] == self._article("2", v2["version_id"])
+        assert detail["changes"][1]["new_text"] is None and detail["changes"][1]["old_text"]
+        # Republier sans changement de texte : aucune alerte de plus.
+        _ingest(self.emb, pages=V2_PAGES, checksum="f" * 64)
+        assert len(self._alerts()) == 1
+
+    def test_texte_entier_acte_modificatif_et_statut(self):
+        self._follow_doc()
+        _ingest(self.emb, pages=AMENDING_PAGES, document_id="loi-fictive-99",
+                title="Loi fictive n° 99", checksum="d" * 64)
+        for number in ("4", "6"):
+            law_store.record_amendment(target_article_id=self._article(number),
+                                       amending_document_id="loi-fictive-99", effect="amended",
+                                       note="Loi fictive n° 99", actor=ADMIN)
+        assert sorted(a["article_number"] for a in self._alerts()) == ["4", "6"]
+        law_store.set_legal_status(self.v1["version_id"], "in_force", ADMIN, "JO fictif",
+                                   ["3", "10", "2"])
+        status = [a for a in self._alerts() if a["kind"] == "status_changed"]
+        assert len(status) == 1 and status[0]["details"]["articles"] == ["2", "3", "10"]
 
     def test_article_non_publie_ne_peut_pas_etre_suivi(self):
         draft = _ingest(self.emb, document_id="brouillon", publish=False,

@@ -9,7 +9,12 @@ Backlog : « alerte quand un document publié modifie un article suivi ».
 - Un utilisateur connecté **suit un article** du corpus public publié (moteur Droit de Djibouti),
   depuis la visionneuse de source : « Suivre cet article ». Le suivi porte sur (document, numéro
   d'article) : il survit aux nouvelles versions du document. Un passage sans numéro d'article ne
-  peut pas être suivi. Limite : 200 articles par compte.
+  peut pas être suivi seul. Limite : 200 suivis par compte.
+- Il peut aussi **suivre le texte entier** (« Suivre tout le texte », portée `document`) : une
+  alerte récapitulative par nouvelle version publiée (articles modifiés, ajoutés, retirés, avec la
+  différence de chacun, 30 au plus dans le détail), une alerte par article visé par un acte
+  modificatif publié, une alerte par statut juridique documenté. Suivre un article ET son texte
+  donne deux alertes pour une même modification (suivis indépendants).
 - Une **alerte** naît d'un événement enregistré dans le corpus, jamais d'une déduction du LLM :
 
 | Événement | Alerte | Condition |
@@ -34,8 +39,8 @@ Backlog : « alerte quand un document publié modifie un article suivi ».
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/api/watch/status` | disponibilité + nombre d'alertes non lues |
-| GET / POST | `/api/watch/follows` | articles suivis / suivre (`article_id` d'un article publié) |
-| GET | `/api/watch/follows/by-article/{article_id}` | identifiant du suivi (toutes versions) |
+| GET / POST | `/api/watch/follows` | suivis / suivre (`article_id` d'un article publié, `scope` = `article` ou `document`) |
+| GET | `/api/watch/follows/by-article/{article_id}` | `follow_id` (article) et `document_follow_id` (texte entier) |
 | DELETE | `/api/watch/follows/{id}` | ne plus suivre |
 | GET | `/api/watch/alerts?unread=1` | alertes |
 | GET | `/api/watch/alerts/{id}` | détail (marque lue) |
@@ -43,8 +48,9 @@ Backlog : « alerte quand un document publié modifie un article suivi ».
 
 ## Schéma
 
-Migration `0010_regulatory_watch` (PostgreSQL, additive) : `legal_article_follows`,
-`regulatory_alerts`. Corpus public uniquement : pas de RLS, filtre `user_id` côté serveur.
+Migration `0010_regulatory_watch` (PostgreSQL, additive) : `legal_article_follows` (`scope`
+article/document, numéro NULL pour un texte entier, unicité par index partiels),
+`regulatory_alerts` (`new_version` pour les textes entiers). Corpus public uniquement : pas de RLS, filtre `user_id` côté serveur.
 Le moteur Xeer n'est pas concerné.
 
 ## Activation
@@ -56,6 +62,8 @@ est coupé, l'API étant fermée).
 
 ## Limites et risques
 
+- Un texte entier n'est comparé que sur ses articles NUMÉROTÉS : une modification d'un passage
+  sans numéro (préambule, annexe) ne déclenche pas d'alerte « nouvelle version ».
 - Une alerte dépend de la qualité de l'ingestion : un article mal découpé ou renuméroté dans la
   nouvelle version apparaît « absent » (et le nouveau numéro n'est pas suivi). La renumérotation
   n'est pas détectée.
