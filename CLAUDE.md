@@ -80,7 +80,8 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   `REGULATORY_WATCH_ENABLED=0` par défaut. Détails : `docs/WATCH.md`.
 - Élargissement du corpus (phase 12) : campagnes par domaine `app/corpus/campaigns.py` (domaines du
   vocabulaire fermé, + « marchés publics »), jeux d'évaluation `app/corpus/evals/<campagne>.jsonl`
-  (questions `a_valider` sans article ni réponse : un juriste les complète), mesure
+  (questions `a_valider` sans article ni réponse : le responsable du corpus les valide ; aide
+  `--suggest`, lecture seule), mesure
   `python -m app.corpus.evaluate --campaign X --only-validated --record --actor EMAIL` (précision de
   domaine, refus caducs), tables `legal_corpus_targets` / `legal_domain_eval_runs` (migration 0011),
   tableau de bord dans la bibliothèque. Aucun texte ajouté par le code ; état « prête » informatif.
