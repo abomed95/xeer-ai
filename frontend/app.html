@@ -6,7 +6,9 @@
   <title>Xeer AI — Consultation</title>
   <meta name="theme-color" content="#101B2D" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -28,9 +30,7 @@
   <!-- ===== Historique ===== -->
   <aside class="sidebar hidden" id="sidebar" aria-label="Historique des consultations">
     <div class="sidebar-head">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 6a3 3 0 0 0 6 0L7 7zM17 7l-3 6a3 3 0 0 0 6 0l-3-6zM8 21h8"/></svg>
-      </span>Xeer <span>AI</span></a>
+      <a class="brand" href="/" aria-label="Xeer AI, accueil"><img class="brand-logo" src="/assets/brand/logo-couleur-fond-sombre.svg" alt="Xeer AI" width="125" height="28" /></a>
       <button class="btn btn-sm btn-block" id="btn-new-conv" type="button">Nouvelle consultation</button>
     </div>
     <nav class="conv-list" id="conv-list" aria-label="Consultations enregistrées"></nav>
@@ -50,7 +50,7 @@
         <button class="btn btn-ghost btn-sm" id="btn-toggle-sidebar" type="button" aria-label="Historique des consultations" aria-controls="sidebar">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
         </button>
-        <a class="brand" href="/"><span class="brand-text">Xeer <span>AI</span></span></a>
+        <a class="brand" href="/" aria-label="Xeer AI, accueil"><img class="brand-logo brand-text logo-on-light" src="/assets/brand/logo-couleur-fond-blanc.svg" alt="Xeer AI" width="125" height="28" /><img class="brand-logo brand-text logo-on-dark" src="/assets/brand/logo-couleur-fond-sombre.svg" alt="" width="125" height="28" /><img class="brand-symbol logo-on-light" src="/assets/brand/symbole-couleur-fond-blanc.svg" alt="" width="28" height="26" /><img class="brand-symbol logo-on-dark" src="/assets/brand/symbole-couleur-fond-sombre.svg" alt="" width="28" height="26" /></a>
       </div>
       <div class="topbar-right" id="nav-user" style="display:none;">
         <span class="chip gold" id="plan-chip"></span>
