@@ -3,6 +3,10 @@
 État après la phase 4 (revue OWASP Top 10). Pour chaque sujet : ce qui a été **corrigé**, ce qui était
 **déjà en place**, et le **risque résiduel**.
 
+> **Phase 15 :** la revue des phases 1 à 14 (organisations, imports de fichiers, nouveaux moteurs,
+> limites de débit, dépendances) est dans [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md).
+> Elle prévaut sur ce document là où ils diffèrent.
+
 ## Signaler une faille
 
 Écris au mainteneur du dépôt en privé (pas d'issue publique), avec les étapes de reproduction.
@@ -70,7 +74,8 @@ Durcir davantage suppose d'extraire le JavaScript des pages dans des fichiers.
 
 **Corrigé.** Question limitée à 2 000 caractères, `top_k` entre 1 et 10, champs du formulaire de devis et des
 routes d'administration bornés, numéro de téléphone restreint aux chiffres et séparateurs.
-Aucun téléversement de fichier dans l'application.
+Téléversements : aucun à la phase 4 ; la bibliothèque juridique (phase 4 du plan) et l'espace organisation
+(phase 6) en ont ajouté. Contrôles et plafonds : `docs/SECURITY_REVIEW.md` §5.
 
 ## 6. CORS, en-têtes, CSRF
 
@@ -107,7 +112,7 @@ Aucun téléversement de fichier dans l'application.
 | chromadb 1.5.9 | PYSEC-2026-311, -3813, -3814, -3815 | **Non corrigé** : aucune version corrigée publiée à ce jour. Chroma tourne en mode embarqué, en lecture seule, sans serveur exposé ni entrée d'utilisateur écrite dans l'index — ce qui limite l'exposition, sans que j'aie pu qualifier chaque avis. À resurveiller. |
 | deep-translator | PYSEC-2022-252 | **Écarté de la production** : déplacé dans `requirements-scripts.txt` (pipeline hors ligne). |
 
-Relance `pip-audit -r requirements.txt` à chaque mise à jour.
+Relance `pip-audit -r requirements.txt` à chaque mise à jour. État à la phase 15 : `docs/SECURITY_REVIEW.md` §6.
 
 ## 9. Secrets
 

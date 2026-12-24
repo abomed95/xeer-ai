@@ -99,6 +99,11 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   fichiers servis `frontend/assets/brand/` + icônes/favicon/og-cover dans `frontend/assets/`, logo
   des exports `app/drafting/assets/logo-xeer-ai.png`. Ne jamais accoler le symbole au logo.
   Détails : `docs/brand/LOGO.md`.
+- Revue de sécurité (phase 15) : rapport `docs/SECURITY_REVIEW.md` (revue interne, jamais « certifié »).
+  `tests/test_security_review.py` rejoue la surface anonyme et client sur TOUTES les routes : une
+  nouvelle route publique ou ouverte aux clients doit être ajoutée, avec sa raison, à `PUBLIC_ROUTES`
+  ou `USER_ROUTES` ; une route coûteuse doit avoir une limite de débit (`RATE_LIMITED`). Plafonds
+  `LAW_MAX_PDF_PAGES`, `PAGE_RENDER_MAX_PX`. Les `requirements*.txt` gardent les mêmes versions.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 
