@@ -5,7 +5,8 @@
 #   ./deploy/gcp/rollback.sh xeer-ai-00012-abc        # dry run
 #   ./deploy/gcp/rollback.sh xeer-ai-00012-abc --apply
 #
-# La base n'est pas touchée : les versions de cette refonte ne changent pas le schéma.
+# La base n'est pas touchée. Les migrations 0001 à 0011 sont additives : l'ancienne révision
+# fonctionne sur le nouveau schéma. Plan complet : docs/RELEASE_PLAN.md §5.
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh" "$@"
 REVISION=""

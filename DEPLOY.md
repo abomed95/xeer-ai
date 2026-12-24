@@ -401,3 +401,16 @@ Perdre ou remplacer ce secret rend illisibles les documents déjà importés : n
 Au démarrage, un avertissement signale un rôle PostgreSQL SUPERUSER ou BYPASSRLS (RLS contournée).
 Détails, limites et rollback : `docs/MULTITENANT.md`.
 
+## 17. Mise en production des phases 0 à 12 — `docs/RELEASE_PLAN.md`
+
+Ordre de fusion des PR, prérequis (pgvector avant la phase 3, `harden-db.sh` avant la phase 6),
+procédure par palier, activation fonction par fonction et rollback à quatre niveaux. Après chaque
+déploiement, sur le staging puis en production :
+
+```bash
+python -m app.ops.smoke --url "$URL" --expect law=off,regulatory_watch=off
+# staging privé : ajouter --header "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)"
+```
+
+Lecture seule : aucune écriture en base, aucun appel LLM, aucun quota consommé. Code de sortie 1
+en cas d'échec.

@@ -90,6 +90,11 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   fonctions actives lus sur `GET /api/public/overview` (`app/routers/public.py`, publique, cache 5 min).
   Les blocs `data-feature` restent masqués tant que le serveur ne confirme pas la fonction.
   Tarifs et moyens de paiement inchangés. Détails : `docs/LANDING.md`.
+- Stabilisation (phase 13) : plan de mise en production `docs/RELEASE_PLAN.md` (fusion par commit de
+  fusion, jamais squash ; paliers ; activation drapeau par drapeau ; rollback). Vérification
+  post-déploiement `python -m app.ops.smoke --url URL [--expect law=on,...]` (lecture seule).
+  `tests/test_release_guards.py` fige les 24 routes historiques de `main`, la chaîne de migrations
+  et les drapeaux coupés par défaut.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 
