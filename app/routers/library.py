@@ -12,17 +12,22 @@ requête sur Cloud Run en HTTP/1 : au-delà, utiliser la CLI.
 import urllib.parse
 from collections import OrderedDict
 from threading import Lock
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app import config, database, workspaces
+from app.corpus import campaigns as corpus_campaigns
+from app.corpus import service as corpus_service
 from app.database import get_db
 from app.deps import get_current_user
 from app.ingest import formats, pdf, worker
 from app.ingest.pipeline import IngestError
 from app.rag import law_store, storage
+from app.ratelimit import _client_ip
+from app.services import audit
 
 router = APIRouter(prefix="/api/library", tags=["library"])
 
@@ -344,3 +349,96 @@ def set_role(payload: RoleRequest, user: dict = Depends(super_admin)):
     audit.record("role_change", user=user, target_type="user", target_id=target["id"],
                  details={"from": target["role"], "to": payload.role, "scope": "global"})
     return {"email": target["email"], "role": payload.role}
+
+
+# --------------------------------------------------------------------------
+# Élargissement du corpus (phase 12) : campagnes par domaine
+# --------------------------------------------------------------------------
+TargetStatus = Literal["wanted", "obtained", "not_available"]
+
+
+class TargetIn(BaseModel):
+    title: str = Field(..., min_length=1, max_length=300)
+    official_reference: str | None = Field(None, max_length=300)
+    issuing_authority: str | None = Field(None, max_length=200)
+    notes: str | None = Field(None, max_length=2000)
+    status: TargetStatus = "wanted"
+    document_pk: int | None = None
+
+
+class TargetPatch(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=300)
+    official_reference: str | None = Field(None, max_length=300)
+    issuing_authority: str | None = Field(None, max_length=200)
+    notes: str | None = Field(None, max_length=2000)
+    status: TargetStatus | None = None
+    document_pk: int | None = None
+
+
+def _campaign_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, LookupError):
+        return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, corpus_campaigns.CampaignError) and "inconnue" in str(exc):
+        return HTTPException(status_code=404, detail=str(exc))
+    return _bad_request(exc)
+
+
+def _audit_target(action: str, user: dict, request: Request, target: dict) -> None:
+    audit.record("corpus_target_change", user=user, org_from_user=False,
+                 target_type="corpus_target", target_id=target["id"],
+                 details={"op": action, "campaign": target["campaign"]}, ip=_client_ip(request))
+
+
+@router.get("/campaigns")
+def campaigns_overview(user: dict = Depends(library_user)):
+    return corpus_service.overview()
+
+
+@router.get("/campaigns/{code}")
+def campaign_detail(code: str, user: dict = Depends(library_user)):
+    try:
+        return corpus_service.campaign(code)
+    except corpus_campaigns.CampaignError as exc:
+        raise _campaign_error(exc) from exc
+
+
+@router.get("/campaigns/{code}/evaluations")
+def campaign_runs(code: str, limit: int = Query(20, ge=1, le=100),
+                  user: dict = Depends(library_user)):
+    try:
+        return {"runs": corpus_service.list_runs(code, limit)}
+    except corpus_campaigns.CampaignError as exc:
+        raise _campaign_error(exc) from exc
+
+
+@router.post("/campaigns/{code}/targets", status_code=201)
+def add_target(code: str, payload: TargetIn, request: Request,
+               user: dict = Depends(library_user)):
+    try:
+        target = corpus_service.create_target(code, actor=user["email"], **payload.model_dump())
+    except corpus_campaigns.CampaignError as exc:
+        raise _campaign_error(exc) from exc
+    _audit_target("create", user, request, target)
+    return target
+
+
+@router.patch("/targets/{target_id}")
+def edit_target(target_id: int, payload: TargetPatch, request: Request,
+                user: dict = Depends(library_user)):
+    try:
+        target = corpus_service.update_target(
+            target_id, payload.model_dump(exclude_unset=True), actor=user["email"])
+    except (corpus_campaigns.CampaignError, LookupError) as exc:
+        raise _campaign_error(exc) from exc
+    _audit_target("update", user, request, target)
+    return target
+
+
+@router.delete("/targets/{target_id}")
+def remove_target(target_id: int, request: Request, user: dict = Depends(library_user)):
+    try:
+        target = corpus_service.delete_target(target_id)
+    except LookupError as exc:
+        raise _campaign_error(exc) from exc
+    _audit_target("delete", user, request, target)
+    return {"deleted": target["id"]}

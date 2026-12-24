@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from app import config, database
+from app import config, database, workspaces
 from app.engines.base import EngineIsolationError, UserContext
 from app.engines.law_engine import (
     DISCLAIMER_FR,
@@ -734,9 +734,12 @@ def test_jeu_d_evaluation_structure():
     items = [json.loads(l) for l in lines if l.strip()]
     assert len(items) == 10 and len({i["id"] for i in items}) == 10
     for item in items:
-        assert set(item) == {"id", "status", "language", "question", "expected_articles",
-                             "expected_answer", "expect_refusal", "expect_somali_redirect",
-                             "notes"}
+        # « domain » (phase 12) : facultatif, rattache une question de refus à son domaine.
+        assert set(item) - {"domain"} == {"id", "status", "language", "question",
+                                          "expected_articles", "expected_answer",
+                                          "expect_refusal", "expect_somali_redirect", "notes"}
+        if "domain" in item:
+            assert item["expect_refusal"] and item["domain"] in workspaces.LEGAL_DOMAINS
         assert item["status"] in ("a_valider", "valide")
         # Rien d'inventé : sans validation, ni article ni réponse attendus.
         if item["status"] == "a_valider":

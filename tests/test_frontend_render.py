@@ -219,3 +219,11 @@ def test_veille_dans_l_interface():
     assert "/api/watch/status" in app and 'scope }' in app
     page = (FRONTEND / "watch.html").read_text(encoding="utf-8")
     assert "Ne constitue pas un avis juridique" in page and "<ins>${esc(t)}</ins>" in page
+
+
+def test_campagnes_dans_la_bibliotheque():
+    """Phase 12 : tableau de bord d'élargissement du corpus, valeurs échappées."""
+    lib = (FRONTEND / "library.html").read_text(encoding="utf-8")
+    assert 'id="campaigns"' in lib and "/api/library/campaigns" in lib
+    assert "${esc(t.title)}" in lib and "${esc(m)}" in lib and "data-target-add" in lib
+    assert "aucun texte publié n'est masqué" in lib

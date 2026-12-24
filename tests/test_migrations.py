@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0010_regulatory_watch"
+HEAD = "0011_corpus_campaigns"
 
 
 def _tables(db_path):
@@ -523,6 +523,58 @@ def test_postgresql_0010_veille_reglementaire():
         tables = set(inspect(engine).get_table_names())
         assert not {"legal_article_follows", "regulatory_alerts"} & tables
         assert {"legal_documents", "legal_amendments", "organizations"} <= tables
+        migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.skipif(not os.environ.get("XEER_TEST_PG_URL"),
+                    reason="XEER_TEST_PG_URL non défini (base PostgreSQL jetable)")
+def test_postgresql_0011_campagnes_de_corpus():
+    """0011 : plan de corpus et évaluations ; downgrade vers 0010 sans autre effet."""
+    from sqlalchemy import create_engine, inspect, text
+
+    url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+    try:
+        migrate.upgrade("head", url=url)
+        with engine.begin() as conn:
+            doc = conn.execute(text(
+                "INSERT INTO legal_documents (document_id, title, document_type) "
+                "VALUES ('d', 'D', 'loi') RETURNING id")).scalar()
+            target = conn.execute(text(
+                "INSERT INTO legal_corpus_targets (campaign, title, document_id, created_by) "
+                "VALUES ('fiscal', 'Texte', :d, 'x') RETURNING id"), {"d": doc}).scalar()
+            conn.execute(text(
+                "INSERT INTO legal_domain_eval_runs (campaign, created_by, k, only_validated, "
+                "eval_sha256, questions, metrics, corpus) VALUES ('fiscal', 'x', 5, true, 's', "
+                "1, '{}'::jsonb, '{}'::jsonb)"))
+            for sql in ("INSERT INTO legal_corpus_targets (campaign, title, created_by) "
+                        "VALUES ('ohada', 'T', 'x')",
+                        "INSERT INTO legal_corpus_targets (campaign, title, created_by) "
+                        "VALUES ('fiscal', '  ', 'x')",
+                        "INSERT INTO legal_corpus_targets (campaign, title, status, created_by) "
+                        "VALUES ('fiscal', 'T', 'published', 'x')"):
+                bad = conn.begin_nested()
+                try:
+                    conn.execute(text(sql))
+                    raise AssertionError("valeur invalide acceptée")
+                except Exception as exc:  # noqa: BLE001
+                    bad.rollback()
+                    assert "check" in str(exc).lower()
+            # Supprimer le document ne supprime pas la cible du plan de corpus.
+            conn.execute(text("DELETE FROM legal_documents WHERE id = :d"), {"d": doc})
+            assert conn.execute(text("SELECT document_id FROM legal_corpus_targets "
+                                     "WHERE id = :t"), {"t": target}).scalar() is None
+        migrate.downgrade("0010_regulatory_watch", url=url)
+        engine.dispose()
+        tables = set(inspect(engine).get_table_names())
+        assert not {"legal_corpus_targets", "legal_domain_eval_runs"} & tables
+        assert {"legal_documents", "legal_article_follows", "regulatory_alerts"} <= tables
         migrate.upgrade("head", url=url)
         assert migrate.current_revision(url) == HEAD
     finally:

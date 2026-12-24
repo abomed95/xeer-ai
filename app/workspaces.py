@@ -27,7 +27,7 @@ LEGAL_DOMAINS = (
     "constitutionnel", "administratif", "civil", "famille", "foncier", "obligations",
     "sûretés", "commercial", "sociétés", "bancaire", "financier", "monétaire", "fiscal",
     "douanier", "travail", "social", "pénal", "procédure", "maritime", "environnement",
-    "international",
+    "international", "marchés publics",
 )
 
 WORKSPACES: dict[str, dict] = {
@@ -90,7 +90,8 @@ WORKSPACES: dict[str, dict] = {
             "L'utilisateur travaille dans une entreprise (direction juridique ou ressources "
             "humaines). Quand les passages le permettent, mets en avant les obligations de "
             "l'employeur ou de la société, les démarches et les délais ; reste concret."),
-        "domains": ["travail", "social", "commercial", "sociétés", "fiscal", "obligations"],
+        "domains": ["travail", "social", "commercial", "sociétés", "fiscal", "obligations",
+                    "marchés publics"],
         "templates": [
             {"code": "note_rh", "label": "Note RH", "doc_type": "note",
              "guidance": "Note interne pour les ressources humaines : règles qui ressortent des "
@@ -108,7 +109,7 @@ WORKSPACES: dict[str, dict] = {
             "permettent, mets en avant les compétences, les procédures, les délais et les voies "
             "de recours ; signale ce qui dépend d'un texte d'application non fourni."),
         "domains": ["constitutionnel", "administratif", "fiscal", "douanier", "foncier",
-                    "environnement"],
+                    "environnement", "marchés publics"],
         "templates": [
             {"code": "note_administrative", "label": "Note administrative", "doc_type": "note",
              "guidance": "Note administrative : base textuelle d'après les passages, procédure, "

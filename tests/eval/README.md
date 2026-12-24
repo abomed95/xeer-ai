@@ -5,7 +5,7 @@
 | Champ | Contenu |
 |---|---|
 | `id` | identifiant stable (`law-001`…) |
-| `status` | `a_valider` (rédigé sans juriste) ou `valide` (relu par un juriste) |
+| `status` | `a_valider` (rédigé sans validation) ou `valide` (relu et validé par le responsable du corpus, idéalement avec un juriste) |
 | `language` | `fr`, `en`, `ar` ou `so` |
 | `question` | la question posée |
 | `expected_articles` | `[{"document_id": "code-du-travail", "article_number": "12"}]` ; `null` tant que non renseigné ; `[]` si aucun article n'est attendu (refus) |
@@ -40,3 +40,21 @@ Métriques :
 Ces mesures servent aussi à calibrer `LAW_MIN_SIMILARITY` et
 `LAW_MIN_RERANK_SCORE` : un seuil trop haut fait monter les faux refus, trop
 bas les réponses sans base solide.
+
+## Jeux par domaine (phase 12)
+
+Un jeu par campagne d'élargissement dans `app/corpus/evals/<campagne>.jsonl` (même
+format ; champ facultatif `domain` sur une question de refus pour la déclarer caduque
+quand ce domaine est couvert). Mesure et enregistrement :
+
+```bash
+python -m app.corpus.evaluate --campaign fiscal --only-validated --record --actor EMAIL
+```
+
+Aide à la validation (lecture seule, rien n'est écrit dans le jeu) :
+
+```bash
+python -m app.corpus.evaluate --campaign fiscal --suggest
+```
+
+Voir `docs/CORPUS_DOMAINS.md`.

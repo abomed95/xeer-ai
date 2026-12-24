@@ -41,6 +41,23 @@
     .history li { font-size: 0.8rem; margin-bottom: 6px; }
     details > summary { cursor: pointer; font-size: 0.85rem; }
     pre.report { white-space: pre-wrap; font-size: 0.75rem; max-height: 260px; overflow: auto; }
+    /* Élargissement du corpus (phase 12) */
+    .campaigns { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+    .campaign { padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+    .campaign h3 { margin: 0; font-size: 1rem; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .campaign .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .campaign .nums div { border: 1px solid var(--line2); border-radius: 10px; padding: 6px 8px; }
+    .campaign .nums b { display: block; font-size: 1.1rem; }
+    .campaign .nums span { font-size: 0.7rem; color: var(--muted); }
+    .state { font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--line2); }
+    .state.prete { color: var(--good); border-color: var(--good); }
+    .state.a_ameliorer, .state.a_evaluer { color: var(--warn); border-color: var(--warn); }
+    .state.a_constituer, .state.jeu_a_valider { color: var(--muted); }
+    .missing { margin: 0; padding-left: 18px; font-size: 0.8rem; color: var(--muted); }
+    .targets { width: 100%; font-size: 0.8rem; border-collapse: collapse; }
+    .targets td { padding: 5px 4px; border-top: 1px solid var(--line2); vertical-align: top; }
+    .target-form { display: grid; gap: 6px; margin-top: 8px; }
+    .target-form .input { font-size: 0.82rem; padding: 7px 10px; }
   </style>
 </head>
 <body>
@@ -73,6 +90,15 @@
       <div class="tiles" id="tiles"></div>
       <p class="muted-sm">Compteurs calculés à chaque affichage à partir de la base (jamais simulés).
         « Erreurs OCR » : imports échoués à l'extraction + versions dont des pages sont restées sans texte.</p>
+
+      <h2 class="section-title">🧭 Élargissement du corpus <span class="muted-sm">un domaine à la fois, chacun avec son jeu d'évaluation</span></h2>
+      <div class="alert" id="c-alert"></div>
+      <div class="alert info show" id="c-unclassified" style="display:none;"></div>
+      <div class="campaigns" id="campaigns"></div>
+      <p class="muted-sm">État calculé à partir de la base et des mesures réellement enregistrées
+        (<code>python -m app.corpus.evaluate --campaign &lt;code&gt; --only-validated --record --actor …</code>).
+        Il est informatif : aucun texte publié n'est masqué. Les jeux d'évaluation sont rédigés et
+        validés par un juriste dans <code>app/corpus/evals/</code>.</p>
 
       <h2 class="section-title">⬆️ Déposer un texte</h2>
       <div class="card" style="padding:16px 18px;">
@@ -247,8 +273,98 @@
     /* ---------- Accueil ---------- */
     async function showHome() {
       $("gate").style.display = "none"; $("review").style.display = "none"; $("home").style.display = "";
-      await Promise.all([loadCounters(), loadJobs(), loadDocs(), loadEditors()]);
+      await Promise.all([loadCounters(), loadJobs(), loadDocs(), loadEditors(), loadCampaigns()]);
     }
+    /* ---------- Élargissement du corpus (phase 12) ---------- */
+    const STATE_FR = { a_constituer: "à constituer", jeu_a_valider: "jeu à valider", a_evaluer: "à évaluer",
+      a_ameliorer: "à améliorer", prete: "prête" };
+    const TARGET_FR = { wanted: "à obtenir", obtained: "obtenu", not_available: "indisponible" };
+    const pct = (v) => (v === null || v === undefined ? "—" : `${Math.round(v * 100)} %`);
+    let campaignData = null;
+    async function loadCampaigns() {
+      try { campaignData = await XeerAPI.request("/api/library/campaigns"); }
+      catch (err) { return showAlert("c-alert", err.message); }
+      const u = campaignData.unclassified;
+      const warn = [];
+      if (u.published_without_domain) warn.push(`${u.published_without_domain} texte(s) publié(s) sans domaine`);
+      if (u.published_outside_campaigns) warn.push(`${u.published_outside_campaigns} texte(s) publié(s) d'un domaine hors campagne`);
+      $("c-unclassified").style.display = warn.length ? "" : "none";
+      $("c-unclassified").textContent = warn.length ? `${warn.join(" ; ")} : ils ne comptent dans aucune campagne.` : "";
+      $("campaigns").innerHTML = campaignData.campaigns.map(renderCampaign).join("");
+    }
+    function renderCampaign(c) {
+      const cov = c.coverage, ev = c.evaluation, run = c.last_run, r = c.readiness;
+      const runLine = run
+        ? `Dernière mesure : ${esc(new Date(run.created_at).toLocaleDateString("fr-FR"))} par ${esc(run.created_by)}
+           — rappel@${esc(run.k)} ${pct(run.metrics[`recall_at_${run.k}`])}, refus corrects ${pct(run.metrics.correct_refusal_rate)},
+           faux refus ${pct(run.metrics.false_refusal_rate)}, domaine ${pct(run.metrics.domain_precision)}${run.only_validated ? "" : " (questions non validées incluses)"}`
+        : "Aucune mesure enregistrée.";
+      const docOptions = cov.documents.map((d) => `<option value="${esc(d.document_pk)}">${esc(d.title)}${d.published ? "" : " (non publié)"}</option>`).join("");
+      const rows = c.targets.map((t) => `<tr>
+          <td><b>${esc(t.title)}</b>${t.official_reference ? `<div class="muted-sm">${esc(t.official_reference)}</div>` : ""}${t.notes ? `<div class="muted-sm">${esc(t.notes)}</div>` : ""}</td>
+          <td><select class="input mini" data-target-status="${esc(t.id)}">${campaignData.target_statuses.map((s) => `<option value="${s}" ${s === t.status ? "selected" : ""}>${TARGET_FR[s]}</option>`).join("")}</select></td>
+          <td>${t.document_slug ? `${esc(t.document_title)}${t.published ? ' <span class="chip">publié</span>' : ""}` :
+            `<select class="input mini" data-target-doc="${esc(t.id)}"><option value="">lier…</option>${docOptions}</select>`}</td>
+          <td><button class="btn btn-ghost btn-sm" data-target-del="${esc(t.id)}" title="Retirer du plan">✕</button></td></tr>`).join("");
+      return `<div class="card campaign" data-campaign="${esc(c.code)}">
+        <h3>${esc(c.label)} <span class="state ${esc(r.state)}">${esc(STATE_FR[r.state] || r.state)}</span></h3>
+        <div class="muted-sm">Domaines : ${c.domains.map(esc).join(", ")} — ${esc(c.scope)}</div>
+        <div class="nums">
+          <div><b>${esc(cov.published_documents)}</b><span>textes publiés</span></div>
+          <div><b>${esc(cov.published_articles)}</b><span>articles publiés</span></div>
+          <div><b>${esc(ev.validated)}/${esc(ev.questions)}</b><span>questions validées</span></div>
+        </div>
+        ${cov.in_progress_documents ? `<div class="muted-sm">${esc(cov.in_progress_documents)} texte(s) en cours de validation.</div>` : ""}
+        ${cov.to_verify_documents ? `<div class="muted-sm">${esc(cov.to_verify_documents)} texte(s) publié(s) au statut « à vérifier ».</div>` : ""}
+        <div class="muted-sm">${runLine}</div>
+        ${r.missing.length ? `<ul class="missing">${r.missing.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
+        <details><summary>Plan de corpus : ${esc(c.targets.length)} texte(s) à réunir, ${esc(c.targets_summary.published)} publié(s)</summary>
+          ${rows ? `<table class="targets"><tbody>${rows}</tbody></table>` : `<p class="muted-sm">Aucun texte inscrit. Saisissez les textes à réunir ; ne renseignez une référence que si elle est vérifiée.</p>`}
+          <div class="target-form">
+            <input class="input" data-f="title" placeholder="Titre du texte à réunir *" maxlength="300" />
+            <input class="input" data-f="official_reference" placeholder="Référence officielle vérifiée (facultatif)" maxlength="300" />
+            <input class="input" data-f="notes" placeholder="Notes (source, contact…)" maxlength="2000" />
+            <button class="btn btn-ghost btn-sm" data-target-add="${esc(c.code)}">Ajouter au plan</button>
+          </div>
+        </details>
+      </div>`;
+    }
+    $("campaigns").addEventListener("click", async (e) => {
+      const add = e.target.closest("[data-target-add]");
+      const del = e.target.closest("[data-target-del]");
+      clearAlert("c-alert");
+      try {
+        if (add) {
+          const box = add.closest(".target-form");
+          const body = {};
+          box.querySelectorAll("[data-f]").forEach((i) => { if (i.value.trim()) body[i.dataset.f] = i.value.trim(); });
+          if (!body.title) return showAlert("c-alert", "Le titre du texte est obligatoire.");
+          await XeerAPI.request(`/api/library/campaigns/${add.dataset.targetAdd}/targets`, { method: "POST", body });
+        } else if (del) {
+          if (!confirm("Retirer ce texte du plan de corpus ?")) return;
+          await XeerAPI.request(`/api/library/targets/${del.dataset.targetDel}`, { method: "DELETE" });
+        } else return;
+        await loadCampaigns();
+        const card = document.querySelector(`[data-campaign="${(add || del).closest(".campaign").dataset.campaign}"] details`);
+        if (card) card.open = true;
+      } catch (err) { showAlert("c-alert", err.message); }
+    });
+    $("campaigns").addEventListener("change", async (e) => {
+      const st = e.target.closest("[data-target-status]");
+      const doc = e.target.closest("[data-target-doc]");
+      if (!st && !doc) return;
+      clearAlert("c-alert");
+      const code = e.target.closest(".campaign").dataset.campaign;
+      try {
+        const id = st ? st.dataset.targetStatus : doc.dataset.targetDoc;
+        const body = st ? { status: st.value } : { document_pk: doc.value ? Number(doc.value) : null };
+        await XeerAPI.request(`/api/library/targets/${id}`, { method: "PATCH", body });
+        await loadCampaigns();
+        const card = document.querySelector(`[data-campaign="${code}"] details`);
+        if (card) card.open = true;
+      } catch (err) { showAlert("c-alert", err.message); }
+    });
+
     async function loadCounters() {
       const c = await XeerAPI.request("/api/library/counters");
       const tiles = [["Importés", c.imported], ["En attente", c.pending], ["Imports en cours", c.in_progress],
