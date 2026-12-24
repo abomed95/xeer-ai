@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0008_generated_documents"
+HEAD = "0009_organization_workspace"
 
 
 def _tables(db_path):
@@ -446,3 +446,30 @@ def test_postgresql_0008_projets_generes():
         assert migrate.current_revision(url) == HEAD
     finally:
         engine.dispose()
+
+
+def test_0009_espace_des_organisations(tmp_path):
+    """0009 : colonne organizations.workspace = 'general' pour l'existant ; downgrade propre."""
+    from sqlalchemy import create_engine, inspect, text
+
+    url = f"sqlite:///{tmp_path / 'ws.db'}"
+    migrate.upgrade("0008_generated_documents", url=url)
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO organizations (name, slug, created_at) "
+                          "VALUES ('Existante', 'existante', 'x')"))
+    migrate.upgrade("head", url=url)
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT workspace FROM organizations")).scalar() == "general"
+    migrate.downgrade("0008_generated_documents", url=url)
+    engine.dispose()
+    cols = {c["name"] for c in inspect(engine).get_columns("organizations")}
+    assert "workspace" not in cols and "plan_code" in cols
+    # Les contraintes CHECK de 0006 survivent au downgrade.
+    with engine.begin() as conn:
+        ddl = conn.execute(text("SELECT sql FROM sqlite_master WHERE name = 'organizations'"
+                                )).scalar()
+    assert "CHECK (status IN ('active', 'suspended'))" in ddl and "monthly_quota > 0" in ddl
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT name FROM organizations")).scalar() == "Existante"
+    engine.dispose()

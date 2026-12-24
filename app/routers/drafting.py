@@ -34,6 +34,8 @@ class DraftIn(BaseModel):
     recipient: str = Field(default="", max_length=300)
     sender: str = Field(default="", max_length=300)
     include_org_documents: bool = False
+    template: str | None = Field(default=None, max_length=60)   # modèle de l'espace (phase 9)
+    workspace_filter: bool = True
 
 
 def _err(exc: Exception) -> HTTPException:
@@ -64,7 +66,9 @@ async def create_draft(payload: DraftIn, request: Request,
     req = DraftRequest(doc_type=payload.doc_type, subject=payload.subject, facts=payload.facts,
                        recipient=payload.recipient, sender=payload.sender,
                        organization_id=ctx.organization_id,
-                       include_org_documents=payload.include_org_documents)
+                       include_org_documents=payload.include_org_documents,
+                       workspace=ctx.membership.workspace if ctx.membership else "general",
+                       template=payload.template, workspace_filter=payload.workspace_filter)
     reservation = org_quota.reserve(ctx, f"[rédaction] {DOC_TYPES[payload.doc_type]['label']}",
                                     RESERVED_CALLS, "La rédaction d'un projet")
     from app.llm import registry
@@ -91,7 +95,8 @@ async def create_draft(payload: DraftIn, request: Request,
     # Ni l'objet ni les faits dans le journal : seulement le type et l'identifiant.
     audit.record("document_generation", user=ctx.user, organization_id=ctx.organization_id,
                  target_type="generated_document", target_id=draft["id"],
-                 details={"doc_type": payload.doc_type, "llm_calls": calls,
+                 details={"doc_type": payload.doc_type, "template": payload.template,
+                          "llm_calls": calls,
                           "warnings": content["warnings"],
                           "include_org_documents": payload.include_org_documents},
                  ip=client_ip(request))
@@ -119,6 +124,24 @@ def _get(ctx: OrgContext, draft_id: int) -> dict:
 @router.get("/{draft_id}")
 def get_draft(draft_id: int, ctx: OrgContext = Depends(require("drafting.view"))):
     return _get(ctx, draft_id)
+
+
+@router.delete("/{draft_id}")
+def delete_draft(draft_id: int, request: Request,
+                 ctx: OrgContext = Depends(require("drafting.view"))):
+    """Supprimer un projet : son auteur, ou l'administrateur de l'organisation."""
+    draft = _get(ctx, draft_id)
+    if ctx.role != "org_admin" and draft["created_by"] != ctx.user["email"]:
+        raise HTTPException(status_code=403,
+                            detail="Seuls l'auteur du projet et l'administrateur peuvent le supprimer.")
+    if not service.delete(ctx.organization_id, draft_id):
+        raise HTTPException(status_code=404, detail="Projet introuvable.")
+    # Le journal garde la trace de la suppression, sans le contenu du projet.
+    audit.record("delete", user=ctx.user, organization_id=ctx.organization_id,
+                 target_type="generated_document", target_id=draft_id,
+                 details={"doc_type": draft["doc_type"], "created_by": draft["created_by"]},
+                 ip=client_ip(request))
+    return {"deleted": draft_id}
 
 
 MEDIA = {"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

@@ -17,7 +17,7 @@ import re
 from datetime import date
 from typing import Any
 
-from app import config
+from app import config, workspaces
 from app.engines.base import Engine, EngineAnswer, EngineIsolationError, Passage, UserContext
 from app.rag import citations, hybrid_search, source_validator
 from app.rag.citations import SourceRef
@@ -59,6 +59,13 @@ NO_BASIS = {
           "published texts) to answer this question, so I make no statement on it.",
     "ar": "لا أجد في المدوّنة القانونية المتاحة (الدستور وقانون العمل، النصوص المنشورة) أساسًا "
           "للإجابة عن هذا السؤال، ولذلك لا أقدّم أي تأكيد بشأنه.",
+}
+WORKSPACE_HINT = {
+    "fr": "La recherche a été limitée aux domaines de l'espace de votre organisation ; vous "
+          "pouvez l'élargir à tout le corpus.",
+    "en": "The search was limited to your organisation's workspace domains; you can widen it "
+          "to the whole corpus.",
+    "ar": "اقتصر البحث على مجالات مساحة مؤسستك؛ يمكنك توسيعه ليشمل المدوّنة كلها.",
 }
 PRUDENT_INTRO = {
     "fr": "Je n'ai pas pu produire une synthèse dont chaque affirmation soit vérifiable dans les "
@@ -107,7 +114,8 @@ INTERNAL_RULE = """- Un passage marqué statut="internal" est un extrait d'un DO
 """
 
 
-def build_system_prompt(lang: str, with_internal: bool = False) -> str:
+def build_system_prompt(lang: str, with_internal: bool = False,
+                        workspace: str | None = None) -> str:
     titles = SECTION_TITLES[lang]
     headings = "\n".join(f"### {i}. {t}" for i, t in enumerate(titles, start=1))
     return f"""Tu es un assistant de recherche en droit de la République de Djibouti.
@@ -127,7 +135,7 @@ Sources :
 - Un passage marqué statut="amended" ou statut="to_verify" doit être signalé dans les
   points de vigilance. Djibouti n'est pas membre de l'OHADA. Le droit coutumier n'est pas
   une loi étatique.
-{INTERNAL_RULE if with_internal else ""}
+{INTERNAL_RULE if with_internal else ""}{workspaces.prompt_block(workspace)}
 Langue : rédige toute la réponse en {LANG_NAMES[lang]}, titres compris, sauf les citations
 textuelles qui restent en français.
 
@@ -172,7 +180,7 @@ class LawEngine(Engine):
     supported_languages = ("fr", "en", "ar")
     collection = CORPUS
     collections = frozenset({CORPUS, ORG_COLLECTION})
-    supported_filters = frozenset({"collection", "at_date", "include_repealed"})
+    supported_filters = frozenset({"collection", "at_date", "include_repealed", "domains"})
 
     def __init__(self, *, provider=None, embedder=None, reranker=None) -> None:
         self._provider = provider
@@ -185,7 +193,8 @@ class LawEngine(Engine):
         f = filters or {}
         search_filters = hybrid_search.SearchFilters(
             at_date=f.get("at_date") or extract_date(query),
-            include_repealed=bool(f.get("include_repealed", False)))
+            include_repealed=bool(f.get("include_repealed", False)),
+            domains=f.get("domains") or None)
         return hybrid_search.search(query, k=k, filters=search_filters,
                                     embedder=self._embedder, reranker=self._reranker)
 
@@ -288,7 +297,8 @@ class LawEngine(Engine):
         lang = lang if lang in SECTION_TITLES else "fr"
 
         k = max(user_ctx.top_k, config.LAW_TOP_K)
-        passages = self.retrieve(query, k=k)
+        domains = workspaces.domains_for(user_ctx.workspace, user_ctx.workspace_filter)
+        passages = self.retrieve(query, filters={"domains": domains} if domains else None, k=k)
         with_internal = bool(user_ctx.include_org_documents and user_ctx.organization_id)
         if with_internal:
             passages = passages + self.retrieve_org(query, user_ctx.organization_id)
@@ -300,14 +310,17 @@ class LawEngine(Engine):
                     or p.metadata.get("organization_id") != user_ctx.organization_id):
                 raise EngineIsolationError("Document privé hors de l'organisation.")
         if not passages:
-            return EngineAnswer(text=f"{NO_BASIS[lang]}\n\n{DISCLAIMER[lang]}", citations=[],
-                                engine=self.name, warnings=["no_basis"])
+            hint = f"\n\n{WORKSPACE_HINT[lang]}" if domains else ""
+            return EngineAnswer(text=f"{NO_BASIS[lang]}{hint}\n\n{DISCLAIMER[lang]}",
+                                citations=[], engine=self.name,
+                                warnings=["no_basis"] + (["workspace_filter"] if domains else []))
 
         refs = refs_for(passages)
         by_marker = {r.marker: r for r in refs}
 
         messages = [{"role": "system", "content": build_system_prompt(
-            lang, with_internal=any(p.collection == ORG_COLLECTION for p in passages))}]
+            lang, with_internal=any(p.collection == ORG_COLLECTION for p in passages),
+            workspace=user_ctx.workspace)}]
         # Historique : uniquement celui de CETTE conversation, déjà limitée au
         # moteur Droit par chat_flow (jamais un historique Xeer).
         messages.extend(history[-config.MAX_HISTORY_MESSAGES:])

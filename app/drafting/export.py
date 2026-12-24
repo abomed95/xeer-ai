@@ -64,6 +64,8 @@ def _header_lines(content: dict) -> list[tuple[str, str]]:
     """[(étiquette, valeur)] affichés avant les sections."""
     lines = [("Type", content["type_label"]), ("Généré le", content.get("generated_on") or ""),
              ("Objet (formulé par l'utilisateur)", content["subject"])]
+    if content.get("template"):
+        lines.insert(1, ("Modèle", content["template"]["label"]))
     if content["doc_type"] == "courrier":
         lines = [("Expéditeur", content.get("sender") or PLACEHOLDER),
                  ("Destinataire", content.get("recipient") or PLACEHOLDER),

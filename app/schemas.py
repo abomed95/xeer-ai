@@ -58,6 +58,9 @@ class AskRequest(BaseModel):
     # Phase 6 : moteur Droit seulement. L'organisation n'est JAMAIS fournie par
     # le client : c'est celle de l'appartenance du compte, lue côté serveur.
     include_org_documents: bool = False
+    # Phase 9 : appliquer le filtre de domaines de l'espace de l'organisation
+    # (moteur Droit). Sans organisation ou en espace « Généraliste » : sans effet.
+    workspace_filter: bool = True
 
 
 class SourceItem(BaseModel):

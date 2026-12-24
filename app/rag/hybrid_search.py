@@ -43,6 +43,10 @@ _BASE_WHERE = (
 class SearchFilters:
     at_date: date | None = None
     include_repealed: bool = False
+    # Phase 9 : domaines (repliés : minuscules, sans accents) de l'espace. Un
+    # document SANS domaine reste toujours inclus ; seuls ceux classés dans un
+    # autre domaine sont écartés.
+    domains: tuple[str, ...] | None = None
 
 
 @dataclass
@@ -75,6 +79,10 @@ def article_refs(query: str) -> list[str]:
             for m in _ARTICLE_REF_RE.finditer(query)]
 
 
+_ACCENTED = "ÀÂÄÉÈÊËÎÏÔÖÙÛÜÇàâäéèêëîïôöùûüç"
+_PLAIN = "AAAEEEEIIOOUUUCaaaeeeeiioouuuc"
+
+
 def _where(filters: SearchFilters) -> tuple[str, list]:
     sql, params = _BASE_WHERE, []
     if not filters.include_repealed:
@@ -83,6 +91,10 @@ def _where(filters: SearchFilters) -> tuple[str, list]:
         sql += (" AND (a.effective_from IS NULL OR a.effective_from <= ?)"
                 " AND (a.effective_to IS NULL OR a.effective_to >= ?)")
         params += [filters.at_date, filters.at_date]
+    if filters.domains:
+        sql += (" AND (d.domain IS NULL OR btrim(d.domain) = '' OR lower(btrim(translate("
+                f"d.domain, '{_ACCENTED}', '{_PLAIN}'))) = ANY(?))")
+        params.append(list(filters.domains))
     return sql, params
 
 
@@ -108,8 +120,13 @@ def exact_hits(db, query: str, filters: SearchFilters) -> list[int]:
     refs = article_refs(query)
     if not refs:
         return []
-    where, params = _where(filters)
     docs = _matching_documents(db, query)
+    if docs and filters.domains:
+        # Document nommé explicitement dans la question : le filtre d'espace ne
+        # doit pas masquer ce que l'utilisateur demande précisément.
+        filters = SearchFilters(at_date=filters.at_date,
+                                include_repealed=filters.include_repealed)
+    where, params = _where(filters)
     sql = (f"SELECT a.id FROM legal_articles a JOIN legal_documents d ON d.id = a.document_id "
            f"WHERE {where} AND a.article_number = ANY(?)")
     params = params + [refs]

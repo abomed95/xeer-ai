@@ -91,7 +91,7 @@
               <option value="decret">décret</option><option value="arrete">arrêté</option>
               <option value="traite">traité (statut documenté requis)</option>
             </select></div>
-          <div class="field"><label>Domaine</label><input class="input" id="u-domain" placeholder="travail, constitutionnel…" /></div>
+          <div class="field"><label>Domaine</label><select class="input" id="u-domain" title="Liste fermée, utilisée par les espaces. Sans domaine : texte toujours inclus."><option value="">— sans domaine —</option></select></div>
           <div class="field"><label>Catégorie</label><input class="input" id="u-category" /></div>
           <div class="field"><label>Référence officielle (JO…)</label><input class="input" id="u-official_reference" /></div>
           <div class="field"><label>Autorité émettrice</label><input class="input" id="u-issuing_authority" /></div>
@@ -288,7 +288,8 @@
       const qs = new URLSearchParams();
       if ($("f-status").value) qs.set("status", $("f-status").value);
       if ($("f-domain").value) qs.set("domain", $("f-domain").value);
-      const { documents, domains } = await XeerAPI.request(`/api/library/documents?${qs}`);
+      const { documents, domains, vocabulary } = await XeerAPI.request(`/api/library/documents?${qs}`);
+      if (vocabulary) setVocabulary(vocabulary);
       const keep = $("f-domain").value;
       $("f-domain").innerHTML = `<option value="">Tous domaines</option>` + domains.map((d) => `<option ${d === keep ? "selected" : ""}>${esc(d)}</option>`).join("");
       $("docs-table").querySelector("tbody").innerHTML = documents.map((d) => `<tr>
@@ -341,6 +342,22 @@
       } catch (err) { showAlert("r-alert", err.message); }
     });
 
+    /* Domaines : liste fermée (phase 9). Une valeur ancienne hors liste reste
+       affichée et conservée telle quelle tant qu'on ne la change pas. */
+    let VOCAB = [];
+    function setVocabulary(list) {
+      if (VOCAB.length) return;
+      VOCAB = list;
+      $("u-domain").innerHTML = `<option value="">— sans domaine —</option>` + list.map((d) => `<option>${esc(d)}</option>`).join("");
+    }
+    function domainField(value) {
+      const legacy = value && !VOCAB.includes(value);
+      const opts = [`<option value="">— sans domaine —</option>`]
+        .concat(legacy ? [`<option selected value="${esc(value)}">${esc(value)} (ancienne valeur, hors liste)</option>`] : [])
+        .concat(VOCAB.map((d) => `<option ${d === value ? "selected" : ""}>${esc(d)}</option>`));
+      return `<div class="field"><label>Domaine</label><select class="input" data-meta="domain">${opts.join("")}</select></div>`;
+    }
+
     /* ---------- Validation ---------- */
     const META_FIELDS = [["title", "Titre"], ["document_type", "Type"], ["domain", "Domaine"], ["category", "Catégorie"],
       ["official_reference", "Référence officielle"], ["issuing_authority", "Autorité émettrice"],
@@ -353,7 +370,7 @@
       $("home").style.display = "none"; $("review").style.display = "";
       $("rv-title").textContent = `${current.title} — version #${current.version_id}`;
       $("rv-status").innerHTML = `Statut : <b>${esc(STATUS_FR[current.validation_status] || current.validation_status)}</b> · statut juridique du document : ${esc(current.legal_status)} · format ${esc(current.file_format || "pdf")} · déposé par ${esc(current.created_by)} le ${esc(new Date(current.created_at).toLocaleString("fr-FR"))}` + (current.validated_by ? ` · validé par ${esc(current.validated_by)}` : "");
-      $("meta-form").innerHTML = META_FIELDS.map(([k, label, type]) => `<div class="field"><label>${esc(label)}</label><input class="input" data-meta="${k}" type="${type || "text"}" value="${esc(current[k] ?? "")}" /></div>`).join("");
+      $("meta-form").innerHTML = META_FIELDS.map(([k, label, type]) => k === "domain" ? domainField(current[k]) : `<div class="field"><label>${esc(label)}</label><input class="input" data-meta="${k}" type="${type || "text"}" value="${esc(current[k] ?? "")}" /></div>`).join("");
       $("rv-report").textContent = JSON.stringify(current.ingestion_report, null, 2);
       $("rv-units").textContent = `(${current.articles.length} unités)`;
       renderUnits(); renderHistory();

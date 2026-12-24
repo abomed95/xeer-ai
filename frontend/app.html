@@ -97,6 +97,10 @@
         <label class="org-toggle" id="org-toggle" hidden>
           <input type="checkbox" id="org-docs"> Inclure les documents de mon organisation
         </label>
+        <!-- Phase 9 : filtre de domaines de l'espace (Banque, Entreprise…), moteur Droit et comparatif. -->
+        <label class="org-toggle" id="ws-toggle" hidden>
+          <input type="checkbox" id="ws-filter" checked> <span id="ws-label">Limiter aux domaines de mon espace</span>
+        </label>
         <div class="composer-row">
           <label class="sr-only" for="question">Votre question</label>
           <textarea id="question" rows="1" dir="auto" placeholder="Choisissez d'abord : Xeer Ciise ou Droit de Djibouti" disabled></textarea>
@@ -402,8 +406,19 @@
       && (orgInfo.permissions || []).includes("org.documents.search"));
   }
 
+  function workspaceDomains() {
+    const ws = orgInfo?.organization?.workspace;
+    return ws && ws.domains && ws.domains.length ? ws : null;
+  }
+
   function renderOrgToggle() {
     $("org-toggle").hidden = !(activeEngine === "law" && canIncludeOrgDocs());
+    const ws = workspaceDomains();
+    $("ws-toggle").hidden = !(ws && (activeEngine === "law" || activeEngine === "comparison"));
+    if (ws) {
+      $("ws-label").textContent = `Limiter aux domaines de l'espace ${ws.label}`;
+      $("ws-toggle").title = `Domaines : ${ws.domains.join(", ")}. Les textes sans domaine renseigné restent toujours inclus.`;
+    }
   }
 
   /* Lien d'invitation : /app.html#invitation=<jeton>, accepté une fois connecté. */
@@ -727,6 +742,9 @@
       const body = { question, conversation_id: conversationId };
       if (activeEngine === "law" && canIncludeOrgDocs() && $("org-docs").checked) {
         body.include_org_documents = true;
+      }
+      if (workspaceDomains() && (activeEngine === "law" || activeEngine === "comparison")) {
+        body.workspace_filter = $("ws-filter").checked;
       }
       const data = await XeerAPI.request(ENGINES[activeEngine].route, { method: "POST", body });
       const isNew = !conversationId;

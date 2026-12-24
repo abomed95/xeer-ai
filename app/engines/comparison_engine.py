@@ -226,7 +226,10 @@ class ComparisonEngine(Engine):
         # comparative contient les deux référentiels, il ne doit nourrir aucun
         # des deux moteurs.
         ctx = UserContext(user_id=user_ctx.user_id, top_k=user_ctx.top_k,
-                          organization_id=user_ctx.organization_id)
+                          organization_id=user_ctx.organization_id,
+                          # Espace : utilisé par le moteur Droit seulement (Xeer l'ignore).
+                          workspace=user_ctx.workspace,
+                          workspace_filter=user_ctx.workspace_filter)
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="comparison") as pool:
             f_xeer = pool.submit(self.xeer.answer, query, [], ctx)
             f_law = pool.submit(self.law.answer, query, [], ctx)

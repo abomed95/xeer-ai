@@ -64,6 +64,14 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   forcée). LLM `registry.get_provider("drafting")` : vLLM, sans secours par défaut. Drapeau d'offre
   `document_generation`. Quota d'organisation partagé : `app/services/org_quota.py`.
   Détails : `docs/DRAFTING.md`.
+- Espaces Banque/Cabinet/Entreprise (phase 9) : préréglages dans `app/workspaces.py` (orientation du
+  prompt du moteur Droit, filtre sur `legal_documents.domain` où un texte SANS domaine reste toujours
+  inclus, modèles de rédaction). Colonne `organizations.workspace` (migration 0009, défaut `general`),
+  `PUT /api/org/workspace` (org_admin), `GET /api/workspaces`, champ `workspace_filter` des questions.
+  Domaines du corpus = vocabulaire fermé `workspaces.LEGAL_DOMAINS` (anciennes valeurs conservées).
+  Projets de rédaction supprimables (auteur ou org_admin, audité). Le super_admin peut inviter un
+  org_admin sans compte (`POST /api/admin/organizations/{id}/invitations`).
+  Le moteur Xeer n'est pas concerné. Détails : `docs/WORKSPACES.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

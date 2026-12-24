@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from app import config
+from app import config, workspaces
 from app.engines import law_engine
 from app.engines.base import EngineIsolationError, Passage
 from app.rag import citations, source_validator
@@ -85,13 +85,19 @@ class DraftRequest:
     sender: str = ""
     organization_id: int | None = None
     include_org_documents: bool = False
+    # Phase 9 : espace de l'organisation (lu en base), modèle choisi dans cet espace.
+    workspace: str = "general"
+    template: str | None = None
+    workspace_filter: bool = True
 
 
 # --------------------------------------------------------------------------
 # Prompt
 # --------------------------------------------------------------------------
-def build_system_prompt(doc_type: str, with_internal: bool) -> str:
+def build_system_prompt(doc_type: str, with_internal: bool, workspace: str | None = None,
+                        template: dict | None = None) -> str:
     spec = DOC_TYPES[doc_type]
+    model = f"\nModèle « {template['label']} » : {template['guidance']}" if template else ""
     headings = "\n".join(f"### {i}. {t}" for i, t in enumerate(spec["sections"], start=1))
     return f"""Tu rédiges un « {spec['label']} » en droit de la République de Djibouti.
 Ce document est un PROJET qui sera relu et validé par un avocat.
@@ -110,8 +116,8 @@ Sources :
 - Une citation textuelle se met entre « » et reproduit le passage MOT POUR MOT.
 - Un passage marqué statut="amended" ou statut="to_verify" est signalé en section 5.
   Djibouti n'est pas membre de l'OHADA. Le droit coutumier n'est pas une loi étatique.
-{law_engine.INTERNAL_RULE if with_internal else ""}
-Style : {spec['style']}
+{law_engine.INTERNAL_RULE if with_internal else ""}{workspaces.prompt_block(workspace)}
+Style : {spec['style']}{model}
 
 Rédige en français, avec exactement ces six titres, dans cet ordre :
 {headings}
@@ -153,7 +159,9 @@ def check(text: str, by_marker: dict) -> list[source_validator.Issue]:
 
 
 def _retrieve(req: DraftRequest, engine) -> list[Passage]:
-    passages = engine.retrieve(req.subject, k=config.DRAFTING_TOP_K)
+    domains = workspaces.domains_for(req.workspace, req.workspace_filter)
+    passages = engine.retrieve(req.subject, filters={"domains": domains} if domains else None,
+                               k=config.DRAFTING_TOP_K)
     with_internal = bool(req.include_org_documents and req.organization_id)
     if with_internal:
         passages = passages + engine.retrieve_org(req.subject, req.organization_id)
@@ -175,14 +183,26 @@ def generate(req: DraftRequest, *, engine, provider) -> tuple[dict, int]:
         raise DraftingError("Type de document inconnu.", 400)
     if law_engine.detect_language(req.subject) == "so":
         raise DraftingError(law_engine.SOMALI_REDIRECT, 400)
+    template = None
+    if req.template:
+        try:
+            template = workspaces.template(req.workspace, req.template)
+        except workspaces.WorkspaceError as exc:
+            raise DraftingError(str(exc), 400) from exc
+        if template["doc_type"] != req.doc_type:
+            raise DraftingError("Ce modèle correspond à un autre type de document.", 400)
 
     passages = _retrieve(req, engine)
     if not passages:
-        raise DraftingError(law_engine.NO_BASIS["fr"] + " Aucun projet n'est donc rédigé.", 422)
+        hint = (" " + law_engine.WORKSPACE_HINT["fr"]
+                if workspaces.domains_for(req.workspace, req.workspace_filter) else "")
+        raise DraftingError(law_engine.NO_BASIS["fr"] + " Aucun projet n'est donc rédigé." + hint,
+                            422)
     refs = law_engine.refs_for(passages)
     by_marker = {r.marker: r for r in refs}
     with_internal = any(p.collection == law_engine.ORG_COLLECTION for p in passages)
-    messages = [{"role": "system", "content": build_system_prompt(req.doc_type, with_internal)},
+    messages = [{"role": "system", "content": build_system_prompt(
+                    req.doc_type, with_internal, req.workspace, template)},
                 {"role": "user", "content": build_user_prompt(req, refs)}]
 
     warnings: list[str] = []
@@ -210,7 +230,11 @@ def generate(req: DraftRequest, *, engine, provider) -> tuple[dict, int]:
                     "dans les sources trouvées. Reformulez l'objet plus précisément.", 422, calls)
             warnings.append("claims_removed")
             text = cleaned
-    return build_content(req, text, refs, passages, warnings), calls
+    content = build_content(req, text, refs, passages, warnings)
+    if template:
+        content["template"] = {"code": template["code"], "label": template["label"]}
+    content["workspace"] = workspaces.public(req.workspace)["label"]
+    return content, calls
 
 
 def build_content(req: DraftRequest, text: str, refs, passages, warnings) -> dict:

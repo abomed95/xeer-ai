@@ -56,6 +56,7 @@ rendues en cas de refus ou de panne. 20 rédactions par heure et par compte. Jou
 | GET | `/api/org/drafts` | 50 derniers projets de l'organisation |
 | GET | `/api/org/drafts/{id}` | un projet |
 | GET | `/api/org/drafts/{id}/export?format=docx\|pdf` | téléchargement |
+| DELETE | `/api/org/drafts/{id}` | suppression définitive (phase 9) : auteur du projet ou org_admin ; journal `delete` (type, auteur, sans contenu) |
 
 Stockage : `generated_documents` (migration 0008, **RLS forcée**). Un identifiant d'une autre
 organisation donne 404. Moteur Droit non activé ⇒ 501.

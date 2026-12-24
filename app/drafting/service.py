@@ -45,6 +45,16 @@ def get(organization_id: int, draft_id: int) -> dict | None:
     return _row(row) if row else None
 
 
+def delete(organization_id: int, draft_id: int) -> bool:
+    """Suppression définitive d'un projet (demandée par son auteur ou l'org_admin)."""
+    _require_available()
+    with get_db() as db:
+        org_documents.org_scope(db, organization_id)
+        cur = db.execute("DELETE FROM generated_documents WHERE id = ? AND organization_id = ?",
+                         (draft_id, organization_id))
+        return (cur.rowcount or 0) > 0
+
+
 def list_drafts(organization_id: int, limit: int = 50) -> list[dict]:
     _require_available()
     with get_db() as db:

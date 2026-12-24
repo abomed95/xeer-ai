@@ -69,12 +69,28 @@ def list_organizations() -> list[dict]:
             "SELECT o.*, (SELECT COUNT(*) FROM organization_members m "
             "WHERE m.organization_id = o.id) AS member_count FROM organizations o "
             "ORDER BY o.id").fetchall()
-    return [dict(r) for r in rows]
+        orgs = [dict(r) for r in rows]
+        # Administrateurs actuels et invitations d'administrateur en attente : le
+        # super_admin voit d'un coup d'œil les organisations sans administrateur.
+        admins = db.execute(
+            "SELECT m.organization_id, u.email FROM organization_members m "
+            "JOIN users u ON u.id = m.user_id WHERE m.role = 'org_admin' "
+            "ORDER BY u.email").fetchall()
+        pending = db.execute(
+            "SELECT organization_id, email FROM organization_invitations WHERE role = 'org_admin' "
+            "AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ? ORDER BY email",
+            (utcnow(),)).fetchall()
+    for o in orgs:
+        o["admins"] = [dict(a)["email"] for a in admins if dict(a)["organization_id"] == o["id"]]
+        o["pending_admin_invitations"] = [dict(p)["email"] for p in pending
+                                          if dict(p)["organization_id"] == o["id"]]
+    return orgs
 
 
 def update_organization(org_id: int, *, plan_code: str | None = None,
                         monthly_quota: int | None = None, clear_quota: bool = False,
-                        status: str | None = None, name: str | None = None) -> dict:
+                        status: str | None = None, name: str | None = None,
+                        workspace: str | None = None) -> dict:
     org = get_organization(org_id)
     if org is None:
         raise OrgError("Organisation introuvable.", 404)
@@ -82,14 +98,21 @@ def update_organization(org_id: int, *, plan_code: str | None = None,
         _check_plan(plan_code)
     if status is not None and status not in ("active", "suspended"):
         raise OrgError("Statut inconnu.")
+    if workspace is not None:
+        from app import workspaces
+
+        try:
+            workspaces.check(workspace)
+        except workspaces.WorkspaceError as exc:
+            raise OrgError(str(exc)) from exc
     quota = None if clear_quota else (monthly_quota if monthly_quota is not None
                                       else org["monthly_quota"])
     with get_db() as db:
         db.execute(
-            "UPDATE organizations SET name = ?, plan_code = ?, monthly_quota = ?, status = ? "
-            "WHERE id = ?",
+            "UPDATE organizations SET name = ?, plan_code = ?, monthly_quota = ?, status = ?, "
+            "workspace = ? WHERE id = ?",
             ((name or org["name"]).strip(), plan_code or org["plan_code"], quota,
-             status or org["status"], org_id))
+             status or org["status"], workspace or org.get("workspace") or "general", org_id))
     return get_organization(org_id)
 
 

@@ -185,3 +185,28 @@ def test_rendu_projet_genere():
     assert "Faits communiqués par l'utilisateur (non vérifiés)" in html
     org = (FRONTEND / "org.html").read_text(encoding="utf-8")
     assert "/api/org/drafts" in org and "renderDraft" in org
+
+
+def test_espaces_dans_l_interface():
+    """Phase 9 : filtre d'espace dans la consultation, onglet Espace, modèles de rédaction."""
+    draft = {"content": {"doc_type": "note", "title": "Note", "subject": "Objet",
+                         "template": {"code": "note_rh", "label": "Note <RH>"},
+                         "sections": [], "mark": "Projet à valider par un avocat"}}
+    html = _js(f"R.renderDraft({json.dumps(draft)})")
+    assert "<dt>Modèle</dt><dd>Note &lt;RH&gt;</dd>" in html
+    app = (FRONTEND / "app.html").read_text(encoding="utf-8")
+    assert 'id="ws-filter"' in app and "body.workspace_filter" in app
+    org = (FRONTEND / "org.html").read_text(encoding="utf-8")
+    assert "/api/org/workspace" in org and 'id="draft-template"' in org
+    admin = (FRONTEND / "admin.html").read_text(encoding="utf-8")
+    assert "data-ows" in admin
+
+
+def test_vocabulaire_suppression_et_invitation_admin():
+    """Phase 9 (suite) : domaines en liste fermée, suppression de projet, invitation d'admin."""
+    lib = (FRONTEND / "library.html").read_text(encoding="utf-8")
+    assert '<select class="input" id="u-domain"' in lib and "ancienne valeur, hors liste" in lib
+    org = (FRONTEND / "org.html").read_text(encoding="utf-8")
+    assert 'id="btn-draft-delete"' in org and 'method: "DELETE"' in org
+    admin = (FRONTEND / "admin.html").read_text(encoding="utf-8")
+    assert "/invitations`" in admin and "admin_invitation" in admin

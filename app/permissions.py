@@ -54,6 +54,8 @@ ORG_PERMISSIONS: dict[str, frozenset[str]] = {
     # Génération documentaire (phase 8).
     "drafting.generate": frozenset({"org_admin", "legal_editor", "member"}),
     "drafting.view": frozenset(ORG_ROLES),
+    # Espace (préréglage) de l'organisation (phase 9) : sans incidence sur l'offre.
+    "org.workspace.manage": frozenset({"org_admin"}),
 }
 # Fonctionnalité de l'offre requise par une action (config.ORG_PLANS).
 ACTION_FEATURES = {
@@ -79,6 +81,7 @@ class Membership:
     monthly_quota: int | None
     status: str
     features: dict = field(default_factory=dict)
+    workspace: str = "general"       # préréglage de l'organisation (phase 9)
 
 
 def is_super_admin(user: dict | None) -> bool:
@@ -100,7 +103,8 @@ def membership(user: dict | None) -> Membership | None:
     try:
         with get_db() as db:
             row = db.execute(
-                "SELECT m.organization_id, m.role, o.name, o.plan_code, o.monthly_quota, o.status "
+                "SELECT m.organization_id, m.role, o.name, o.plan_code, o.monthly_quota, o.status, "
+                "o.workspace "
                 "FROM organization_members m JOIN organizations o ON o.id = m.organization_id "
                 "WHERE m.user_id = ?", (user["id"],)).fetchone()
     except Exception:  # noqa: BLE001 — tables absentes (base non migrée) : aucune organisation
@@ -111,7 +115,8 @@ def membership(user: dict | None) -> Membership | None:
     return Membership(organization_id=r["organization_id"], role=r["role"],
                       organization_name=r["name"], plan_code=r["plan_code"],
                       monthly_quota=r["monthly_quota"], status=r["status"],
-                      features=plan_features(r["plan_code"]))
+                      features=plan_features(r["plan_code"]),
+                      workspace=r.get("workspace") or "general")
 
 
 def org_allows(m: Membership | None, action: str) -> bool:
