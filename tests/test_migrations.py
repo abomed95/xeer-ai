@@ -465,6 +465,11 @@ def test_0009_espace_des_organisations(tmp_path):
     engine.dispose()
     cols = {c["name"] for c in inspect(engine).get_columns("organizations")}
     assert "workspace" not in cols and "plan_code" in cols
+    # Les contraintes CHECK de 0006 survivent au downgrade.
+    with engine.begin() as conn:
+        ddl = conn.execute(text("SELECT sql FROM sqlite_master WHERE name = 'organizations'"
+                                )).scalar()
+    assert "CHECK (status IN ('active', 'suspended'))" in ddl and "monthly_quota > 0" in ddl
     with engine.begin() as conn:
         assert conn.execute(text("SELECT name FROM organizations")).scalar() == "Existante"
     engine.dispose()

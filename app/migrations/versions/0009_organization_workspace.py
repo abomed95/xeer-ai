@@ -25,5 +25,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("organizations") as batch:
-        batch.drop_column("workspace")
+    # DROP COLUMN natif (PostgreSQL ; SQLite >= 3.35) : PAS de batch_alter_table,
+    # qui recréerait la table sur SQLite en perdant ses contraintes CHECK
+    # anonymes (statut, quota) posées par 0006.
+    op.execute("ALTER TABLE organizations DROP COLUMN workspace")
