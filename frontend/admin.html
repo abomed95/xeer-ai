@@ -119,7 +119,7 @@
       <div class="card" style="padding:12px 18px;">
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <input class="input mini" id="org-new-name" placeholder="Nom de l'organisation" style="width:220px;" />
-          <input class="input mini" id="org-new-admin" type="email" placeholder="Email de l'org_admin (compte existant)" style="width:260px;" />
+          <input class="input mini" id="org-new-admin" type="email" placeholder="Email de l'org_admin (avec ou sans compte)" style="width:260px;" />
           <select class="input mini" id="org-new-plan"></select>
           <input class="input mini" id="org-new-quota" type="number" min="1" placeholder="Quota mensuel partagé (vide = aucun)" style="width:240px;" />
           <button class="btn btn-primary btn-sm" id="org-create" type="button">Créer</button>
@@ -420,7 +420,7 @@
           <td><select class="input mini" data-ows="${o.id}">${workspaceList.map(w =>
             `<option value="${esc(w.code)}" ${w.code === (o.workspace || "general") ? "selected" : ""}>${esc(w.label)}</option>`).join("")}</select></td>
           <td><input class="input mini" type="number" min="1" style="width:110px" data-oquota="${o.id}" value="${o.monthly_quota ?? ""}" placeholder="aucun" /></td>
-          <td>${esc(o.member_count)}</td>
+          <td>${esc(o.member_count)}<div class="muted">${o.admins && o.admins.length ? "Admin : " + esc(o.admins.join(", ")) : "<b>Aucun administrateur</b>"}${o.pending_admin_invitations && o.pending_admin_invitations.length ? "<br>Invité : " + esc(o.pending_admin_invitations.join(", ")) : ""}</div></td>
           <td><select class="input mini" data-ostatus="${o.id}">
             <option value="active" ${o.status === "active" ? "selected" : ""}>active</option>
             <option value="suspended" ${o.status === "suspended" ? "selected" : ""}>suspendue</option></select></td>
@@ -438,18 +438,31 @@
         patch(el.dataset.oquota, el.value ? { monthly_quota: Number(el.value) } : { clear_quota: true })));
       tb.querySelectorAll("[data-oadd]").forEach(btn => btn.addEventListener("click", async () => {
         const id = btn.dataset.oadd;
+        const body = { email: tb.querySelector(`[data-omail="${id}"]`).value.trim(), role: tb.querySelector(`[data-orole="${id}"]`).value };
         try {
-          await XeerAPI.request(`/api/admin/organizations/${id}/members`, { method: "POST",
-            body: { email: tb.querySelector(`[data-omail="${id}"]`).value.trim(), role: tb.querySelector(`[data-orole="${id}"]`).value } });
+          await XeerAPI.request(`/api/admin/organizations/${id}/members`, { method: "POST", body });
           loadOrgs();
-        } catch (e) { alert(e.message); }
+        } catch (e) {
+          if (e.status !== 404 || !/Aucun compte/.test(e.message)) return alert(e.message);
+          // Pas encore de compte : invitation (lien à transmettre, aucun e-mail envoyé).
+          if (!confirm(`Aucun compte pour ${body.email}. Créer une invitation (${ORG_ROLES[body.role]}) ? Le lien vous sera affiché une seule fois.`)) return;
+          try {
+            const inv = await XeerAPI.request(`/api/admin/organizations/${id}/invitations`, { method: "POST", body });
+            window.prompt("Lien d'invitation à transmettre (affiché une seule fois) :", location.origin + inv.accept_path);
+            loadOrgs();
+          } catch (e2) { alert(e2.message); }
+        }
       }));
     }
     $("org-create").addEventListener("click", async () => {
       const body = { name: $("org-new-name").value.trim(), plan_code: $("org-new-plan").value };
       if ($("org-new-admin").value.trim()) body.admin_email = $("org-new-admin").value.trim();
       if ($("org-new-quota").value) body.monthly_quota = Number($("org-new-quota").value);
-      try { await XeerAPI.request("/api/admin/organizations", { method: "POST", body }); $("org-new-name").value = ""; loadOrgs(); }
+      try {
+        const org = await XeerAPI.request("/api/admin/organizations", { method: "POST", body });
+        if (org.admin_invitation) window.prompt("Pas encore de compte : lien d'invitation de l'administrateur à transmettre (affiché une seule fois) :", location.origin + org.admin_invitation.accept_path);
+        $("org-new-name").value = ""; $("org-new-admin").value = ""; loadOrgs();
+      }
       catch (e) { alert(e.message); }
     });
 

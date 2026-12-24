@@ -83,6 +83,11 @@ class DocumentMeta:
     language: str = "fr"
     source_url: str | None = None
 
+    def __post_init__(self):
+        # Vocabulaire fermé des domaines (phase 9) : vérifié dès la saisie
+        # (CLI, dépôt dans la bibliothèque), avant toute mise en file.
+        self.domain = _vocabulary_domain(self.domain)
+
 
 def _log(db, *, document_pk: int, version_id: int | None, action: str, actor: str,
          from_status: str | None = None, to_status: str | None = None,
@@ -291,6 +296,15 @@ DOCUMENT_EDITABLE = ("title", "domain", "category", "document_type", "official_r
 DATE_FIELDS = ("publication_date", "effective_from", "effective_to")
 
 
+def _vocabulary_domain(value: str | None) -> str | None:
+    from app import workspaces
+
+    try:
+        return workspaces.canonical_domain(value)
+    except workspaces.WorkspaceError as exc:
+        raise LawStoreError(str(exc)) from exc
+
+
 def _jsonable(value):
     if value is None or isinstance(value, (str, int, float, bool, list, dict)):
         return value
@@ -451,6 +465,10 @@ def update_document_meta(document_pk: int, changes: dict, actor: str, *, embedde
         if row is None:
             raise LawStoreError(f"Document {document_pk} introuvable.")
         current = dict(row)
+        if clean.get("domain") is not None and clean["domain"] != current["domain"]:
+            # Nouvelle valeur : vocabulaire fermé. Une valeur ancienne renvoyée
+            # telle quelle par le formulaire n'est ni refusée ni réécrite.
+            clean["domain"] = _vocabulary_domain(clean["domain"])
         before = {k: _jsonable(current[k]) for k in clean if _jsonable(current[k]) != clean[k]}
         after = {k: clean[k] for k in before}
         if version_label is not ... and version_id:

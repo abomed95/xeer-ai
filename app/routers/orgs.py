@@ -54,6 +54,7 @@ def my_organization(user: dict = Depends(get_current_user)):
                          "features": m.features,
                          "workspace": workspaces.public(m.workspace)},
         "role": m.role,
+        "email": user["email"],
         "super_admin": permissions.is_super_admin(user),
         "permissions": permissions.permissions_of(user),
         "org_documents_available": docs_ok and bool(m.features.get("org_documents")),
@@ -349,22 +350,30 @@ def list_orgs(_: dict = Depends(super_admin)):
 
 @router.post("/admin/organizations", status_code=201)
 def create_org(payload: OrgCreate, request: Request, user: dict = Depends(super_admin)):
-    admin_user = None
-    if payload.admin_email:
-        admin_user = get_user_by_email(str(payload.admin_email))
-        if admin_user is None:
-            raise HTTPException(status_code=404, detail="Aucun compte avec cet email.")
+    admin_user = get_user_by_email(str(payload.admin_email)) if payload.admin_email else None
+    invitation = None
     try:
         org = service.create_organization(payload.name, plan_code=payload.plan_code,
                                           monthly_quota=payload.monthly_quota,
                                           actor=user["email"])
         if admin_user:
             service.add_member(org["id"], admin_user["id"], "org_admin", actor=user["email"])
+        elif payload.admin_email:
+            # Futur administrateur sans compte : invitation (lien rendu une fois).
+            inv, token = service.create_invitation(org["id"], str(payload.admin_email),
+                                                   "org_admin", actor=user["email"])
+            invitation = {**inv, "token": token, "accept_path": f"/app.html#invitation={token}"}
     except service.OrgError as exc:
         raise _err(exc) from exc
     audit.record("organization_created", user=user, organization_id=org["id"],
                  org_from_user=False, target_type="organization", target_id=org["id"],
                  details={"plan_code": org["plan_code"]}, ip=client_ip(request))
+    if invitation:
+        audit.record("invitation_created", user=user, organization_id=org["id"],
+                     org_from_user=False, target_type="invitation", target_id=invitation["id"],
+                     details={"email": invitation["email"], "role": "org_admin"},
+                     ip=client_ip(request))
+        return {**org, "admin_invitation": invitation}
     return org
 
 
@@ -405,6 +414,27 @@ def add_org_member(org_id: int, payload: MemberAdd, request: Request,
                  target_type="user", target_id=target["id"], details={"role": payload.role},
                  ip=client_ip(request))
     return {"user_id": target["id"], "role": payload.role}
+
+
+@router.post("/admin/organizations/{org_id}/invitations", status_code=201)
+def admin_invite(org_id: int, payload: InvitationPayload, request: Request,
+                 user: dict = Depends(super_admin)):
+    """Inviter une personne SANS compte (typiquement le futur org_admin).
+
+    Comme pour l'org_admin : aucun e-mail n'est envoyé, le lien est rendu une
+    seule fois et seul son hachage est stocké.
+    """
+    if service.get_organization(org_id) is None:
+        raise HTTPException(status_code=404, detail="Organisation introuvable.")
+    try:
+        inv, token = service.create_invitation(org_id, payload.email, payload.role,
+                                               actor=user["email"])
+    except service.OrgError as exc:
+        raise _err(exc) from exc
+    audit.record("invitation_created", user=user, organization_id=org_id, org_from_user=False,
+                 target_type="invitation", target_id=inv["id"],
+                 details={"email": inv["email"], "role": inv["role"]}, ip=client_ip(request))
+    return {**inv, "token": token, "accept_path": f"/app.html#invitation={token}"}
 
 
 @router.patch("/admin/organizations/{org_id}/members/{user_id}")

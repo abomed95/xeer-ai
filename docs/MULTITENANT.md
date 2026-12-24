@@ -94,6 +94,18 @@ fixé (somme pondérée `questions_log.llm_calls` des membres actuels). Les comp
 `organization` gardent leur `custom_quota` individuel, comme avant. Les comptes sans organisation
 sont inchangés.
 
+## Désigner l'administrateur d'une organisation (phase 9)
+
+Les membres repris des anciens comptes restent « member » : aucun n'est promu automatiquement.
+Le super_admin désigne de NOUVEAUX administrateurs depuis l'admin :
+- à la création (`admin_email`) : compte existant ⇒ ajouté comme org_admin ; sans compte ⇒
+  invitation org_admin (réponse `admin_invitation`, lien affiché une seule fois) ;
+- sur une organisation existante : « Ajouter » (compte existant) ou, sans compte, invitation
+  (`POST /api/admin/organizations/{id}/invitations`).
+Aucun e-mail n'est envoyé (pas de service d'envoi dans le projet) : le lien est à transmettre.
+La liste des organisations affiche les administrateurs et les invitations d'administrateur en
+attente (« Aucun administrateur » sinon).
+
 ## Déploiement
 
 1. Staging : `./deploy/gcp/org-docs-key.sh --apply`, puis `STAGING_ORG_DOCUMENTS="1"` dans

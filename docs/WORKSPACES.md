@@ -13,15 +13,22 @@ Définis dans `app/workspaces.py` (code, pas de base) :
 | Espace | Orientation du prompt | Domaines filtrés | Modèles de rédaction |
 |---|---|---|---|
 | Généraliste (défaut) | aucune | tout le corpus | — |
-| Banque | obligations de l'établissement, garanties, délais, points pour la conformité | bancaire, banque, financier, monétaire, commercial, obligations, sûretés, fiscal | Note de conformité, Courrier à un client |
+| Banque | obligations de l'établissement, garanties, délais, points pour la conformité | bancaire, financier, monétaire, commercial, obligations, sûretés, fiscal | Note de conformité, Courrier à un client |
 | Cabinet d'avocats | rigueur des références, ce que les textes ne tranchent pas, arguments adverses possibles | tout le corpus | Consultation pour un client, Projet de mise en demeure, Note de dossier |
 | Entreprise | obligations de l'employeur ou de la société, démarches, délais | travail, social, commercial, sociétés, fiscal, obligations | Note RH, Courrier à un salarié |
+| Administration publique | compétences, procédures, délais, voies de recours | constitutionnel, administratif, fiscal, douanier, foncier, environnement | Note administrative, Courrier à un usager |
+| ONG et associations | formalités, obligations déclaratives, règles d'emploi | administratif, social, travail, fiscal, international, obligations | Note interne, Courrier à un partenaire ou une autorité |
 
 - **Orientation** : un paragraphe ajouté au prompt système du moteur Droit (consultation, mode
   comparatif côté Droit, rédaction), suivi de « Ce contexte oriente la présentation uniquement : il
   n'autorise aucune affirmation sans passage ». Les règles du moteur (sources, citations, OHADA,
   données non fiables) restent avant et ne changent pas. Le texte du prompt n'est pas exposé par l'API.
-- **Filtre de domaines** : sur `legal_documents.domain` (champ libre saisi dans la bibliothèque),
+- **Vocabulaire fermé** (`workspaces.LEGAL_DOMAINS`) : la bibliothèque (liste déroulante), le dépôt
+  et le CLI n'acceptent plus qu'un domaine de la liste (casse et accents ignorés, valeur ramenée au
+  libellé de la liste) ou aucun. Les valeurs saisies librement avant la phase 9 ne sont ni réécrites
+  ni refusées : elles restent affichées « hors liste » jusqu'à ce qu'un éditeur les remplace. Tout
+  domaine d'espace appartient à la liste (test).
+- **Filtre de domaines** : sur `legal_documents.domain` (saisi dans la bibliothèque),
   comparé sans casse, sans accents ni espaces superflus. **Un texte sans domaine est toujours
   inclus** : le filtre n'écarte que les textes classés dans un autre domaine. Tant que la
   bibliothèque ne renseigne pas les domaines, le filtre n'a donc aucun effet. Une question qui
@@ -59,8 +66,10 @@ Généraliste, aucun effet.
 
 - Les listes de domaines et les textes d'orientation sont des **choix de produit à valider** par
   des utilisateurs des secteurs concernés : ils n'ont été validés par aucun professionnel.
-- Le filtre dépend de la saisie des domaines dans la bibliothèque (texte libre) : une faute de
-  frappe (« bancair ») fait sortir un texte du filtre. Vocabulaire conseillé dans l'infobulle du champ.
+- Le filtre dépend de la saisie des domaines dans la bibliothèque : la liste fermée évite les fautes
+  de frappe, mais une valeur ancienne hors liste (ex. « Banque et finance ») ne correspond à aucun
+  espace tant qu'elle n'est pas remplacée. Le classement d'un texte dans un domaine reste un choix
+  d'éditeur, non vérifié automatiquement.
 - Écarter un domaine peut masquer un texte pertinent (le Code du travail pour une banque) : d'où le
   choix « sans domaine = inclus », la case pour élargir et le message en cas de résultat vide.
 - L'orientation change la présentation, pas la recherche : elle ne fera pas apparaître un texte

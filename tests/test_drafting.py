@@ -299,6 +299,25 @@ class TestRoutes:
         types = self.c.get("/api/org/drafts/types", headers=self.a).json()
         assert {t["code"] for t in types} == {"note", "consultation", "courrier"}
 
+    def test_suppression_auteur_ou_administrateur(self):
+        from tests.test_organisations import _invite_and_join
+
+        m1 = _invite_and_join(self.c, self.a, "m1@alpha.example.com", "member")
+        m2 = _invite_and_join(self.c, self.a, "m2@alpha.example.com", "member")
+        d1 = self._create(m1).json()["id"]
+        d2 = self._create(m1).json()["id"]
+        # Un autre membre ne supprime pas ; l'autre organisation ne voit rien.
+        assert self.c.delete(f"/api/org/drafts/{d1}", headers=m2).status_code == 403
+        assert self.c.delete(f"/api/org/drafts/{d1}", headers=self.b).status_code == 404
+        assert self.c.delete(f"/api/org/drafts/{d1}", headers=m1).json() == {"deleted": d1}
+        assert self.c.get(f"/api/org/drafts/{d1}", headers=m1).status_code == 404
+        assert self.c.delete(f"/api/org/drafts/{d2}", headers=self.a).status_code == 200
+        assert self.c.delete(f"/api/org/drafts/{d2}", headers=self.a).status_code == 404
+        logs = self.c.get("/api/audit-logs", headers=self.a, params={"action": "delete"}).json()
+        assert sorted(e["target_id"] for e in logs) == sorted([str(d1), str(d2)])
+        assert all(e["details"]["created_by"] == "m1@alpha.example.com" for e in logs)
+        assert "confidentiels" not in str(logs)
+
     def test_isolation(self):
         did = self._create(self.a).json()["id"]
         assert self.c.get(f"/api/org/drafts/{did}", headers=self.b).status_code == 404

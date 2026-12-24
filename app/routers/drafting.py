@@ -126,6 +126,24 @@ def get_draft(draft_id: int, ctx: OrgContext = Depends(require("drafting.view"))
     return _get(ctx, draft_id)
 
 
+@router.delete("/{draft_id}")
+def delete_draft(draft_id: int, request: Request,
+                 ctx: OrgContext = Depends(require("drafting.view"))):
+    """Supprimer un projet : son auteur, ou l'administrateur de l'organisation."""
+    draft = _get(ctx, draft_id)
+    if ctx.role != "org_admin" and draft["created_by"] != ctx.user["email"]:
+        raise HTTPException(status_code=403,
+                            detail="Seuls l'auteur du projet et l'administrateur peuvent le supprimer.")
+    if not service.delete(ctx.organization_id, draft_id):
+        raise HTTPException(status_code=404, detail="Projet introuvable.")
+    # Le journal garde la trace de la suppression, sans le contenu du projet.
+    audit.record("delete", user=ctx.user, organization_id=ctx.organization_id,
+                 target_type="generated_document", target_id=draft_id,
+                 details={"doc_type": draft["doc_type"], "created_by": draft["created_by"]},
+                 ip=client_ip(request))
+    return {"deleted": draft_id}
+
+
 MEDIA = {"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
          "pdf": "application/pdf"}
 

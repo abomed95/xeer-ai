@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from app import config, database
+from app import config, database, workspaces
 from app.database import get_db
 from app.deps import get_current_user
 from app.ingest import formats, pdf, worker
@@ -83,7 +83,8 @@ def documents(status: str | None = Query(None), domain: str | None = Query(None)
     try:
         return {"documents": law_store.list_documents(status=status or None,
                                                       domain=domain or None),
-                "domains": law_store.list_domains()}
+                "domains": law_store.list_domains(),
+                "vocabulary": list(workspaces.LEGAL_DOMAINS)}
     except law_store.LawStoreError as exc:
         raise _bad_request(exc) from exc
 
@@ -200,14 +201,14 @@ async def upload(
     def _none(v):
         return v.strip() or None if isinstance(v, str) else v
 
-    meta = law_store.DocumentMeta(
-        document_id=document_id.strip(), title=title.strip(), document_type=document_type,
-        domain=_none(domain), category=_none(category),
-        official_reference=_none(official_reference),
-        issuing_authority=_none(issuing_authority), publication_date=_none(publication_date),
-        effective_from=_none(effective_from), effective_to=_none(effective_to),
-        language=language, source_url=_none(source_url))
     try:
+        meta = law_store.DocumentMeta(
+            document_id=document_id.strip(), title=title.strip(), document_type=document_type,
+            domain=_none(domain), category=_none(category),
+            official_reference=_none(official_reference),
+            issuing_authority=_none(issuing_authority), publication_date=_none(publication_date),
+            effective_from=_none(effective_from), effective_to=_none(effective_to),
+            language=language, source_url=_none(source_url))
         job = await run_in_threadpool(
             worker.enqueue, filename=filename, data=data, meta=meta, actor=user["email"],
             version_label=_none(version_label), allow_ocr=allow_ocr)

@@ -19,6 +19,17 @@ import unicodedata
 
 DEFAULT = "general"
 
+# Vocabulaire FERMÉ des domaines du corpus (bibliothèque, CLI) : tout nouveau
+# domaine saisi doit en faire partie. Les valeurs déjà enregistrées en texte
+# libre ne sont ni réécrites ni supprimées (elles restent affichées telles
+# quelles jusqu'à ce qu'un éditeur les remplace).
+LEGAL_DOMAINS = (
+    "constitutionnel", "administratif", "civil", "famille", "foncier", "obligations",
+    "sûretés", "commercial", "sociétés", "bancaire", "financier", "monétaire", "fiscal",
+    "douanier", "travail", "social", "pénal", "procédure", "maritime", "environnement",
+    "international",
+)
+
 WORKSPACES: dict[str, dict] = {
     "general": {
         "label": "Généraliste",
@@ -35,7 +46,7 @@ WORKSPACES: dict[str, dict] = {
             "juridique, engagements). Quand les passages le permettent, mets en avant les "
             "obligations de l'établissement, les garanties et les délais ; signale en points de "
             "vigilance ce qui relève d'une vérification par la conformité."),
-        "domains": ["bancaire", "banque", "financier", "monétaire", "commercial", "obligations",
+        "domains": ["bancaire", "financier", "monétaire", "commercial", "obligations",
                     "sûretés", "fiscal"],
         "templates": [
             {"code": "note_conformite", "label": "Note de conformité", "doc_type": "note",
@@ -89,6 +100,44 @@ WORKSPACES: dict[str, dict] = {
                          "faute ni aucun fait qui ne figure dans les faits communiqués."},
         ],
     },
+    "administration": {
+        "label": "Administration publique",
+        "description": "Ministères, établissements et collectivités publics.",
+        "prompt": (
+            "L'utilisateur travaille dans une administration publique. Quand les passages le "
+            "permettent, mets en avant les compétences, les procédures, les délais et les voies "
+            "de recours ; signale ce qui dépend d'un texte d'application non fourni."),
+        "domains": ["constitutionnel", "administratif", "fiscal", "douanier", "foncier",
+                    "environnement"],
+        "templates": [
+            {"code": "note_administrative", "label": "Note administrative", "doc_type": "note",
+             "guidance": "Note administrative : base textuelle d'après les passages, procédure, "
+                         "puis points à faire confirmer par le service juridique."},
+            {"code": "courrier_usager", "label": "Courrier à un usager", "doc_type": "courrier",
+             "guidance": "Courrier de l'administration à un usager : ton neutre et précis ; voies "
+                         "et délais de recours seulement s'ils figurent dans les passages, sinon "
+                         "« [à compléter] »."},
+        ],
+    },
+    "ong": {
+        "label": "ONG et associations",
+        "description": "Organisations non gouvernementales et associations.",
+        "prompt": (
+            "L'utilisateur travaille dans une ONG ou une association. Quand les passages le "
+            "permettent, mets en avant les formalités, les obligations déclaratives et les règles "
+            "d'emploi ; signale ce qui dépend d'un accord ou d'une convention non fournis."),
+        "domains": ["administratif", "social", "travail", "fiscal", "international",
+                    "obligations"],
+        "templates": [
+            {"code": "note_interne_ong", "label": "Note interne", "doc_type": "note",
+             "guidance": "Note interne : obligations qui ressortent des passages pour "
+                         "l'organisation, puis points à confirmer."},
+            {"code": "courrier_partenaire", "label": "Courrier à un partenaire ou une autorité",
+             "doc_type": "courrier",
+             "guidance": "Courrier à un partenaire ou à une autorité : ton courtois et factuel ; "
+                         "aucun engagement, montant ni date qui ne figure dans les faits."},
+        ],
+    },
 }
 
 PROMPT_RULE = ("Ce contexte oriente la présentation uniquement : il n'autorise aucune "
@@ -97,6 +146,21 @@ PROMPT_RULE = ("Ce contexte oriente la présentation uniquement : il n'autorise 
 
 class WorkspaceError(ValueError):
     pass
+
+
+def canonical_domain(value: str | None) -> str | None:
+    """Libellé du vocabulaire correspondant à `value` (casse et accents ignorés).
+
+    Vide => None. Hors vocabulaire => WorkspaceError.
+    """
+    if value is None or not value.strip():
+        return None
+    folded = fold(value)
+    for d in LEGAL_DOMAINS:
+        if fold(d) == folded:
+            return d
+    raise WorkspaceError(f"Domaine « {value.strip()} » hors de la liste "
+                         f"({', '.join(LEGAL_DOMAINS)}).")
 
 
 def get(code: str | None) -> dict:

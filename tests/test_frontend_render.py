@@ -200,3 +200,13 @@ def test_espaces_dans_l_interface():
     assert "/api/org/workspace" in org and 'id="draft-template"' in org
     admin = (FRONTEND / "admin.html").read_text(encoding="utf-8")
     assert "data-ows" in admin
+
+
+def test_vocabulaire_suppression_et_invitation_admin():
+    """Phase 9 (suite) : domaines en liste fermée, suppression de projet, invitation d'admin."""
+    lib = (FRONTEND / "library.html").read_text(encoding="utf-8")
+    assert '<select class="input" id="u-domain"' in lib and "ancienne valeur, hors liste" in lib
+    org = (FRONTEND / "org.html").read_text(encoding="utf-8")
+    assert 'id="btn-draft-delete"' in org and 'method: "DELETE"' in org
+    admin = (FRONTEND / "admin.html").read_text(encoding="utf-8")
+    assert "/invitations`" in admin and "admin_invitation" in admin

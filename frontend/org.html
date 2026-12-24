@@ -145,6 +145,7 @@
         <select class="input" id="draft-history" style="flex:1 1 260px" hidden aria-label="Projets enregistrés"></select>
         <button class="btn btn-sm" id="btn-draft-docx" type="button" hidden>Télécharger (DOCX)</button>
         <button class="btn btn-sm" id="btn-draft-pdf" type="button" hidden>Télécharger (PDF)</button>
+        <button class="btn btn-sm btn-ghost" id="btn-draft-delete" type="button" hidden>Supprimer</button>
       </div>
       <div id="draft-body"></div>
     </section>
@@ -362,7 +363,8 @@
     sel.innerHTML = list.map((d) => `<option value="${d.id}">${esc(fmt(d.created_at))} — ${esc(d.title)}</option>`).join("");
     if (!list.length) {
       $("draft-body").innerHTML = `<p class="muted">Aucun projet pour l'instant.</p>`;
-      $("btn-draft-docx").hidden = $("btn-draft-pdf").hidden = true;
+      $("btn-draft-docx").hidden = $("btn-draft-pdf").hidden = $("btn-draft-delete").hidden = true;
+      currentDraft = null;
       return;
     }
     const id = selectId || list[0].id;
@@ -375,6 +377,17 @@
       currentDraft = await XeerAPI.request(`/api/org/drafts/${id}`);
       $("draft-body").innerHTML = XeerRender.renderDraft(currentDraft);
       $("btn-draft-docx").hidden = $("btn-draft-pdf").hidden = false;
+      $("btn-draft-delete").hidden = !(info.role === "org_admin" || currentDraft.created_by === info.email);
+    } catch (e) { alertMsg(e.message); }
+  }
+
+  async function deleteDraft() {
+    if (!currentDraft) return;
+    if (!confirm(`Supprimer définitivement le projet « ${currentDraft.title} » ? Cette action est irréversible (la suppression reste inscrite au journal d'audit).`)) return;
+    try {
+      await XeerAPI.request(`/api/org/drafts/${currentDraft.id}`, { method: "DELETE" });
+      alertMsg("Projet supprimé.", "success");
+      await loadDrafts();
     } catch (e) { alertMsg(e.message); }
   }
 
@@ -402,6 +415,7 @@
   $("draft-history").addEventListener("change", (e) => showDraft(e.target.value));
   $("btn-draft-docx").addEventListener("click", () => exportDraft("docx"));
   $("btn-draft-pdf").addEventListener("click", () => exportDraft("pdf"));
+  $("btn-draft-delete").addEventListener("click", deleteDraft);
   $("draft-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const subject = $("draft-subject").value.trim();

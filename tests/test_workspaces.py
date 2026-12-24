@@ -21,7 +21,7 @@ from tests.test_law_engine import law_db  # noqa: F401  (fixture PostgreSQL du c
 class TestPreReglages:
     def test_catalogue(self):
         codes = [w["code"] for w in workspaces.catalog()]
-        assert codes == ["general", "banque", "cabinet", "entreprise"]
+        assert codes == ["general", "banque", "cabinet", "entreprise", "administration", "ong"]
         for w in workspaces.catalog():
             assert "prompt" not in w            # le texte du prompt n'est pas exposé
             assert all(set(t) == {"code", "label", "doc_type"} for t in w["templates"])
@@ -35,6 +35,24 @@ class TestPreReglages:
         assert "suretes" in banque and "monetaire" in banque and banque == tuple(sorted(banque))
         assert workspaces.domains_for("banque", enabled=False) is None
         assert workspaces.fold("  Sûretés   Réelles ") == "suretes reelles"
+        # Chaque domaine d'espace appartient au vocabulaire fermé de la bibliothèque.
+        vocab = {workspaces.fold(d) for d in workspaces.LEGAL_DOMAINS}
+        for w in workspaces.WORKSPACES.values():
+            assert {workspaces.fold(d) for d in w["domains"] or []} <= vocab, w["label"]
+
+    def test_vocabulaire_ferme(self):
+        from app.rag import law_store
+
+        assert workspaces.canonical_domain(" SURETES ") == "sûretés"
+        assert workspaces.canonical_domain("") is None and workspaces.canonical_domain(None) is None
+        with pytest.raises(workspaces.WorkspaceError):
+            workspaces.canonical_domain("bancair")
+        meta = law_store.DocumentMeta(document_id="x", title="T", document_type="loi",
+                                      domain="Travail")
+        assert meta.domain == "travail"
+        with pytest.raises(law_store.LawStoreError, match="hors de la liste"):
+            law_store.DocumentMeta(document_id="x", title="T", document_type="loi",
+                                   domain="banque et finance")
 
     def test_bloc_de_prompt_ne_leve_aucune_regle(self):
         assert workspaces.prompt_block("general") == ""
@@ -190,7 +208,7 @@ class TestRoutes:
     def test_catalogue_public_aux_connectes(self):
         assert self.c.get("/api/workspaces").status_code == 401
         data = self.c.get("/api/workspaces", headers=self.a).json()
-        assert [w["code"] for w in data] == ["general", "banque", "cabinet", "entreprise"]
+        assert [w["code"] for w in data][:4] == ["general", "banque", "cabinet", "entreprise"]
 
     def test_espace_par_defaut_puis_changement_par_l_administrateur(self):
         info = self.c.get("/api/org", headers=self.a).json()
@@ -213,6 +231,36 @@ class TestRoutes:
                           json={"workspace": "cabinet"}).status_code == 403
         solo = self.c.put("/api/org/workspace", headers=self.admin, json={"workspace": "cabinet"})
         assert solo.status_code == 403     # super_admin sans organisation : route admin
+
+    def test_super_admin_invite_un_nouvel_administrateur(self):
+        r = self.c.post("/api/admin/organizations", headers=self.admin,
+                        json={"name": "Gamma (fictif)", "admin_email": "chef@gamma.example.com"})
+        assert r.status_code == 201, r.text
+        inv = r.json()["admin_invitation"]
+        assert inv["role"] == "org_admin" and inv["accept_path"].startswith("/app.html#invitation=")
+        gamma = r.json()["id"]
+        orgs = {o["id"]: o for o in self.c.get("/api/admin/organizations",
+                                                headers=self.admin).json()}
+        assert orgs[gamma]["admins"] == []
+        assert orgs[gamma]["pending_admin_invitations"] == ["chef@gamma.example.com"]
+        assert orgs[self.org["id"]]["admins"] == ["admin@alpha.example.com"]
+        # Le nouvel administrateur crée son compte puis accepte : il devient org_admin.
+        from tests.test_organisations import _register
+
+        chef = _register(self.c, "chef@gamma.example.com")
+        acc = self.c.post("/api/org/invitations/accept", headers=chef, json={"token": inv["token"]})
+        assert acc.status_code == 200, acc.text
+        assert self.c.get("/api/org", headers=chef).json()["role"] == "org_admin"
+        # Invitation directe depuis la ligne de l'organisation (compte inexistant).
+        r = self.c.post(f"/api/admin/organizations/{self.org['id']}/invitations",
+                        headers=self.admin, json={"email": "adj@alpha.example.com",
+                                                  "role": "org_admin"})
+        assert r.status_code == 201 and r.json()["token"]
+        assert self.c.post(f"/api/admin/organizations/{self.org['id']}/invitations",
+                           headers=self.a, json={"email": "x@alpha.example.com"}
+                           ).status_code == 403
+        assert self.c.post("/api/admin/organizations/99999/invitations", headers=self.admin,
+                           json={"email": "x@alpha.example.com"}).status_code == 404
 
     def test_super_admin(self):
         r = self.c.patch(f"/api/admin/organizations/{self.org['id']}", headers=self.admin,
@@ -287,6 +335,25 @@ class TestFiltreDomaines:
         assert self._search(q, workspaces.domains_for("entreprise"))
         self._set_domain("Sûretés ")
         assert self._search(q, bank)                       # accents et espaces repliés
+
+    def test_ancienne_valeur_conservee_nouvelle_valeur_controlee(self, law_db):
+        from app.rag import law_store
+        from tests.test_law_engine import _ingest
+
+        _ingest(FakeEmbedder())
+        self._set_domain("Banque et finance")              # saisie libre d'avant la phase 9
+        with database.get_db() as db:
+            pk = db.execute("SELECT id FROM legal_documents WHERE document_id = 'code-fictif'"
+                            ).fetchone()["id"]
+        # Le formulaire renvoie la valeur actuelle : ni refus ni réécriture.
+        law_store.update_document_meta(pk, {"domain": "Banque et finance", "title": "Code fictif"},
+                                       "admin@xeer.ai")
+        with pytest.raises(law_store.LawStoreError, match="hors de la liste"):
+            law_store.update_document_meta(pk, {"domain": "bancair"}, "admin@xeer.ai")
+        law_store.update_document_meta(pk, {"domain": "Bancaire"}, "admin@xeer.ai")
+        with database.get_db() as db:
+            assert db.execute("SELECT domain FROM legal_documents WHERE id = ?",
+                              (pk,)).fetchone()["domain"] == "bancaire"
 
     def test_document_nomme_explicitement(self, law_db):
         from app.rag import hybrid_search
