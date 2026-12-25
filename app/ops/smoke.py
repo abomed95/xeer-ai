@@ -43,7 +43,7 @@ LEGACY_PROTECTED = (
     ("GET", "/api/admin/stats"),
 )
 LEGACY_PUBLIC = (("GET", "/api/billing/plans"),)
-# Routes ajoutées par les phases 3 à 12 : protégées, quel que soit l'état des drapeaux.
+# Routes ajoutées par les phases 3 à 18 : protégées, quel que soit l'état des drapeaux.
 NEW_PROTECTED = (
     ("POST", "/api/comparison/chat"),
     ("GET", "/api/library/status"),
@@ -53,6 +53,9 @@ NEW_PROTECTED = (
     ("GET", "/api/workspaces"),
     ("GET", "/api/watch/status"),
     ("GET", "/api/audit-logs"),
+    ("GET", "/api/admin/llm-usage"),          # phase 16
+    ("GET", "/api/org/usage"),                # phase 16
+    ("GET", "/api/admin/email"),              # phase 18
 )
 PAGES = ("/", "/app.html", "/library.html", "/org.html", "/watch.html",
          "/manifest.webmanifest", "/sw.js")

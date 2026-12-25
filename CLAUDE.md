@@ -121,6 +121,7 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   récapitulatif de veille (consentement `user_notification_settings`, coupé par défaut).
   `EMAIL_ENABLED=0` par défaut, fournisseur non choisi. Liens sur `PUBLIC_BASE_URL`, jamais sur Host.
   Détails : `docs/EMAIL.md`.
+- Bilan de la refonte et décisions en attente d'AMD Digital : `docs/BILAN.md` (clôture, phase 19).
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 
