@@ -54,6 +54,7 @@ USER_ROUTES = {
     ("GET", "/api/watch/follows"), ("POST", "/api/watch/follows"),
     ("GET", "/api/watch/follows/by-article/{article_id}"),
     ("DELETE", "/api/watch/follows/{follow_id}"),
+    ("PUT", "/api/watch/email"),              # consentement aux emails de veille (phase 18)
 } | PUBLIC_ROUTES
 
 # Routes coûteuses (LLM, rendu, import) ou sensibles : limite de débit obligatoire.
@@ -70,6 +71,7 @@ RATE_LIMITED = {
     ("GET", "/api/sources/xeer/pages/{page}.png"),
     ("GET", "/api/sources/law/versions/{version_id}/pages/{page}.png"),
     ("GET", "/api/library/versions/{version_id}/pages/{page}.png"),
+    ("POST", "/api/admin/email/test"),        # envoi SMTP réel (phase 18)
 }
 
 

@@ -8,7 +8,7 @@ organisation : un identifiant forgé d'une autre organisation donne 404.
 """
 import urllib.parse
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, EmailStr, Field
 
@@ -28,6 +28,21 @@ CONTENT_TYPES = {"pdf": "application/pdf", "txt": "text/plain; charset=utf-8",
                  "md": "text/markdown; charset=utf-8", "html": "text/html; charset=utf-8",
                  "docx": "application/vnd.openxmlformats-officedocument."
                          "wordprocessingml.document"}
+
+
+def _email_invitation(background: BackgroundTasks, org_id: int, inv: dict, token: str) -> bool:
+    """Phase 18 : envoi du lien par email après la réponse, si l'envoi est configuré.
+    Le jeton reste en mémoire : seul son hachage est en base, même dans la file d'envoi."""
+    from app.notify import outbox
+
+    org = service.get_organization(org_id)
+    name = org["name"] if org else "votre organisation"
+    row_id = outbox.queue_invitation(invitation=inv, organization=name, token=token)
+    if row_id is None:
+        return False
+    background.add_task(outbox.send_invitation, row_id, invitation=inv, organization=name,
+                        token=token)
+    return True
 
 
 def _err(exc: Exception) -> HTTPException:
@@ -119,7 +134,7 @@ def invitations(ctx: OrgContext = Depends(require("org.invitations.manage"))):
 
 @router.post("/org/invitations", status_code=201,
              dependencies=[Depends(rate_limit_user("org_invite", 50, 3600))])
-def invite(payload: InvitationPayload, request: Request,
+def invite(payload: InvitationPayload, request: Request, background: BackgroundTasks,
            ctx: OrgContext = Depends(require("org.invitations.manage"))):
     try:
         inv, token = service.create_invitation(ctx.organization_id, payload.email, payload.role,
@@ -129,9 +144,10 @@ def invite(payload: InvitationPayload, request: Request,
     audit.record("invitation_created", user=ctx.user, organization_id=ctx.organization_id,
                  target_type="invitation", target_id=inv["id"],
                  details={"email": inv["email"], "role": inv["role"]}, ip=client_ip(request))
-    # Aucun envoi d'email n'existe dans le projet : le lien est rendu UNE fois à
-    # l'org_admin, qui le transmet. Seul son hachage est stocké.
-    return {**inv, "token": token, "accept_path": f"/app.html#invitation={token}"}
+    # Le lien est rendu UNE fois à l'org_admin, qui peut le transmettre. Phase 18 :
+    # si l'envoi d'emails est configuré, il part aussi par email (jamais stocké).
+    return {**inv, "token": token, "accept_path": f"/app.html#invitation={token}",
+            "email_queued": _email_invitation(background, ctx.organization_id, inv, token)}
 
 
 @router.delete("/org/invitations/{invitation_id}")
@@ -388,7 +404,8 @@ def list_orgs(_: dict = Depends(super_admin)):
 
 
 @router.post("/admin/organizations", status_code=201)
-def create_org(payload: OrgCreate, request: Request, user: dict = Depends(super_admin)):
+def create_org(payload: OrgCreate, request: Request, background: BackgroundTasks,
+               user: dict = Depends(super_admin)):
     admin_user = get_user_by_email(str(payload.admin_email)) if payload.admin_email else None
     invitation = None
     try:
@@ -401,7 +418,8 @@ def create_org(payload: OrgCreate, request: Request, user: dict = Depends(super_
             # Futur administrateur sans compte : invitation (lien rendu une fois).
             inv, token = service.create_invitation(org["id"], str(payload.admin_email),
                                                    "org_admin", actor=user["email"])
-            invitation = {**inv, "token": token, "accept_path": f"/app.html#invitation={token}"}
+            invitation = {**inv, "token": token, "accept_path": f"/app.html#invitation={token}",
+                          "email_queued": _email_invitation(background, org["id"], inv, token)}
     except service.OrgError as exc:
         raise _err(exc) from exc
     audit.record("organization_created", user=user, organization_id=org["id"],
@@ -457,11 +475,11 @@ def add_org_member(org_id: int, payload: MemberAdd, request: Request,
 
 @router.post("/admin/organizations/{org_id}/invitations", status_code=201)
 def admin_invite(org_id: int, payload: InvitationPayload, request: Request,
-                 user: dict = Depends(super_admin)):
+                 background: BackgroundTasks, user: dict = Depends(super_admin)):
     """Inviter une personne SANS compte (typiquement le futur org_admin).
 
-    Comme pour l'org_admin : aucun e-mail n'est envoyé, le lien est rendu une
-    seule fois et seul son hachage est stocké.
+    Comme pour l'org_admin : le lien est rendu une seule fois et seul son hachage
+    est stocké ; il part aussi par email si l'envoi est configuré (phase 18).
     """
     if service.get_organization(org_id) is None:
         raise HTTPException(status_code=404, detail="Organisation introuvable.")
@@ -473,7 +491,8 @@ def admin_invite(org_id: int, payload: InvitationPayload, request: Request,
     audit.record("invitation_created", user=user, organization_id=org_id, org_from_user=False,
                  target_type="invitation", target_id=inv["id"],
                  details={"email": inv["email"], "role": inv["role"]}, ip=client_ip(request))
-    return {**inv, "token": token, "accept_path": f"/app.html#invitation={token}"}
+    return {**inv, "token": token, "accept_path": f"/app.html#invitation={token}",
+            "email_queued": _email_invitation(background, org_id, inv, token)}
 
 
 @router.patch("/admin/organizations/{org_id}/members/{user_id}")

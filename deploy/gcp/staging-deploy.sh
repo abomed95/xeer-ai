@@ -89,6 +89,17 @@ if [[ "${STAGING_LLM_USAGE:-0}" == "1" ]]; then
   note "Suivi des appels LLM activé sur le staging"
 fi
 
+# Notifications par email (phase 18) : SMTP générique, prérequis email-setup.sh --apply.
+# EMAIL_FROM peut contenir espaces et chevrons, jamais de virgule (séparateur gcloud).
+if [[ "${STAGING_EMAIL:-0}" == "1" ]]; then
+  [[ "$STAGING_EMAIL_FROM" != *,* ]] || { echo "   STAGING_EMAIL_FROM ne doit pas contenir de virgule" >&2; exit 1; }
+  LAW_ENV+=",EMAIL_ENABLED=1,SMTP_HOST=$STAGING_SMTP_HOST,SMTP_PORT=${STAGING_SMTP_PORT:-587}"
+  LAW_ENV+=",SMTP_SECURITY=${STAGING_SMTP_SECURITY:-starttls},SMTP_USERNAME=${STAGING_SMTP_USERNAME:-}"
+  LAW_ENV+=",PUBLIC_BASE_URL=$STAGING_PUBLIC_BASE_URL,EMAIL_FROM=$STAGING_EMAIL_FROM"
+  LAW_SECRETS+=",SMTP_PASSWORD=xeer-staging-smtp-password:latest"
+  note "Emails activés sur le staging ($STAGING_SMTP_HOST)"
+fi
+
 # PDF source du Xeer (visionneuse, phase 5) : bucket privé monté en lecture
 # seule. Prérequis : xeer-source-pdf.sh --apply. Les volumes sont remis à zéro
 # puis ajoutés : le déploiement reste rejouable.

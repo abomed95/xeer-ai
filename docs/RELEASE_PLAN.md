@@ -29,6 +29,8 @@ d'abord sur le staging, avec une vérification automatique à chaque étape.
 | #29 | `feat/phase14-brand-logo` | Logo, icônes PWA, exports | — |
 | #30 | `feat/phase15-security-review` | Revue de sécurité, plafonds, dépendances installables | — |
 | #31 | `feat/phase16-llm-usage` | Suivi des appels LLM, tarifs saisis | 0012 |
+| #32 | `feat/phase17-accessibility` | Accessibilité (axe WCAG 2.1 AA), compression, cache | — |
+| #33 | `feat/phase18-email-notifications` | Notifications par email (invitations, veille) | 0013 |
 
 **Méthode de fusion : « Create a merge commit », jamais « Squash ».** Une fusion écrasée (squash)
 réécrit l'historique de la branche fusionnée : chaque PR suivante, qui contient ces commits,
@@ -112,9 +114,11 @@ Chaque activation se fait d'abord sur le staging, puis en production, suivie du 
 | 6 | Veille réglementaire | `REGULATORY_WATCH_ENABLED=1` | `--expect regulatory_watch=on` | `REGULATORY_WATCH_ENABLED=0` |
 | 7 | Campagnes de corpus | rien à activer (dans la bibliothèque) | tableau de bord | — |
 | 8 | Suivi des appels LLM | `LLM_USAGE_ENABLED=1`, puis tarifs saisis dans `/admin.html` | une question, puis la section « Appels aux modèles de langage » | `LLM_USAGE_ENABLED=0` |
+| 9 | Emails | fournisseur SMTP choisi, domaine authentifié (SPF/DKIM/DMARC), `email-setup.sh --apply`, `EMAIL_ENABLED=1` + `PUBLIC_BASE_URL` | email de test dans `/admin.html`, puis une invitation | `EMAIL_ENABLED=0` + planification en pause |
 
 Sur le staging, les drapeaux passent par `deploy/gcp/config.env` (`STAGING_LAW_ENGINE_ENABLED`,
-`STAGING_LAW_LIBRARY_ENABLED`, `STAGING_ORG_DOCUMENTS`, `STAGING_REGULATORY_WATCH`, `STAGING_LLM_USAGE`).
+`STAGING_LAW_LIBRARY_ENABLED`, `STAGING_ORG_DOCUMENTS`, `STAGING_REGULATORY_WATCH`, `STAGING_LLM_USAGE`,
+`STAGING_EMAIL`).
 
 **Ne pas activer le moteur Droit en production** tant que :
 - les textes pilotes ne sont pas publiés et validés par un humain ;
@@ -127,12 +131,13 @@ Du plus léger au plus lourd ; on s'arrête au premier niveau qui suffit.
 1. **Couper une fonction** : son drapeau ou son offre (tableau du 4). Effet au prochain déploiement
    de la configuration, sans changer de code.
 2. **Revenir à la révision précédente** : `./deploy/gcp/rollback.sh <révision> --apply`, effet en
-   quelques secondes. Toutes les migrations 0001 à 0011 sont additives : l'ancienne révision
+   quelques secondes. Toutes les migrations 0001 à 0013 sont additives : l'ancienne révision
    fonctionne sur le nouveau schéma, qu'on laisse en place.
 3. **Annuler une migration** : seulement si une table nouvelle pose problème, et après sauvegarde.
    Commande : `alembic downgrade <révision précédente>`, depuis Cloud Shell (DEPLOY.md §13).
    **Cela supprime les données de la phase concernée** : organisations, documents privés,
-   analyses, projets, suivis, plan de corpus. Aucune ligne des comptes, de l'historique Xeer, des
+   analyses, projets, suivis, plan de corpus, journal des appels LLM et tarifs saisis,
+   file d'emails. Aucune ligne des comptes, de l'historique Xeer, des
    abonnements ni des paiements n'est supprimée. Deux annulations retirent seulement une colonne
    ajoutée par la refonte : `conversations.engine` (0002) et `questions_log.llm_calls` (0005).
    Les autres ne touchent que des tables nouvelles.
@@ -148,7 +153,8 @@ Pour les utilisateurs actuels, rien ne change tant que les drapeaux restent coup
 
 Seuls changent, visibles dès le déploiement :
 - la nouvelle page d'accueil (#26), qui n'affiche que des volumes lus en direct ;
-- l'interface de consultation (#20), qui affiche le moteur en permanence.
+- l'interface de consultation (#20), qui affiche le moteur en permanence ;
+- le nouveau logo (#29), les corrections d'accessibilité et des pages plus légères (#32).
 
 Fonctions activables ensuite, une par une :
 - moteur Droit de Djibouti et mode comparatif ;
@@ -159,7 +165,9 @@ Fonctions activables ensuite, une par une :
 - génération de notes, consultations et courriers, marqués « Projet à valider par un avocat » ;
 - espaces Banque, Cabinet et Entreprise ;
 - veille réglementaire ;
-- campagnes d'élargissement du corpus.
+- campagnes d'élargissement du corpus ;
+- suivi des appels LLM et coûts estimés ;
+- notifications par email (invitations, récapitulatif de veille).
 
 Numéro de version : `APP_VERSION` vaut toujours `4.2.0`. Le choix du numéro de cette version est
 laissé à AMD Digital ; ce plan ne le change pas.

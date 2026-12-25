@@ -115,6 +115,12 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   nommés, `tests/test_accessibility.py` (statique) et `scripts/audit_a11y.js` (axe-core, à la main, jamais en
   production). Compression gzip des statiques SEULEMENT (`StaticGZipMiddleware`, jamais `/api/` : BREACH),
   cache `/assets/` 1 h, HTML/sw.js `no-cache`. Détails : `docs/ACCESSIBILITY.md`.
+- Notifications par email (phase 18) : `app/notify/` (mailer = SMTP générique stdlib, chiffré
+  obligatoire ; outbox = file `email_outbox`, migration 0013 ; envoi `python -m app.notify.send`, job
+  planifié `deploy/gcp/email-setup.sh`). Invitations (corps JAMAIS stocké : lien secret) et
+  récapitulatif de veille (consentement `user_notification_settings`, coupé par défaut).
+  `EMAIL_ENABLED=0` par défaut, fournisseur non choisi. Liens sur `PUBLIC_BASE_URL`, jamais sur Host.
+  Détails : `docs/EMAIL.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

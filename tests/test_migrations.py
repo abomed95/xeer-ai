@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0012_llm_usage"
+HEAD = "0013_email_notifications"
 
 
 def _tables(db_path):
@@ -635,3 +635,59 @@ def test_postgresql_0012_suivi_des_appels_llm():
             conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
     engine.dispose()
     _check_0012(url)
+
+
+def _check_0013(url):
+    from sqlalchemy import create_engine, inspect, text
+
+    migrate.upgrade("0012_llm_usage", url=url)
+    engine = create_engine(url)
+    try:
+        before = set(inspect(engine).get_table_names())
+        migrate.upgrade("head", url=url)
+        engine.dispose()
+        assert {"email_outbox", "user_notification_settings"} <= set(
+            inspect(engine).get_table_names())
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO email_outbox (created_at, template, to_email, subject, "
+                              "body_text) VALUES ('2026-12-25', 'test', 'a@b.dj', 's', 'b')"))
+            assert conn.execute(text("SELECT status, attempts, body_stored FROM email_outbox")
+                                ).one() == ("pending", 0, 1)
+            conn.execute(text("INSERT INTO user_notification_settings (user_id, updated_at) "
+                              "VALUES (1, 'x')"))
+            assert conn.execute(text("SELECT watch_email FROM user_notification_settings")
+                                ).scalar() == 0          # consentement : désactivé par défaut
+            bad = conn.begin_nested()
+            try:
+                conn.execute(text("INSERT INTO email_outbox (created_at, template, to_email, "
+                                  "subject, body_text, status) VALUES ('d','t','a','s','b','lu')"))
+                raise AssertionError("statut invalide accepté")
+            except Exception as exc:  # noqa: BLE001
+                bad.rollback()
+                assert "check" in str(exc).lower()
+        migrate.downgrade("0012_llm_usage", url=url)
+        engine.dispose()
+        assert set(inspect(engine).get_table_names()) == before
+        migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
+    finally:
+        engine.dispose()
+
+
+def test_0013_notifications_email(tmp_path):
+    """0013 : file d'envoi et préférences, additives ; downgrade sans autre effet."""
+    _check_0013(f"sqlite:///{tmp_path / 'email.db'}")
+
+
+@pytest.mark.skipif(not os.environ.get("XEER_TEST_PG_URL"),
+                    reason="XEER_TEST_PG_URL non défini (base PostgreSQL jetable)")
+def test_postgresql_0013_notifications_email():
+    from sqlalchemy import create_engine, inspect, text
+
+    url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+    engine.dispose()
+    _check_0013(url)

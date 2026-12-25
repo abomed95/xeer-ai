@@ -175,6 +175,23 @@ PAGE_RENDER_MAX_PX = int(os.getenv("PAGE_RENDER_MAX_PX", "3000"))
 # Suivi des appels LLM (phase 16) : une ligne par appel (jamais de texte), tableau
 # de bord super_admin, coûts estimés à partir de tarifs SAISIS. Désactivé par défaut.
 LLM_USAGE_ENABLED = os.getenv("LLM_USAGE_ENABLED", "0") == "1"
+# Notifications par email (phase 18) : SMTP générique (tout fournisseur : Brevo,
+# SendGrid, Mailgun, Amazon SES, Microsoft 365, Google Workspace…). Désactivé par
+# défaut. SMTP_PASSWORD vient de Secret Manager, jamais du code. Sur Cloud Run, le
+# port 25 sortant est bloqué : utiliser 587 (STARTTLS) ou 465 (SSL).
+EMAIL_ENABLED = os.getenv("EMAIL_ENABLED", "0") == "1"
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_SECURITY = os.getenv("SMTP_SECURITY", "starttls").strip().lower()   # starttls | ssl
+SMTP_USERNAME = os.getenv("SMTP_USERNAME", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_TIMEOUT_SECONDS = float(os.getenv("SMTP_TIMEOUT_SECONDS", "15"))
+EMAIL_FROM = os.getenv("EMAIL_FROM", "").strip()            # ex. « Xeer AI <no-reply@…> »
+EMAIL_REPLY_TO = os.getenv("EMAIL_REPLY_TO", "").strip()
+EMAIL_MAX_ATTEMPTS = int(os.getenv("EMAIL_MAX_ATTEMPTS", "5"))
+# Adresse publique de l'application, pour les liens des emails. Jamais déduite de
+# l'en-tête Host d'une requête (falsifiable : lien piégé dans un email légitime).
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
 LAW_STORAGE_DIR = os.getenv("LAW_STORAGE_DIR", "data/law/originals")
 LAW_OCR_LANG = os.getenv("LAW_OCR_LANG", "fra")
 # Bibliothèque juridique (phase 4, écrans super_admin / legal_editor). Désactivée

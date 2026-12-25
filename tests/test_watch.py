@@ -9,6 +9,7 @@ from app import config, database
 from app.rag import law_store
 from app.services import watch
 from tests.law_fakes import FICTIONAL_PAGES, FakeEmbedder
+from tests.test_email_notifications import smtp  # noqa: F401  (fixture)
 from tests.test_law_engine import ADMIN, _ingest, law_db  # noqa: F401  (fixture)
 from tests.test_organisations import _register
 
@@ -162,7 +163,8 @@ class TestVeille:
             ("2", "modified"), ("6", "removed")]            # article 3 inchangé : rien
         assert all(a["version_id"] == v2["version_id"] for a in alerts)
         status = self.c.get("/api/watch/status", headers=self.u).json()
-        assert status == {"available": True, "reason": None, "unread": 2}
+        assert status == {"available": True, "reason": None, "unread": 2,
+                          "email_available": False, "watch_email": False}
         modified = next(a for a in alerts if a["kind"] == "modified")
         detail = self.c.get(f"/api/watch/alerts/{modified['id']}", headers=self.u).json()
         assert "trente jours" in detail["old_text"] and "trente-cinq jours" in detail["new_text"]
@@ -235,3 +237,34 @@ class TestVeille:
                                 "WHERE id = ?", (v2["version_id"],)).fetchone()
         assert dict(status)["validation_status"] == "published"
         assert self._alerts() == []
+
+    def test_alertes_par_email_si_consentement(self, smtp):  # noqa: F811
+        """Phase 18 : une publication remplit le récapitulatif des comptes qui l'ont demandé."""
+        from app.notify import outbox
+
+        self._follow("2")
+        self._follow("2", self.other)                       # sans consentement
+        uid = self.c.get("/api/auth/me", headers=self.u).json()["id"]
+        assert self.c.put("/api/watch/email", headers=self.u,
+                          json={"watch_email": True}).status_code == 200
+        _ingest(self.emb, pages=V2_PAGES, checksum="c" * 64)
+        with database.get_db() as db:
+            rows = [dict(r) for r in db.execute(
+                "SELECT user_id, subject, body_text, status FROM email_outbox").fetchall()]
+        assert len(rows) == 1 and rows[0]["user_id"] == uid
+        assert "Code fictif de test, article 2" in rows[0]["body_text"]
+        assert outbox.drain()["sent"] == 1
+        assert smtp.sent[0]["To"] == "juriste@x.example.com"
+
+    def test_panne_email_ne_bloque_pas_la_veille(self, smtp, monkeypatch):  # noqa: F811
+        from app.notify import outbox
+
+        self._follow("2")
+        self.c.put("/api/watch/email", headers=self.u, json={"watch_email": True})
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("panne simulée")
+
+        monkeypatch.setattr(outbox, "_insert", boom)
+        _ingest(self.emb, pages=V2_PAGES, checksum="c" * 64)
+        assert [a["kind"] for a in self._alerts()] == ["modified"]   # alerte écrite quand même

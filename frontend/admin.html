@@ -174,6 +174,17 @@
           <thead><tr><th>Fournisseur</th><th>Modèle</th><th>Devise</th><th>/ M entrée</th><th>/ M sortie</th><th>/ appel</th><th>Effet</th><th>Source</th><th>Saisi par</th></tr></thead>
           <tbody></tbody></table></div>
       </div>
+
+      <!-- Emails (phase 18) : SMTP générique, coupé par défaut -->
+      <h2 class="section-title">Emails</h2>
+      <div class="card" style="padding:12px 18px;">
+        <p class="muted" id="mail-state">Chargement…</p>
+        <p class="muted">Invitations d'organisation et récapitulatifs de veille (pour les comptes qui l'ont demandé). Le contenu des emails d'invitation n'est jamais conservé : il contient un lien secret.</p>
+        <button class="btn btn-sm" id="mail-test" type="button" disabled>M'envoyer un email de test</button>
+        <div class="table-wrap" style="margin-top:10px;"><table class="data" id="mail-recent">
+          <thead><tr><th>Date</th><th>Type</th><th>Destinataire</th><th>Objet</th><th>État</th><th>Essais</th><th>Dernière erreur</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
     </div>
     </main>
   </div>
@@ -225,7 +236,7 @@
     async function showDashboard() {
       $("gate").style.display = "none";
       $("dashboard").style.display = "";
-      await Promise.all([loadStats(), loadUsers(), loadPayments(), loadLeads(), loadOrgs(), loadLlmUsage()]);
+      await Promise.all([loadStats(), loadUsers(), loadPayments(), loadLeads(), loadOrgs(), loadLlmUsage(), loadEmail()]);
       $("refresh-note").textContent = "Actualisé à " + new Date().toLocaleTimeString("fr-FR");
     }
 
@@ -488,11 +499,11 @@
           loadOrgs();
         } catch (e) {
           if (e.status !== 404 || !/Aucun compte/.test(e.message)) return alert(e.message);
-          // Pas encore de compte : invitation (lien à transmettre, aucun e-mail envoyé).
+          // Pas encore de compte : invitation (lien à transmettre ; email aussi si configuré).
           if (!confirm(`Aucun compte pour ${body.email}. Créer une invitation (${ORG_ROLES[body.role]}) ? Le lien vous sera affiché une seule fois.`)) return;
           try {
             const inv = await XeerAPI.request(`/api/admin/organizations/${id}/invitations`, { method: "POST", body });
-            window.prompt("Lien d'invitation à transmettre (affiché une seule fois) :", location.origin + inv.accept_path);
+            window.prompt("Lien d'invitation à transmettre (affiché une seule fois)." + (inv.email_queued ? " Un email contenant ce lien est aussi en cours d'envoi." : "") + " :", location.origin + inv.accept_path);
             loadOrgs();
           } catch (e2) { alert(e2.message); }
         }
@@ -504,7 +515,7 @@
       if ($("org-new-quota").value) body.monthly_quota = Number($("org-new-quota").value);
       try {
         const org = await XeerAPI.request("/api/admin/organizations", { method: "POST", body });
-        if (org.admin_invitation) window.prompt("Pas encore de compte : lien d'invitation de l'administrateur à transmettre (affiché une seule fois) :", location.origin + org.admin_invitation.accept_path);
+        if (org.admin_invitation) window.prompt("Pas encore de compte : lien d'invitation de l'administrateur à transmettre (affiché une seule fois)." + (org.admin_invitation.email_queued ? " Un email contenant ce lien est aussi en cours d'envoi." : "") + " :", location.origin + org.admin_invitation.accept_path);
         $("org-new-name").value = ""; $("org-new-admin").value = ""; loadOrgs();
       }
       catch (e) { alert(e.message); }
@@ -557,6 +568,32 @@
         ["lp-in", "lp-out", "lp-call", "lp-note"].forEach(id => { $(id).value = ""; });
         loadLlmUsage();
       } catch (e) { alert(e.message); }
+    });
+
+    const MAIL_KIND = { invitation: "Invitation", watch_digest: "Veille", test: "Test" };
+    const MAIL_STATUS = { pending: "En attente", sending: "En cours", sent: "Envoyé", failed: "Échec" };
+    async function loadEmail() {
+      let s;
+      try { s = await XeerAPI.request("/api/admin/email"); }
+      catch (e) { $("mail-state").textContent = e.message; return; }
+      const c = s.counts || {};
+      $("mail-state").textContent = (s.configured
+        ? `Envoi actif : ${s.settings.host}:${s.settings.port} (${s.settings.security}), expéditeur ${s.settings.from}`
+        : `Envoi inactif : ${s.reason}`)
+        + ` · envoyés ${num(c.sent)} · en attente ${num(c.pending)} · échecs ${num(c.failed)}.`;
+      $("mail-test").disabled = !s.configured;
+      $("mail-recent").querySelector("tbody").innerHTML = s.recent.length ? s.recent.map(r => `<tr>
+        <td>${esc((r.created_at || "").slice(0, 16).replace("T", " "))}</td><td>${esc(MAIL_KIND[r.template] || r.template)}</td>
+        <td>${esc(r.to_email)}</td><td>${esc(r.subject)}</td><td>${esc(MAIL_STATUS[r.status] || r.status)}</td>
+        <td>${num(r.attempts)}</td><td>${r.last_error ? esc(r.last_error) : '<span class="muted">—</span>'}</td></tr>`).join("")
+        : '<tr><td colspan="7" class="muted">Aucun email.</td></tr>';
+    }
+    $("mail-test").addEventListener("click", async () => {
+      try {
+        const r = await XeerAPI.request("/api/admin/email/test", { method: "POST" });
+        alert(`Email de test envoyé à ${r.sent_to}. Vérifiez la boîte de réception (et les indésirables).`);
+      } catch (e) { alert(e.message); }
+      loadEmail();
     });
 
     bootstrap();

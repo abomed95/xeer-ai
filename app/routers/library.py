@@ -14,7 +14,7 @@ from collections import OrderedDict
 from threading import Lock
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -285,8 +285,17 @@ def review(article_id: int, payload: ReviewRequest, user: dict = Depends(library
         raise _bad_request(exc) from exc
 
 
+def _send_watch_emails() -> None:
+    from app.notify import outbox
+
+    outbox.drain_quietly()
+
+
 @router.post("/articles/{article_id}/amendments")
-def amend(article_id: int, payload: AmendmentRequest, user: dict = Depends(library_user)):
+def amend(article_id: int, payload: AmendmentRequest, background: BackgroundTasks,
+          user: dict = Depends(library_user)):
+    # Phase 18 : les alertes de veille créées ici partent par email après la réponse.
+    background.add_task(_send_watch_emails)
     try:
         return law_store.record_amendment(
             target_article_id=article_id, amending_document_id=payload.amending_document_id,
@@ -298,7 +307,9 @@ def amend(article_id: int, payload: AmendmentRequest, user: dict = Depends(libra
 
 
 @router.patch("/documents/{document_pk}")
-def edit_document(document_pk: int, payload: DocumentPatch, user: dict = Depends(library_user)):
+def edit_document(document_pk: int, payload: DocumentPatch, background: BackgroundTasks,
+                  user: dict = Depends(library_user)):
+    background.add_task(_send_watch_emails)
     try:
         return law_store.update_document_meta(document_pk, dict(payload.changes), user["email"],
                                               version_id=payload.version_id)
@@ -308,7 +319,9 @@ def edit_document(document_pk: int, payload: DocumentPatch, user: dict = Depends
 
 @router.post("/versions/{version_id}/{action}")
 def transition(version_id: int, action: str, payload: TransitionRequest,
-               user: dict = Depends(library_user)):
+               background: BackgroundTasks, user: dict = Depends(library_user)):
+    if action == "publish":
+        background.add_task(_send_watch_emails)
     if action not in ("validate", "reject", "publish", "archive"):
         raise HTTPException(status_code=404, detail="Action inconnue.")
     if action == "reject" and not (payload.reason or "").strip():
