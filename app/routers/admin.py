@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from app import config
 from app.database import get_db, utcnow
 from app.deps import require_admin
+from app.ratelimit import rate_limit_user
 from app.schemas import LeadStatusRequest, SetPlanRequest
 from app.services.accounts import usage_by_user, user_out
 
@@ -241,3 +242,34 @@ def add_llm_pricing(payload: PricingRequest, admin: dict = Depends(require_admin
                  details={"provider": row["provider"], "model": row["model"],
                           "currency": row["currency"], "valid_from": row["valid_from"]})
     return row
+
+
+# --------------------------------------------------------------------------
+# Emails (phase 18) : état de la configuration, file d'envoi, email de test
+# --------------------------------------------------------------------------
+@router.get("/email")
+def email_status(admin: dict = Depends(require_admin)):
+    """Configuration (sans aucun secret) et 30 derniers envois."""
+    from app.notify import outbox
+
+    return outbox.status()
+
+
+@router.post("/email/test", dependencies=[Depends(rate_limit_user("email_test", 5, 3600))])
+def email_test(admin: dict = Depends(require_admin)):
+    """Email de test vers l'adresse du super_admin connecté, jamais une adresse saisie
+    (la route ne peut pas servir à écrire à un tiers)."""
+    from app.notify import mailer, outbox
+    from app.services import audit
+
+    ready, reason = mailer.configured()
+    if not ready:
+        raise HTTPException(status_code=409, detail=reason)
+    try:
+        outbox.send_test(admin["email"])
+    except mailer.MailError as exc:
+        audit.record("email_test", user=admin, org_from_user=False,
+                     details={"ok": False})
+        raise HTTPException(status_code=502, detail=f"Échec de l'envoi : {exc}") from exc
+    audit.record("email_test", user=admin, org_from_user=False, details={"ok": True})
+    return {"sent_to": admin["email"]}

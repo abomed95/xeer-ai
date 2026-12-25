@@ -26,6 +26,8 @@
     .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
       border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 16px; }
     .head h1 { font-size: 1.3rem; margin: 0; }
+    .email-pref { display: flex; gap: .6rem; align-items: center; cursor: pointer; font-size: .92rem; }
+    .email-pref input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent, #c9a227); }
     .page-brand { margin-bottom: 10px; }
     .muted { color: var(--muted); font-size: 0.86rem; }
     .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
@@ -63,6 +65,11 @@
   <div class="alert" id="alert" role="status"></div>
 
   <section class="panel detail" id="detail" hidden aria-live="polite"></section>
+
+  <section class="panel" id="email-pref" hidden>
+    <label class="email-pref"><input type="checkbox" id="watch-email" />
+      Recevoir aussi les alertes par email (un récapitulatif, à l'adresse de votre compte)</label>
+  </section>
 
   <section class="panel">
     <h2><span>Alertes</span><button class="btn btn-sm btn-ghost" id="btn-read-all" type="button" hidden>Tout marquer comme lu</button></h2>
@@ -183,6 +190,16 @@
     if (!status.available) {
       $("alerts").innerHTML = ""; $("follows").innerHTML = "";
       return alertMsg("La veille réglementaire n'est pas encore activée sur ce serveur.", "info");
+    }
+    if (status.email_available) {
+      $("email-pref").hidden = false;
+      $("watch-email").checked = !!status.watch_email;
+      $("watch-email").addEventListener("change", async (ev) => {
+        try {
+          const r = await XeerAPI.request("/api/watch/email", { method: "PUT", body: { watch_email: ev.target.checked } });
+          alertMsg(r.watch_email ? "Les alertes vous seront aussi envoyées par email." : "Plus d'email pour les alertes.", "success");
+        } catch (e) { ev.target.checked = !ev.target.checked; alertMsg(e.message); }
+      });
     }
     try { await Promise.all([loadAlerts(), loadFollows()]); } catch (e) { alertMsg(e.message); }
   })();

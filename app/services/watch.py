@@ -318,7 +318,22 @@ def _insert(db, follow: dict, *, kind: str, version_id, previous_version_id=None
         (follow["id"], follow["user_id"], kind, follow["document_id"], number,
          version_id, previous_version_id, amendment_id, event_key,
          json.dumps(details, ensure_ascii=False, default=str)))
-    return cur.rowcount or 0
+    inserted = cur.rowcount or 0
+    if inserted:
+        _queue_email(db, follow, kind, number)
+    return inserted
+
+
+def _queue_email(db, follow: dict, kind: str, number) -> None:
+    """Phase 18 : récapitulatif par email, seulement si le compte l'a demandé."""
+    from app.notify import outbox
+
+    title = db.execute("SELECT title FROM legal_documents WHERE id = ?",
+                       (follow["document_id"],)).fetchone()
+    where = f"article {number}" if number else "texte entier"
+    outbox.queue_watch_alert(db, user_id=follow["user_id"],
+                             line=f"- {title['title'] if title else 'Document'}, {where} : "
+                                  f"{KIND_FR.get(kind, kind)}")
 
 
 def _doc_follows(db, document_pk: int) -> list[dict]:

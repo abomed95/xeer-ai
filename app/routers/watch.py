@@ -25,11 +25,38 @@ def _err(exc: watch.WatchError) -> HTTPException:
     return HTTPException(status_code=exc.status, detail=str(exc))
 
 
+class EmailPrefIn(BaseModel):
+    watch_email: bool
+
+
+def _email_state(user_id: int) -> dict:
+    """Phase 18 : l'option n'est proposée que si l'envoi d'emails est configuré."""
+    from app.notify import mailer, outbox
+
+    ready = mailer.configured()[0]
+    return {"email_available": ready,
+            "watch_email": outbox.watch_email_enabled(user_id) if ready else False}
+
+
 @router.get("/status")
 def status(user: dict = Depends(get_current_user)):
     ok, reason = watch.available()
     return {"available": ok, "reason": None if ok else reason,
-            "unread": watch.unread_count(user["id"]) if ok else 0}
+            "unread": watch.unread_count(user["id"]) if ok else 0,
+            **(_email_state(user["id"]) if ok else {"email_available": False,
+                                                     "watch_email": False})}
+
+
+@router.put("/email")
+def set_email(payload: EmailPrefIn, user: dict = Depends(get_current_user)):
+    """Recevoir (ou non) les alertes par email. Désactivé par défaut : consentement explicite."""
+    from app.notify import mailer, outbox
+
+    ok, _ = watch.available()
+    if not ok or not mailer.configured()[0]:
+        raise HTTPException(status_code=409,
+                            detail="L'envoi d'emails n'est pas activé sur ce serveur.")
+    return {"watch_email": outbox.set_watch_email(user["id"], payload.watch_email)}
 
 
 @router.get("/follows")

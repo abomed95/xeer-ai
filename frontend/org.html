@@ -181,6 +181,8 @@
         <p class="muted">Lien à transmettre à la personne invitée (affiché une seule fois, valable
           quelques jours ; la personne doit se connecter avec cet email) :</p>
         <div class="token" id="inv-token"></div>
+        <p class="muted" id="inv-emailed" hidden>Un email contenant ce lien est aussi en cours
+          d'envoi à la personne invitée (vérifiez avec elle qu'il est bien arrivé).</p>
       </div>
       <div class="scroll"><table><thead><tr><th>Email</th><th>Rôle</th><th class="hide-sm">Expire</th><th>État</th><th></th></tr></thead>
         <tbody id="invitations"></tbody></table></div>
@@ -513,6 +515,7 @@
         body: { email: $("inv-email").value.trim(), role: $("inv-role").value } });
       $("inv-token").textContent = location.origin + inv.accept_path;
       $("inv-link").hidden = false;
+      $("inv-emailed").hidden = !inv.email_queued;
       $("inv-email").value = "";
       loadInvitations();
     } catch (e) { alertMsg(e.message); }
