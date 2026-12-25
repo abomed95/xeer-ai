@@ -172,6 +172,9 @@ LAW_MAX_ARTICLE_TOKENS = int(os.getenv("LAW_MAX_ARTICLE_TOKENS", "1500"))
 # grand côté d'une image de page rendue (une page géante saturerait la mémoire).
 LAW_MAX_PDF_PAGES = int(os.getenv("LAW_MAX_PDF_PAGES", "2000"))
 PAGE_RENDER_MAX_PX = int(os.getenv("PAGE_RENDER_MAX_PX", "3000"))
+# Suivi des appels LLM (phase 16) : une ligne par appel (jamais de texte), tableau
+# de bord super_admin, coûts estimés à partir de tarifs SAISIS. Désactivé par défaut.
+LLM_USAGE_ENABLED = os.getenv("LLM_USAGE_ENABLED", "0") == "1"
 LAW_STORAGE_DIR = os.getenv("LAW_STORAGE_DIR", "data/law/originals")
 LAW_OCR_LANG = os.getenv("LAW_OCR_LANG", "fra")
 # Bibliothèque juridique (phase 4, écrans super_admin / legal_editor). Désactivée

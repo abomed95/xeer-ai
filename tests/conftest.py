@@ -50,7 +50,8 @@ def client():
     with get_db() as db:
         # Phase 6 : organisations d'abord (les documents privés suivent par
         # cascade : les actions référentielles ne sont pas soumises à la RLS).
-        for table in ("audit_logs", "organization_invitations", "organization_members",
+        for table in ("llm_usage_events", "llm_pricing",
+                      "audit_logs", "organization_invitations", "organization_members",
                       "organizations", "messages", "conversations", "questions_log",
                       "payments", "org_leads", "users"):
             db.execute(f"DELETE FROM {table}")

@@ -104,6 +104,13 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   nouvelle route publique ou ouverte aux clients doit être ajoutée, avec sa raison, à `PUBLIC_ROUTES`
   ou `USER_ROUTES` ; une route coûteuse doit avoir une limite de débit (`RATE_LIMITED`). Plafonds
   `LAW_MAX_PDF_PAGES`, `PAGE_RENDER_MAX_PX`. Les `requirements*.txt` gardent les mêmes versions.
+- Suivi des appels LLM (phase 16) : `app/services/llm_usage.py` (une ligne par appel dans
+  `llm_usage_events`, JAMAIS de texte ; tarifs SAISIS dans `llm_pricing`, historisés, aucun prix
+  pré-rempli ; coût = estimation, « non estimé » sans tarif ou sans jetons). Enveloppe
+  `registry.MeteredProvider` (posée seulement si `LLM_USAGE_ENABLED=1`, coupé par défaut) ; Xeer
+  mesuré AUTOUR de `rag.answer_question` (jetons inconnus, rag.py inchangé). Attribution par
+  `llm_usage.attribute(user_id, org_id)`. Routes `/api/admin/llm-usage`, `/api/admin/llm-pricing`,
+  `/api/org/usage` (org_admin, sans coût). Migration 0012. Détails : `docs/LLM_USAGE.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 

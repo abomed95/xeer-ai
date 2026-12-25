@@ -83,6 +83,12 @@ if [[ "${STAGING_REGULATORY_WATCH:-0}" == "1" ]]; then
   note "Veille réglementaire activée sur le staging"
 fi
 
+# Suivi des appels LLM (phase 16) : une ligne par appel, sans texte (migration 0012).
+if [[ "${STAGING_LLM_USAGE:-0}" == "1" ]]; then
+  LAW_ENV+=",LLM_USAGE_ENABLED=1"
+  note "Suivi des appels LLM activé sur le staging"
+fi
+
 # PDF source du Xeer (visionneuse, phase 5) : bucket privé monté en lecture
 # seule. Prérequis : xeer-source-pdf.sh --apply. Les volumes sont remis à zéro
 # puis ajoutés : le déploiement reste rejouable.

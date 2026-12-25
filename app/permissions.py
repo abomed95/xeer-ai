@@ -56,6 +56,8 @@ ORG_PERMISSIONS: dict[str, frozenset[str]] = {
     "drafting.view": frozenset(ORG_ROLES),
     # Espace (préréglage) de l'organisation (phase 9) : sans incidence sur l'offre.
     "org.workspace.manage": frozenset({"org_admin"}),
+    # Suivi des appels LLM (phase 16) : volumes de SON organisation, sans coût.
+    "org.usage.view": frozenset({"org_admin"}),
 }
 # Fonctionnalité de l'offre requise par une action (config.ORG_PLANS).
 ACTION_FEATURES = {

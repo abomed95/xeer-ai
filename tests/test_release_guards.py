@@ -39,7 +39,8 @@ LEGACY_ROUTES = {
 }
 
 # Drapeaux des nouvelles fonctions : tous à « 0 » par défaut.
-NEW_FLAGS = ("LAW_ENGINE_ENABLED", "LAW_LIBRARY_ENABLED", "REGULATORY_WATCH_ENABLED")
+NEW_FLAGS = ("LAW_ENGINE_ENABLED", "LAW_LIBRARY_ENABLED", "REGULATORY_WATCH_ENABLED",
+             "LLM_USAGE_ENABLED")
 
 
 def _routes(app) -> set[tuple[str, str]]:

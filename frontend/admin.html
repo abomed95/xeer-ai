@@ -133,6 +133,43 @@
           </table>
         </div>
       </div>
+
+      <!-- Suivi des appels LLM (phase 16) : coûts ESTIMÉS à partir des tarifs saisis ici -->
+      <h2 class="section-title">Appels aux modèles de langage
+        <select class="input mini" id="llm-days" style="width:140px;">
+          <option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option><option value="366">12 mois</option>
+        </select></h2>
+      <div class="card" style="padding:12px 18px;">
+        <p class="muted" id="llm-state"></p>
+        <div class="table-wrap"><table class="data" id="llm-engines">
+          <thead><tr><th>Moteur</th><th>Appels</th><th>Erreurs</th><th>Jetons entrée</th><th>Jetons sortie</th><th>Sans jetons</th><th>Secours</th><th>Coût estimé</th></tr></thead>
+          <tbody></tbody></table></div>
+        <div class="table-wrap" style="margin-top:10px;"><table class="data" id="llm-orgs">
+          <thead><tr><th>Organisation</th><th>Appels</th><th>Jetons entrée</th><th>Jetons sortie</th><th>Coût estimé</th></tr></thead>
+          <tbody></tbody></table></div>
+        <div class="table-wrap" style="margin-top:10px;"><table class="data" id="llm-models">
+          <thead><tr><th>Fournisseur · modèle</th><th>Appels</th><th>Jetons entrée</th><th>Jetons sortie</th><th>Coût estimé</th></tr></thead>
+          <tbody></tbody></table></div>
+        <p class="muted" id="llm-note" style="margin-top:8px;"></p>
+        <h3 style="margin:16px 0 6px;">Tarifs saisis</h3>
+        <p class="muted">Aucun tarif n'est fourni par l'application : saisissez ceux de votre contrat ou de votre facture. Un tarif n'est jamais modifié : un nouveau tarif, avec sa date d'effet, remplace le précédent à partir de cette date.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input class="input mini" id="lp-provider" placeholder="Fournisseur (current, vllm)" list="lp-providers" style="width:180px;" />
+          <datalist id="lp-providers"><option value="current"><option value="vllm"></datalist>
+          <input class="input mini" id="lp-model" placeholder="Modèle (tel que journalisé)" list="lp-models" style="width:200px;" />
+          <datalist id="lp-models"></datalist>
+          <select class="input mini" id="lp-currency"></select>
+          <input class="input mini" id="lp-in" type="number" min="0" step="any" placeholder="Prix / M jetons entrée" style="width:170px;" />
+          <input class="input mini" id="lp-out" type="number" min="0" step="any" placeholder="Prix / M jetons sortie" style="width:170px;" />
+          <input class="input mini" id="lp-call" type="number" min="0" step="any" placeholder="Prix par appel" style="width:130px;" />
+          <input class="input mini" id="lp-from" type="date" title="Date d'effet" />
+          <input class="input mini" id="lp-note" placeholder="Source (facture, contrat…)" style="width:200px;" />
+          <button class="btn btn-primary btn-sm" id="lp-add" type="button">Ajouter</button>
+        </div>
+        <div class="table-wrap" style="margin-top:10px;"><table class="data" id="llm-pricing">
+          <thead><tr><th>Fournisseur</th><th>Modèle</th><th>Devise</th><th>/ M entrée</th><th>/ M sortie</th><th>/ appel</th><th>Effet</th><th>Source</th><th>Saisi par</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
     </div>
   </div>
 
@@ -183,7 +220,7 @@
     async function showDashboard() {
       $("gate").style.display = "none";
       $("dashboard").style.display = "";
-      await Promise.all([loadStats(), loadUsers(), loadPayments(), loadLeads(), loadOrgs()]);
+      await Promise.all([loadStats(), loadUsers(), loadPayments(), loadLeads(), loadOrgs(), loadLlmUsage()]);
       $("refresh-note").textContent = "Actualisé à " + new Date().toLocaleTimeString("fr-FR");
     }
 
@@ -466,6 +503,55 @@
         $("org-new-name").value = ""; $("org-new-admin").value = ""; loadOrgs();
       }
       catch (e) { alert(e.message); }
+    });
+
+    /* ---------- Appels LLM (phase 16) ---------- */
+    const ENGINE_LABELS = { xeer: "Xeer Ciise", law: "Droit de Djibouti", comparison: "Synthèse comparative", contracts: "Analyse de contrats", drafting: "Rédaction" };
+    const num = (n) => Number(n || 0).toLocaleString("fr-FR");
+    function costCell(b) {
+      const parts = Object.entries(b.cost || {}).map(([cur, v]) => `${v.toLocaleString("fr-FR", { maximumFractionDigits: 4 })} ${esc(cur)}`);
+      if (b.cost_unestimated) parts.push(`<span class="muted">${num(b.cost_unestimated)} appel(s) non estimé(s)</span>`);
+      return parts.length ? parts.join("<br>") : '<span class="muted">—</span>';
+    }
+    async function loadLlmUsage() {
+      let data, pricing;
+      try {
+        [data, pricing] = await Promise.all([
+          XeerAPI.request(`/api/admin/llm-usage?days=${encodeURIComponent($("llm-days").value)}`),
+          XeerAPI.request("/api/admin/llm-pricing")]);
+      } catch (e) { $("llm-state").textContent = e.message; return; }
+      $("llm-state").textContent = (data.enabled ? "Suivi actif" : "Suivi désactivé (LLM_USAGE_ENABLED=0) : aucun nouvel appel n'est enregistré")
+        + ` · depuis le ${data.since} · ${num(data.total.calls)} appel(s).`;
+      $("llm-note").textContent = data.note;
+      const empty = (n) => `<tr><td colspan="${n}" class="muted">Aucun appel enregistré sur la période.</td></tr>`;
+      $("llm-engines").querySelector("tbody").innerHTML = data.by_engine.length ? data.by_engine.map(b => `<tr>
+        <td>${esc(ENGINE_LABELS[b.engine] || b.engine)}</td><td>${num(b.calls)}</td><td>${num(b.errors)}</td>
+        <td>${num(b.prompt_tokens)}</td><td>${num(b.completion_tokens)}</td><td>${num(b.calls_without_tokens)}</td>
+        <td>${num(b.fallbacks)}</td><td>${costCell(b)}</td></tr>`).join("") : empty(8);
+      $("llm-orgs").querySelector("tbody").innerHTML = data.by_organization.length ? data.by_organization.map(b => `<tr>
+        <td>${b.organization_id === null ? '<span class="muted">Comptes individuels</span>' : esc(b.organization || "#" + b.organization_id)}</td>
+        <td>${num(b.calls)}</td><td>${num(b.prompt_tokens)}</td><td>${num(b.completion_tokens)}</td><td>${costCell(b)}</td></tr>`).join("") : empty(5);
+      $("llm-models").querySelector("tbody").innerHTML = data.by_model.length ? data.by_model.map(b => `<tr>
+        <td>${esc(b.model)}</td><td>${num(b.calls)}</td><td>${num(b.prompt_tokens)}</td><td>${num(b.completion_tokens)}</td><td>${costCell(b)}</td></tr>`).join("") : empty(5);
+      $("lp-models").innerHTML = data.models_seen.map(m => `<option value="${esc(m.split(" · ").slice(1).join(" · "))}">`).join("");
+      $("lp-currency").innerHTML = pricing.currencies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      const val = (v) => v === null || v === undefined ? '<span class="muted">—</span>' : esc(v);
+      $("llm-pricing").querySelector("tbody").innerHTML = pricing.pricing.length ? pricing.pricing.map(p => `<tr>
+        <td>${esc(p.provider)}</td><td>${esc(p.model)}</td><td>${esc(p.currency)}</td><td>${val(p.input_per_million)}</td>
+        <td>${val(p.output_per_million)}</td><td>${val(p.per_call)}</td><td>${esc(p.valid_from)}</td><td>${val(p.note)}</td><td>${esc(p.created_by)}</td></tr>`).join("")
+        : '<tr><td colspan="9" class="muted">Aucun tarif saisi : les coûts ne sont pas estimés.</td></tr>';
+    }
+    $("llm-days").addEventListener("change", loadLlmUsage);
+    $("lp-add").addEventListener("click", async () => {
+      const n = (id) => $(id).value === "" ? null : Number($(id).value);
+      const body = { provider: $("lp-provider").value.trim(), model: $("lp-model").value.trim(), currency: $("lp-currency").value,
+        input_per_million: n("lp-in"), output_per_million: n("lp-out"), per_call: n("lp-call"),
+        valid_from: $("lp-from").value || null, note: $("lp-note").value.trim() || null };
+      try {
+        await XeerAPI.request("/api/admin/llm-pricing", { method: "POST", body });
+        ["lp-in", "lp-out", "lp-call", "lp-note"].forEach(id => { $(id).value = ""; });
+        loadLlmUsage();
+      } catch (e) { alert(e.message); }
     });
 
     bootstrap();

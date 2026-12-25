@@ -37,8 +37,11 @@ async def run_analysis(document_id: int, request: Request,
     reservation = org_quota.reserve(ctx, f"[analyse de contrat] document {document_id}",
                                     weight, "L'analyse de ce contrat")
     try:
-        analysis = await run_in_threadpool(service.run, ctx.organization_id, document_id,
-                                           actor=ctx.user["email"])
+        from app.services import llm_usage
+
+        with llm_usage.attribute(ctx.user["id"], ctx.organization_id):
+            analysis = await run_in_threadpool(service.run, ctx.organization_id, document_id,
+                                               actor=ctx.user["email"])
     except (ContractAnalysisError, org_documents.OrgDocumentError) as exc:
         release_question(reservation)
         raise _err(exc) from exc
