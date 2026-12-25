@@ -82,7 +82,8 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <main class="wrap" id="contenu">
     <div class="head">
       <div>
         <a class="brand page-brand" href="/app.html" aria-label="Xeer AI, retour aux consultations"><img class="brand-logo logo-on-light" src="/assets/brand/logo-couleur-fond-blanc.svg" alt="Xeer AI" width="116" height="26" /><img class="brand-logo logo-on-dark" src="/assets/brand/logo-couleur-fond-sombre.svg" alt="" width="116" height="26" /></a>
@@ -101,7 +102,7 @@
         mon organisation »). Ils ne servent jamais à entraîner un modèle.</p>
       <div class="row" id="upload-row" hidden>
         <input class="input" id="doc-title" placeholder="Titre du document" maxlength="500" />
-        <input class="input" id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,.html" />
+        <input class="input" id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,.html" aria-label="Fichier à importer" />
         <button class="btn btn-primary btn-sm" id="btn-upload" type="button">Importer</button>
       </div>
       <div class="scroll"><table><thead><tr><th>Titre</th><th class="hide-sm">Fichier</th><th class="hide-sm">Extraits</th><th>Importé</th><th></th></tr></thead>
@@ -113,7 +114,7 @@
         <button class="btn btn-sm" id="btn-back-docs" type="button">Retour aux documents</button>
         <button class="btn btn-primary btn-sm" id="btn-run-analysis" type="button" hidden>Lancer une nouvelle analyse</button>
         <button class="btn btn-sm" id="btn-export-analysis" type="button" hidden>Exporter (PDF)</button>
-        <select class="input" id="analysis-history" style="flex:0 1 260px" hidden></select>
+        <select class="input" id="analysis-history" style="flex:0 1 260px" aria-label="Analyses précédentes" hidden></select>
       </div>
       <p class="muted" id="analysis-info"></p>
       <div id="analysis-body"></div>
@@ -172,8 +173,8 @@
 
     <section class="panel" id="panel-invitations" hidden>
       <div class="row">
-        <input class="input" id="inv-email" type="email" placeholder="Email du compte à inviter" />
-        <select class="input" id="inv-role" style="flex:0 1 160px"></select>
+        <input class="input" id="inv-email" type="email" placeholder="Email du compte à inviter" aria-label="Email du compte à inviter" />
+        <select class="input" id="inv-role" style="flex:0 1 160px" aria-label="Rôle de l'invité"></select>
         <button class="btn btn-primary btn-sm" id="btn-invite" type="button">Créer l'invitation</button>
       </div>
       <div id="inv-link" hidden>
@@ -195,7 +196,7 @@
       <div class="scroll"><table><thead><tr><th>Date</th><th>Action</th><th class="hide-sm">Auteur</th><th>Cible</th></tr></thead>
         <tbody id="audit"></tbody></table></div>
     </section>
-  </div>
+  </main>
 
   <script src="/assets/api.js"></script>
   <script src="/assets/render.js"></script>
@@ -477,7 +478,7 @@
     const manage = can("org.members.manage");
     $("members").innerHTML = rows.map((m) => `<tr>
       <td>${esc(m.full_name || m.email)}<div class="muted">${esc(m.email)}</div></td>
-      <td>${manage ? `<select class="input" data-role="${m.user_id}">${Object.entries(ROLES).map(([k, v]) =>
+      <td>${manage ? `<select class="input" data-role="${m.user_id}" aria-label="Rôle de ${esc(m.full_name || m.email)}">${Object.entries(ROLES).map(([k, v]) =>
         `<option value="${k}"${k === m.role ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>` : esc(ROLES[m.role] || m.role)}</td>
       <td class="hide-sm">${esc(fmt(m.created_at))}</td>
       <td>${manage ? `<button class="btn btn-sm btn-ghost" data-rm="${m.user_id}">Retirer</button>` : ""}</td></tr>`).join("");

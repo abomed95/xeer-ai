@@ -633,3 +633,12 @@ select:focus-visible, textarea:focus-visible, summary:focus-visible {
 @media (prefers-contrast: more) {
   :root { --muted: #d3deec; --line: rgba(244, 210, 122, 0.6); --line2: rgba(255, 255, 255, 0.45); }
 }
+
+/* Phase 17 (accessibilité) : titre de l'écran de connexion, devenu h1 (un h1 par page). */
+.gate-title { margin-top: 0; font-size: 1.5rem; line-height: 1.18; letter-spacing: -0.018em; }
+
+/* Phase 17 (accessibilité) : lien d'évitement, visible seulement au clavier. */
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 1000; padding: 8px 14px; border-radius: 8px;
+  background: #101B2D; color: #fff; font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 8px; outline: 3px solid #C5A46D; outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

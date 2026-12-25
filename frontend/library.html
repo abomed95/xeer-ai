@@ -11,7 +11,9 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Phase 17 : police chargée sans bloquer le premier affichage (repli : police système). -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="/assets/xeer.css" />
   <style>
     body { padding-bottom: 60px; }
@@ -63,9 +65,10 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <div class="container">
     <nav class="nav">
-      <a class="brand" href="/" aria-label="Xeer AI, accueil"><img class="brand-logo" src="/assets/brand/logo-couleur-fond-sombre.svg" alt="Xeer AI" width="125" height="28" /> <span class="chip gold" style="margin-left:6px;">Bibliothèque juridique</span></a>
+      <a class="brand" href="/"><img class="brand-logo" src="/assets/brand/logo-couleur-fond-sombre.svg" alt="Xeer AI" width="125" height="28" /> <span class="chip gold" style="margin-left:6px;">Bibliothèque juridique</span></a>
       <div class="nav-links">
         <a class="link" href="/app.html">← Application</a>
         <a class="link" href="/admin.html" id="link-admin" style="display:none;">Administration</a>
@@ -73,11 +76,12 @@
       </div>
     </nav>
 
+    <main id="contenu">
     <div class="card gate" id="gate" style="display:none;">
-      <h2 style="margin-top:0;">Bibliothèque juridique</h2>
+      <h1 class="gate-title">Bibliothèque juridique</h1>
       <p class="muted" style="font-size:0.9rem;">Réservé aux rôles super_admin et legal_editor.</p>
-      <div class="field"><label>Email</label><input class="input" id="g-email" type="email" /></div>
-      <div class="field"><label>Mot de passe</label><input class="input" id="g-password" type="password" /></div>
+      <div class="field"><label for="g-email">Email</label><input class="input" id="g-email" type="email" /></div>
+      <div class="field"><label for="g-password">Mot de passe</label><input class="input" id="g-password" type="password" /></div>
       <div class="alert" id="g-alert"></div>
       <button class="btn btn-primary btn-block" id="g-login">Se connecter</button>
     </div>
@@ -109,26 +113,26 @@
           inconnues : laisser vide, ne jamais deviner. Les Actes uniformes OHADA sont refusés
           (Djibouti n'est pas membre de l'OHADA).</p>
         <div class="form-grid">
-          <div class="field"><label>Fichier *</label><input class="input" type="file" id="u-file" accept=".pdf,.docx,.txt,.html,.htm" /></div>
-          <div class="field"><label>Identifiant du document * (ex. code-du-travail)</label><input class="input" id="u-document_id" /></div>
-          <div class="field"><label>Titre *</label><input class="input" id="u-title" /></div>
-          <div class="field"><label>Type *</label>
+          <div class="field"><label for="u-file">Fichier *</label><input class="input" type="file" id="u-file" accept=".pdf,.docx,.txt,.html,.htm" /></div>
+          <div class="field"><label for="u-document_id">Identifiant du document * (ex. code-du-travail)</label><input class="input" id="u-document_id" /></div>
+          <div class="field"><label for="u-title">Titre *</label><input class="input" id="u-title" /></div>
+          <div class="field"><label for="u-document_type">Type *</label>
             <select class="input" id="u-document_type">
               <option value="constitution">constitution</option><option value="code">code</option>
               <option value="loi">loi</option><option value="ordonnance">ordonnance</option>
               <option value="decret">décret</option><option value="arrete">arrêté</option>
               <option value="traite">traité (statut documenté requis)</option>
             </select></div>
-          <div class="field"><label>Domaine</label><select class="input" id="u-domain" title="Liste fermée, utilisée par les espaces. Sans domaine : texte toujours inclus."><option value="">— sans domaine —</option></select></div>
-          <div class="field"><label>Catégorie</label><input class="input" id="u-category" /></div>
-          <div class="field"><label>Référence officielle (JO…)</label><input class="input" id="u-official_reference" /></div>
-          <div class="field"><label>Autorité émettrice</label><input class="input" id="u-issuing_authority" /></div>
-          <div class="field"><label>Date de publication</label><input class="input" type="date" id="u-publication_date" /></div>
-          <div class="field"><label>En vigueur depuis</label><input class="input" type="date" id="u-effective_from" /></div>
-          <div class="field"><label>En vigueur jusqu'au</label><input class="input" type="date" id="u-effective_to" /></div>
-          <div class="field"><label>URL de la source</label><input class="input" id="u-source_url" /></div>
-          <div class="field"><label>Libellé de version</label><input class="input" id="u-version_label" /></div>
-          <div class="field"><label>Langue du texte</label>
+          <div class="field"><label for="u-domain">Domaine</label><select class="input" id="u-domain" title="Liste fermée, utilisée par les espaces. Sans domaine : texte toujours inclus."><option value="">— sans domaine —</option></select></div>
+          <div class="field"><label for="u-category">Catégorie</label><input class="input" id="u-category" /></div>
+          <div class="field"><label for="u-official_reference">Référence officielle (JO…)</label><input class="input" id="u-official_reference" /></div>
+          <div class="field"><label for="u-issuing_authority">Autorité émettrice</label><input class="input" id="u-issuing_authority" /></div>
+          <div class="field"><label for="u-publication_date">Date de publication</label><input class="input" type="date" id="u-publication_date" /></div>
+          <div class="field"><label for="u-effective_from">En vigueur depuis</label><input class="input" type="date" id="u-effective_from" /></div>
+          <div class="field"><label for="u-effective_to">En vigueur jusqu'au</label><input class="input" type="date" id="u-effective_to" /></div>
+          <div class="field"><label for="u-source_url">URL de la source</label><input class="input" id="u-source_url" /></div>
+          <div class="field"><label for="u-version_label">Libellé de version</label><input class="input" id="u-version_label" /></div>
+          <div class="field"><label for="u-language">Langue du texte</label>
             <select class="input" id="u-language"><option value="fr">fr</option><option value="ar">ar</option><option value="en">en</option></select></div>
           <div class="field"><label><input type="checkbox" id="u-allow_ocr" checked /> OCR des pages scannées</label></div>
         </div>
@@ -145,13 +149,13 @@
       </div>
 
       <h2 class="section-title">📚 Documents
-        <select class="input mini" id="f-status">
+        <select class="input mini" id="f-status" aria-label="Filtrer par statut">
           <option value="">Tous statuts</option>
           <option value="pending_review">En attente</option><option value="validated">Validés</option>
           <option value="published">Publiés</option><option value="rejected">Rejetés</option>
           <option value="archived">Archivés</option>
         </select>
-        <select class="input mini" id="f-domain"><option value="">Tous domaines</option></select>
+        <select class="input mini" id="f-domain" aria-label="Filtrer par domaine"><option value="">Tous domaines</option></select>
       </h2>
       <div class="card table-wrap" style="padding:8px 18px;">
         <table class="data" id="docs-table">
@@ -164,8 +168,8 @@
         <h2 class="section-title">👤 Rôle legal_editor (super_admin)</h2>
         <div class="card" style="padding:14px 18px;">
           <div class="row" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input class="input mini" id="r-email" placeholder="email du compte" style="width:260px;" />
-            <select class="input mini" id="r-role"><option value="legal_editor">legal_editor</option><option value="user">user (retirer)</option></select>
+            <input class="input mini" id="r-email" placeholder="email du compte" style="width:260px;" aria-label="Email du compte" />
+            <select class="input mini" id="r-role" aria-label="Rôle à attribuer"><option value="legal_editor">legal_editor</option><option value="user">user (retirer)</option></select>
             <button class="btn btn-ghost btn-sm" id="r-save">Appliquer</button>
           </div>
           <div class="alert" id="r-alert" style="margin-top:8px;"></div>
@@ -185,7 +189,7 @@
         <div class="card viewer">
           <div class="bar">
             <button class="btn btn-ghost btn-sm" id="pg-prev">◀</button>
-            <span>Page <input class="input mini" id="pg-num" type="number" min="1" style="width:70px;" /> / <span id="pg-count">?</span></span>
+            <span>Page <input class="input mini" id="pg-num" type="number" min="1" style="width:70px;" aria-label="Numéro de page" /> / <span id="pg-count">?</span></span>
             <button class="btn btn-ghost btn-sm" id="pg-next">▶</button>
             <button class="btn btn-ghost btn-sm" id="dl-original">Télécharger l'original</button>
           </div>
@@ -215,6 +219,7 @@
         </div>
       </div>
     </div>
+    </main>
   </div>
 
   <script src="/assets/api.js"></script>
@@ -304,9 +309,9 @@
       const docOptions = cov.documents.map((d) => `<option value="${esc(d.document_pk)}">${esc(d.title)}${d.published ? "" : " (non publié)"}</option>`).join("");
       const rows = c.targets.map((t) => `<tr>
           <td><b>${esc(t.title)}</b>${t.official_reference ? `<div class="muted-sm">${esc(t.official_reference)}</div>` : ""}${t.notes ? `<div class="muted-sm">${esc(t.notes)}</div>` : ""}</td>
-          <td><select class="input mini" data-target-status="${esc(t.id)}">${campaignData.target_statuses.map((s) => `<option value="${s}" ${s === t.status ? "selected" : ""}>${TARGET_FR[s]}</option>`).join("")}</select></td>
+          <td><select class="input mini" data-target-status="${esc(t.id)}" aria-label="Statut de ${esc(t.title)}">${campaignData.target_statuses.map((s) => `<option value="${s}" ${s === t.status ? "selected" : ""}>${TARGET_FR[s]}</option>`).join("")}</select></td>
           <td>${t.document_slug ? `${esc(t.document_title)}${t.published ? ' <span class="chip">publié</span>' : ""}` :
-            `<select class="input mini" data-target-doc="${esc(t.id)}"><option value="">lier…</option>${docOptions}</select>`}</td>
+            `<select class="input mini" data-target-doc="${esc(t.id)}" aria-label="Lier ${esc(t.title)} à un document déposé"><option value="">lier…</option>${docOptions}</select>`}</td>
           <td><button class="btn btn-ghost btn-sm" data-target-del="${esc(t.id)}" title="Retirer du plan">✕</button></td></tr>`).join("");
       return `<div class="card campaign" data-campaign="${esc(c.code)}">
         <h3>${esc(c.label)} <span class="state ${esc(r.state)}">${esc(STATE_FR[r.state] || r.state)}</span></h3>
@@ -473,7 +478,7 @@
       const opts = [`<option value="">— sans domaine —</option>`]
         .concat(legacy ? [`<option selected value="${esc(value)}">${esc(value)} (ancienne valeur, hors liste)</option>`] : [])
         .concat(VOCAB.map((d) => `<option ${d === value ? "selected" : ""}>${esc(d)}</option>`));
-      return `<div class="field"><label>Domaine</label><select class="input" data-meta="domain">${opts.join("")}</select></div>`;
+      return `<div class="field"><label>Domaine</label><select aria-label="Domaine" class="input" data-meta="domain">${opts.join("")}</select></div>`;
     }
 
     /* ---------- Validation ---------- */
@@ -488,7 +493,7 @@
       $("home").style.display = "none"; $("review").style.display = "";
       $("rv-title").textContent = `${current.title} — version #${current.version_id}`;
       $("rv-status").innerHTML = `Statut : <b>${esc(STATUS_FR[current.validation_status] || current.validation_status)}</b> · statut juridique du document : ${esc(current.legal_status)} · format ${esc(current.file_format || "pdf")} · déposé par ${esc(current.created_by)} le ${esc(new Date(current.created_at).toLocaleString("fr-FR"))}` + (current.validated_by ? ` · validé par ${esc(current.validated_by)}` : "");
-      $("meta-form").innerHTML = META_FIELDS.map(([k, label, type]) => k === "domain" ? domainField(current[k]) : `<div class="field"><label>${esc(label)}</label><input class="input" data-meta="${k}" type="${type || "text"}" value="${esc(current[k] ?? "")}" /></div>`).join("");
+      $("meta-form").innerHTML = META_FIELDS.map(([k, label, type]) => k === "domain" ? domainField(current[k]) : `<div class="field"><label>${esc(label)}</label><input aria-label="${esc(label)}" class="input" data-meta="${k}" type="${type || "text"}" value="${esc(current[k] ?? "")}" /></div>`).join("");
       $("rv-report").textContent = JSON.stringify(current.ingestion_report, null, 2);
       $("rv-units").textContent = `(${current.articles.length} unités)`;
       renderUnits(); renderHistory();
@@ -547,10 +552,10 @@
           </div>
           <details><summary>Marquer modifié / abrogé par un autre acte</summary>
             <div class="row">
-              <input class="input mini" data-am="amending_document_id" placeholder="identifiant de l'acte modificatif (déjà déposé)" />
-              <input class="input mini" data-am="amending_article_number" placeholder="article de l'acte" />
-              <select class="input mini" data-am="effect"><option value="amended">modifié</option><option value="repealed">abrogé</option></select>
-              <input class="input mini" data-am="effective_date" type="date" />
+              <input class="input mini" data-am="amending_document_id" aria-label="Identifiant de l'acte modificatif" placeholder="identifiant de l'acte modificatif (déjà déposé)" />
+              <input class="input mini" data-am="amending_article_number" aria-label="Article de l'acte modificatif" placeholder="article de l'acte" />
+              <select class="input mini" data-am="effect" aria-label="Effet"><option value="amended">modifié</option><option value="repealed">abrogé</option></select>
+              <input class="input mini" data-am="effective_date" type="date" aria-label="Date d'effet" />
             </div>
             <div class="row"><input class="input mini" data-am="note" placeholder="justification / référence (obligatoire)" />
               <button class="btn btn-ghost btn-sm" data-amend="${a.id}">Enregistrer</button></div>

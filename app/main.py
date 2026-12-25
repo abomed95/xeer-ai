@@ -86,9 +86,46 @@ async def security_headers(request: Request, call_next):
     # Ignoré par les navigateurs en HTTP : sans effet en développement local.
     headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
     # Les réponses de l'API portent des données personnelles : jamais en cache.
-    if request.url.path.startswith("/api/"):
+    path = request.url.path
+    if path.startswith("/api/"):
         headers.setdefault("Cache-Control", "no-store")
+    elif path.startswith("/assets/"):
+        # Phase 17 : feuilles de style, scripts, logos. Une heure, puis revalidation
+        # (ETag) : un déploiement est visible au plus tard une heure après.
+        headers.setdefault("Cache-Control", "public, max-age=3600")
+    else:
+        # Pages HTML, sw.js, manifeste : toujours revalidées (304 si inchangées).
+        headers.setdefault("Cache-Control", "no-cache")
     return response
+
+
+class StaticGZipMiddleware:
+    """Compression gzip des fichiers statiques seulement (phase 17).
+
+    Pas de compression sur /api/ : une réponse compressée qui mêle un secret
+    (jeton) et un texte choisi par l'attaquant se prête à l'attaque BREACH. Les
+    formats déjà compressés (PNG, JPEG, PDF, DOCX) sont exclus.
+    """
+
+    EXCLUDED = ("text/event-stream", "image/png", "image/jpeg", "application/pdf",
+                "application/zip", "application/octet-stream",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+
+    def __init__(self, app) -> None:
+        from starlette.middleware.gzip import GZipMiddleware
+
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=1024, compresslevel=6,
+                                   exclude_content_types=self.EXCLUDED)
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and not scope.get("path", "").startswith("/api/"):
+            await self.gzip(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(StaticGZipMiddleware)
 
 
 app.include_router(auth.router)

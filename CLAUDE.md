@@ -111,6 +111,10 @@ Objectif : en faire une plateforme d'intelligence juridique à DEUX moteurs RAG 
   mesuré AUTOUR de `rag.answer_question` (jetons inconnus, rag.py inchangé). Attribution par
   `llm_usage.attribute(user_id, org_id)`. Routes `/api/admin/llm-usage`, `/api/admin/llm-pricing`,
   `/api/org/usage` (org_admin, sans coût). Migration 0012. Détails : `docs/LLM_USAGE.md`.
+- Accessibilité et performance (phase 17) : un `<main id="contenu">` et un lien d'évitement par page, champs
+  nommés, `tests/test_accessibility.py` (statique) et `scripts/audit_a11y.js` (axe-core, à la main, jamais en
+  production). Compression gzip des statiques SEULEMENT (`StaticGZipMiddleware`, jamais `/api/` : BREACH),
+  cache `/assets/` 1 h, HTML/sw.js `no-cache`. Détails : `docs/ACCESSIBILITY.md`.
 - Les routes utilisées par la PWA et l'APK Android (TWA) sont sous `/api/...`
   (notamment `POST /api/chat/ask`) : elles ne doivent jamais casser.
 
