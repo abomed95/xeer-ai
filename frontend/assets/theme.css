@@ -181,7 +181,7 @@ table.data th, table.data td { padding: 8px; border-bottom: 1px solid var(--line
 .chat-inner { width: min(880px, 100%); margin: 0 auto; padding: 18px 14px 24px; display: flex; flex-direction: column; gap: 16px; }
 
 /* ---- Nouvelle consultation : trois cartes ---- */
-.welcome h1 { font-size: 1.35rem; margin: 6px 0 4px; }
+.welcome h1, .welcome h2 { font-size: 1.35rem; margin: 6px 0 4px; }
 .welcome p { margin: 0 0 16px; color: var(--muted); }
 .engine-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .engine-card {
@@ -346,3 +346,8 @@ table.data th, table.data td { padding: 8px; border-bottom: 1px solid var(--line
 .watch-badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px;
   background: var(--gold); color: var(--navy); font-size: 0.7rem; font-weight: 700; line-height: 18px; text-align: center; }
 .watch-badge[hidden] { display: none; }
+
+/* Phase 17 (accessibilité) : lien d'évitement, visible seulement au clavier. */
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 1000; padding: 8px 14px; border-radius: 8px;
+  background: #101B2D; color: #fff; font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 8px; outline: 3px solid #C5A46D; outline-offset: 2px; }

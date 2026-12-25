@@ -28,7 +28,9 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Phase 17 : police chargée sans bloquer le premier affichage (repli : police système). -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="/assets/xeer.css" />
   <!-- Active les animations d'apparition avant le premier rendu (évite un
        clignotement). Sans JavaScript, la classe est absente et tout le contenu
@@ -108,7 +110,7 @@
     .lp-q { align-self: flex-end; max-width: 80%; padding: 11px 15px; border-radius: 14px 14px 4px 14px; font-size: 0.88rem;
       background: linear-gradient(135deg, #1b3157, #16294a); border: 1px solid var(--line2); }
     .lp-a { padding: 16px 18px; border-radius: 14px 14px 14px 4px; border: 1px solid var(--line); background: rgba(212,175,55,0.05); }
-    .lp-a h4 { margin: 12px 0 7px; font-size: 0.8rem; color: var(--gold2); }
+    .lp-a .lp-h { display: block; margin: 12px 0 7px; font-size: 0.8rem; font-weight: 700; color: var(--gold2); }
     .lp-a h4:first-of-type { margin-top: 4px; }
     .lp-pill { display: inline-block; font-size: 0.7rem; font-weight: 800; padding: 3px 9px; border-radius: 999px;
       border: 1px solid var(--line); color: var(--gold2); margin-bottom: 4px; }
@@ -268,6 +270,7 @@
   </style>
 </head>
 <body class="lp">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <div class="nav-sticky" id="nav-sticky">
     <div class="container">
       <nav class="nav">
@@ -293,6 +296,7 @@
        disponible (Xeer Ciise) est décrite : les blocs data-feature restent
        masqués tant que le serveur n'a pas confirmé leur disponibilité.
        Aucun chiffre en dur : les volumes viennent de /api/public/overview. -->
+  <main id="contenu">
   <header class="lp-hero" id="top">
     <div class="lp-aurora" aria-hidden="true"></div>
     <div class="lp-gridbg" aria-hidden="true"></div>
@@ -336,9 +340,9 @@
               <div class="lp-q">Quel est le rôle des odayaal ?</div>
               <div class="lp-a">
                 <span class="lp-pill">Xeer Ciise · droit coutumier</span>
-                <h4>1. Synthèse</h4><div class="sk w90"></div><div class="sk w70"></div>
-                <h4>2. Analyse</h4><div class="sk w95"></div><div class="sk w80"></div><div class="sk w60"></div>
-                <h4>3. Fondement documentaire</h4>
+                <b class="lp-h">1. Synthèse</b><div class="sk w90"></div><div class="sk w70"></div>
+                <b class="lp-h">2. Analyse</b><div class="sk w95"></div><div class="sk w80"></div><div class="sk w60"></div>
+                <b class="lp-h">3. Fondement documentaire</b>
                 <span class="lp-cite">📖 Ouvrir la page source ↗</span>
               </div>
             </div>
@@ -737,6 +741,10 @@
       </div>
     </div>
 
+  </div>
+  </main>
+
+  <div class="container">
     <footer class="site-footer">
       <div class="footer-grid">
         <div class="footer-about">
@@ -808,10 +816,10 @@
     </footer>
   </div>
 
-  <div class="lp-sticky" id="lp-sticky">
+  <nav class="lp-sticky" id="lp-sticky" aria-label="Accès rapide">
     <a class="btn btn-secondary" href="/app.html">Se connecter</a>
     <a class="btn btn-primary" href="/app.html?signup=1">Essai gratuit</a>
-  </div>
+  </nav>
 
   <script src="/assets/api.js"></script>
   <script>

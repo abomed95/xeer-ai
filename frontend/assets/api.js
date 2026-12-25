@@ -51,3 +51,29 @@ const XeerAPI = (() => {
 
   return { request, getToken, getUser, setSession, setUser, clearSession, refreshUser };
 })();
+
+/* Phase 17 (accessibilité) : un tableau qui défile horizontalement doit être
+   atteignable au clavier (WCAG 2.1.1). Chaque conteneur .table-wrap devient une
+   région focalisable, nommée d'après le titre de section qui la précède. */
+document.addEventListener("DOMContentLoaded", () => {
+  const used = new Set();
+  document.querySelectorAll(".table-wrap").forEach((wrap) => {
+    if (wrap.hasAttribute("tabindex")) return;
+    let label = "";
+    for (let el = wrap; el && !label; el = el.parentElement) {
+      let prev = el.previousElementSibling;
+      while (prev && !/^H[1-4]$/.test(prev.tagName)) prev = prev.previousElementSibling;
+      if (prev) label = prev.textContent.trim();
+    }
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    let name = label ? `Tableau : ${label}` : "Tableau";
+    if (used.has(name)) {
+      // Plusieurs tableaux sous un même titre : on précise par la première colonne.
+      const th = wrap.querySelector("th");
+      name += th ? ` (${th.textContent.trim()})` : ` (${used.size + 1})`;
+    }
+    used.add(name);
+    wrap.setAttribute("aria-label", name);
+  });
+});

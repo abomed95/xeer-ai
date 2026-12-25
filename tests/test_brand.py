@@ -87,7 +87,8 @@ def test_pages_principales_ont_le_logo(name):
 
 def test_service_worker_met_le_logo_en_cache():
     sw = (FRONT / "sw.js").read_text(encoding="utf-8")
-    assert 'CACHE_NAME = "xeer-ai-v9"' in sw
+    # v9 = nouveau logo (phase 14) ; toute version ultérieure l'inclut.
+    assert int(re.search(r'CACHE_NAME = "xeer-ai-v(\d+)"', sw).group(1)) >= 9
     shell = re.search(r"const SHELL = \[(.*?)\];", sw, re.S).group(1)
     for url in re.findall(r'"(/assets/[^"]+)"', shell):
         assert _asset(url).is_file(), url

@@ -10,7 +10,9 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Phase 17 : police chargée sans bloquer le premier affichage (repli : police système). -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="/assets/xeer.css" />
   <style>
     body { padding-bottom: 60px; }
@@ -23,7 +25,7 @@
     .tile .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
 
     .chart-card { padding: 20px 20px 10px; }
-    .chart-card h3 { margin: 0 0 2px; font-size: 0.98rem; }
+    .chart-card h2 { margin: 0 0 2px; font-size: 0.98rem; }
     .chart-card .sub { font-size: 0.8rem; color: var(--muted); margin: 0 0 10px; }
     .chart-wrap { position: relative; }
     svg.chart { width: 100%; height: 200px; display: block; }
@@ -40,9 +42,10 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <div class="container">
     <nav class="nav">
-      <a class="brand" href="/" aria-label="Xeer AI, accueil"><img class="brand-logo" src="/assets/brand/logo-couleur-fond-sombre.svg" alt="Xeer AI" width="125" height="28" /> <span class="chip gold" style="margin-left:6px;">Admin</span></a>
+      <a class="brand" href="/"><img class="brand-logo" src="/assets/brand/logo-couleur-fond-sombre.svg" alt="Xeer AI" width="125" height="28" /> <span class="chip gold" style="margin-left:6px;">Admin</span></a>
       <div class="nav-links">
         <a class="link" href="/app.html">← Application</a>
         <a class="link" href="/library.html">Bibliothèque juridique</a>
@@ -50,12 +53,13 @@
       </div>
     </nav>
 
+    <main id="contenu">
     <!-- Porte d'accès admin -->
     <div class="card gate" id="gate" style="display:none;">
-      <h2 style="margin-top:0;">Espace administrateur</h2>
+      <h1 class="gate-title">Espace administrateur</h1>
       <p class="muted" style="font-size:0.9rem;">Connectez-vous avec un compte administrateur.</p>
-      <div class="field"><label>Email</label><input class="input" id="g-email" type="email" /></div>
-      <div class="field"><label>Mot de passe</label><input class="input" id="g-password" type="password" /></div>
+      <div class="field"><label for="g-email">Email</label><input class="input" id="g-email" type="email" /></div>
+      <div class="field"><label for="g-password">Mot de passe</label><input class="input" id="g-password" type="password" /></div>
       <div class="alert" id="g-alert"></div>
       <button class="btn btn-primary btn-block" id="g-login">Se connecter</button>
     </div>
@@ -72,12 +76,12 @@
       <!-- Graphiques -->
       <div class="grid grid-2" style="margin-top:18px;">
         <div class="card chart-card">
-          <h3>Questions posées</h3>
+          <h2>Questions posées</h2>
           <p class="sub">30 derniers jours</p>
           <div class="chart-wrap" id="chart-questions"></div>
         </div>
         <div class="card chart-card">
-          <h3>Revenus encaissés (USD)</h3>
+          <h2>Revenus encaissés (USD)</h2>
           <p class="sub">30 derniers jours · Waafi, CAC Bank, Visa, MasterCard</p>
           <div class="chart-wrap" id="chart-revenue"></div>
         </div>
@@ -122,7 +126,7 @@
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <input class="input mini" id="org-new-name" placeholder="Nom de l'organisation" style="width:220px;" />
           <input class="input mini" id="org-new-admin" type="email" placeholder="Email de l'org_admin (avec ou sans compte)" style="width:260px;" />
-          <select class="input mini" id="org-new-plan"></select>
+          <select class="input mini" id="org-new-plan" aria-label="Offre de la nouvelle organisation"></select>
           <input class="input mini" id="org-new-quota" type="number" min="1" placeholder="Quota mensuel partagé (vide = aucun)" style="width:240px;" />
           <button class="btn btn-primary btn-sm" id="org-create" type="button">Créer</button>
         </div>
@@ -136,7 +140,7 @@
 
       <!-- Suivi des appels LLM (phase 16) : coûts ESTIMÉS à partir des tarifs saisis ici -->
       <h2 class="section-title">Appels aux modèles de langage
-        <select class="input mini" id="llm-days" style="width:140px;">
+        <select class="input mini" id="llm-days" style="width:140px;" aria-label="Période">
           <option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option><option value="366">12 mois</option>
         </select></h2>
       <div class="card" style="padding:12px 18px;">
@@ -158,11 +162,11 @@
           <datalist id="lp-providers"><option value="current"><option value="vllm"></datalist>
           <input class="input mini" id="lp-model" placeholder="Modèle (tel que journalisé)" list="lp-models" style="width:200px;" />
           <datalist id="lp-models"></datalist>
-          <select class="input mini" id="lp-currency"></select>
+          <select class="input mini" id="lp-currency" aria-label="Devise"></select>
           <input class="input mini" id="lp-in" type="number" min="0" step="any" placeholder="Prix / M jetons entrée" style="width:170px;" />
           <input class="input mini" id="lp-out" type="number" min="0" step="any" placeholder="Prix / M jetons sortie" style="width:170px;" />
           <input class="input mini" id="lp-call" type="number" min="0" step="any" placeholder="Prix par appel" style="width:130px;" />
-          <input class="input mini" id="lp-from" type="date" title="Date d'effet" />
+          <input class="input mini" id="lp-from" type="date" title="Date d'effet" aria-label="Date d'effet du tarif" />
           <input class="input mini" id="lp-note" placeholder="Source (facture, contrat…)" style="width:200px;" />
           <button class="btn btn-primary btn-sm" id="lp-add" type="button">Ajouter</button>
         </div>
@@ -171,6 +175,7 @@
           <tbody></tbody></table></div>
       </div>
     </div>
+    </main>
   </div>
 
   <script src="/assets/api.js"></script>
@@ -372,7 +377,7 @@
           <td>${u.questions_used}${u.quota != null ? " / " + u.quota : " (illimité)"}</td>
           <td>${fmtDate(u.plan_expires_at)}</td>
           <td>
-            <select class="input mini" data-uid="${u.id}">
+            <select class="input mini" data-uid="${u.id}" aria-label="Changer l'offre de ${esc(u.email)}">
               <option value="">— choisir —</option>
               <option value="free">Gratuit</option>
               <option value="premium">Premium (30 j)</option>
@@ -426,7 +431,7 @@
             <td>${esc(l.organization)}</td>
             <td style="white-space:normal; max-width:280px;">${esc(l.message) || "—"}</td>
             <td>
-              <select class="input mini" data-lid="${l.id}">
+              <select class="input mini" data-lid="${l.id}" aria-label="Statut de la demande de ${esc(l.organization)}">
                 <option value="new" ${l.status === "new" ? "selected" : ""}>🆕 nouveau</option>
                 <option value="contacted" ${l.status === "contacted" ? "selected" : ""}>📞 contacté</option>
                 <option value="closed" ${l.status === "closed" ? "selected" : ""}>✅ clôturé</option>
@@ -454,17 +459,17 @@
       $("orgs-table").querySelector("tbody").innerHTML = orgs.length ? orgs.map(o => `
         <tr>
           <td>${esc(o.name)}<div class="muted">${esc(o.slug)}</div></td>
-          <td><select class="input mini" data-oplan="${o.id}">${Object.entries(orgPlans).map(([k, p]) =>
+          <td><select class="input mini" data-oplan="${o.id}" aria-label="Offre de ${esc(o.name)}">${Object.entries(orgPlans).map(([k, p]) =>
             `<option value="${esc(k)}" ${k === o.plan_code ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></td>
-          <td><select class="input mini" data-ows="${o.id}">${workspaceList.map(w =>
+          <td><select class="input mini" data-ows="${o.id}" aria-label="Espace de ${esc(o.name)}">${workspaceList.map(w =>
             `<option value="${esc(w.code)}" ${w.code === (o.workspace || "general") ? "selected" : ""}>${esc(w.label)}</option>`).join("")}</select></td>
-          <td><input class="input mini" type="number" min="1" style="width:110px" data-oquota="${o.id}" value="${o.monthly_quota ?? ""}" placeholder="aucun" /></td>
+          <td><input class="input mini" type="number" min="1" style="width:110px" data-oquota="${o.id}" aria-label="Quota partagé de ${esc(o.name)}" value="${o.monthly_quota ?? ""}" placeholder="aucun" /></td>
           <td>${esc(o.member_count)}<div class="muted">${o.admins && o.admins.length ? "Admin : " + esc(o.admins.join(", ")) : "<b>Aucun administrateur</b>"}${o.pending_admin_invitations && o.pending_admin_invitations.length ? "<br>Invité : " + esc(o.pending_admin_invitations.join(", ")) : ""}</div></td>
-          <td><select class="input mini" data-ostatus="${o.id}">
+          <td><select class="input mini" data-ostatus="${o.id}" aria-label="Statut de ${esc(o.name)}">
             <option value="active" ${o.status === "active" ? "selected" : ""}>active</option>
             <option value="suspended" ${o.status === "suspended" ? "selected" : ""}>suspendue</option></select></td>
-          <td style="white-space:nowrap"><input class="input mini" type="email" placeholder="email" style="width:170px" data-omail="${o.id}" />
-            <select class="input mini" data-orole="${o.id}">${Object.entries(ORG_ROLES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
+          <td style="white-space:nowrap"><input class="input mini" type="email" placeholder="email" style="width:170px" data-omail="${o.id}" aria-label="Email du membre à ajouter à ${esc(o.name)}" />
+            <select class="input mini" data-orole="${o.id}" aria-label="Rôle du membre à ajouter">${Object.entries(ORG_ROLES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
             <button class="btn btn-sm" data-oadd="${o.id}" type="button">Ajouter</button></td>
         </tr>`).join("") : '<tr><td colspan="7" class="muted">Aucune organisation.</td></tr>';
       const tb = $("orgs-table");

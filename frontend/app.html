@@ -11,7 +11,9 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Phase 17 : police chargée sans bloquer le premier affichage (repli : police système). -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
   <script>
     /* Thème appliqué avant le premier rendu (pas de flash). */
     (function () {
@@ -26,6 +28,7 @@
   <link rel="stylesheet" href="/assets/theme.css" />
 </head>
 <body>
+  <a class="skip-link" href="#chat-scroll">Aller au contenu</a>
 <div class="layout">
   <!-- ===== Historique ===== -->
   <aside class="sidebar hidden" id="sidebar" aria-label="Historique des consultations">
@@ -84,12 +87,13 @@
     </div>
 
     <main class="chat-scroll" id="chat-scroll">
+      <h1 class="sr-only">Consultation juridique Xeer AI</h1>
       <div class="chat-inner" id="chat">
         <div class="alert" id="expiry-banner"></div>
       </div>
     </main>
 
-    <div class="composer">
+    <section class="composer" aria-label="Poser une question">
       <div class="composer-inner">
         <div class="alert" id="chat-alert" role="alert"></div>
         <!-- Choix du moteur AVANT la question : pastille foncée = moteur interrogé. -->
@@ -111,7 +115,7 @@
         </div>
         <div class="quota-note" id="quota-note"></div>
       </div>
-    </div>
+    </section>
   </div>
 </div>
 
@@ -541,7 +545,7 @@
     const wrap = document.createElement("section");
     wrap.className = "welcome";
     wrap.id = "welcome";
-    wrap.innerHTML = `<h1>Nouvelle consultation</h1>
+    wrap.innerHTML = `<h2>Nouvelle consultation</h2>
       <p>Choisissez le référentiel à interroger. Le moteur reste fixé pour toute la consultation.</p>
       <div class="engine-cards" role="group" aria-label="Moteurs disponibles"></div>`;
     const cards = wrap.querySelector(".engine-cards");

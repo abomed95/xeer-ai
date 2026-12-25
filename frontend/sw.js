@@ -1,6 +1,6 @@
 /* Xeer AI — service worker (PWA).
    Shell en cache pour le hors-ligne ; l'API reste toujours réseau. */
-const CACHE_NAME = "xeer-ai-v9";  // v9 : nouveau logo (phase 14)
+const CACHE_NAME = "xeer-ai-v10";  // v10 : accessibilité (phase 17) ; v9 : nouveau logo
 const SHELL = [
   "/",
   "/index.html",
