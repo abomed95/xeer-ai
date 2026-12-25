@@ -31,6 +31,7 @@ d'abord sur le staging, avec une vérification automatique à chaque étape.
 | #31 | `feat/phase16-llm-usage` | Suivi des appels LLM, tarifs saisis | 0012 |
 | #32 | `feat/phase17-accessibility` | Accessibilité (axe WCAG 2.1 AA), compression, cache | — |
 | #33 | `feat/phase18-email-notifications` | Notifications par email (invitations, veille) | 0013 |
+| #34 | `feat/phase19-closing` | Bilan, décisions en attente (`docs/BILAN.md`) | — |
 
 **Méthode de fusion : « Create a merge commit », jamais « Squash ».** Une fusion écrasée (squash)
 réécrit l'historique de la branche fusionnée : chaque PR suivante, qui contient ces commits,
