@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from app import config
 from app.database import get_db, utcnow
@@ -191,3 +192,52 @@ def set_lead_status(
         if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="Demande introuvable.")
     return {"ok": True}
+
+
+# --------------------------------------------------------------------------
+# Suivi des appels LLM (phase 16)
+# --------------------------------------------------------------------------
+class PricingRequest(BaseModel):
+    provider: str = Field(min_length=1, max_length=80)
+    model: str = Field(min_length=1, max_length=120)
+    currency: str = Field(min_length=3, max_length=3)
+    input_per_million: float | None = None
+    output_per_million: float | None = None
+    per_call: float | None = None
+    valid_from: str | None = Field(default=None, max_length=10)
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.get("/llm-usage")
+def llm_usage_summary(days: int = Query(30, ge=1, le=366),
+                      organization_id: int | None = Query(None),
+                      admin: dict = Depends(require_admin)):
+    """Appels LLM par moteur, jour, organisation et modèle ; coûts ESTIMÉS (tarifs saisis)."""
+    from app.services import llm_usage
+
+    data = llm_usage.summary(days, organization_id=organization_id)
+    data["models_seen"] = sorted({m["model"] for m in data["by_model"]})
+    return data
+
+
+@router.get("/llm-pricing")
+def llm_pricing(admin: dict = Depends(require_admin)):
+    from app.services import llm_usage
+
+    return {"pricing": llm_usage.list_pricing(), "currencies": list(llm_usage.CURRENCIES)}
+
+
+@router.post("/llm-pricing", status_code=201)
+def add_llm_pricing(payload: PricingRequest, admin: dict = Depends(require_admin)):
+    """Ajoute un tarif (historique : jamais modifié ni supprimé, le plus récent s'applique)."""
+    from app.services import audit, llm_usage
+
+    try:
+        row = llm_usage.add_pricing(**payload.model_dump(), actor=admin["email"])
+    except llm_usage.PricingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    audit.record("llm_pricing_change", user=admin, org_from_user=False,
+                 target_type="llm_pricing", target_id=row["id"],
+                 details={"provider": row["provider"], "model": row["model"],
+                          "currency": row["currency"], "valid_from": row["valid_from"]})
+    return row

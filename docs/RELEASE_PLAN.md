@@ -26,6 +26,9 @@ d'abord sur le staging, avec une vérification automatique à chaque étape.
 | #26 | `feat/phase11-landing` | Page d'accueil | — |
 | #27 | `feat/phase12-corpus-domains` | Campagnes de corpus | 0011 |
 | #28 | `feat/phase13-stabilization` | Ce plan, vérification post-déploiement, garde-fous | — |
+| #29 | `feat/phase14-brand-logo` | Logo, icônes PWA, exports | — |
+| #30 | `feat/phase15-security-review` | Revue de sécurité, plafonds, dépendances installables | — |
+| #31 | `feat/phase16-llm-usage` | Suivi des appels LLM, tarifs saisis | 0012 |
 
 **Méthode de fusion : « Create a merge commit », jamais « Squash ».** Une fusion écrasée (squash)
 réécrit l'historique de la branche fusionnée : chaque PR suivante, qui contient ces commits,
@@ -34,7 +37,7 @@ suivante sur `main` si la branche fusionnée est supprimée ; sinon, changer sa 
 
 **Option plus simple** : fusionner chaque PR dans sa base (#27 dans #26, puis #26 dans #25…),
 puis seulement #15 dans `main`. Une seule fusion touche `main`, mais aussi un seul gros déploiement.
-La méthode ci-dessus (de #15 vers #28) permet de s'arrêter à n'importe quel palier.
+La méthode ci-dessus (de #15 vers la dernière PR) permet de s'arrêter à n'importe quel palier.
 
 **Paliers d'arrêt possibles** : chaque PR se déploie avec ses drapeaux coupés. On peut donc
 mettre en production jusqu'à #21 (organisations) et attendre avant #22. Un seul palier impose un
@@ -108,9 +111,10 @@ Chaque activation se fait d'abord sur le staging, puis en production, suivie du 
 | 5 | Rédaction, espaces | moteur Droit actif, vLLM | `--expect document_generation=on,workspaces=on` | retirer `document_generation` des offres |
 | 6 | Veille réglementaire | `REGULATORY_WATCH_ENABLED=1` | `--expect regulatory_watch=on` | `REGULATORY_WATCH_ENABLED=0` |
 | 7 | Campagnes de corpus | rien à activer (dans la bibliothèque) | tableau de bord | — |
+| 8 | Suivi des appels LLM | `LLM_USAGE_ENABLED=1`, puis tarifs saisis dans `/admin.html` | une question, puis la section « Appels aux modèles de langage » | `LLM_USAGE_ENABLED=0` |
 
 Sur le staging, les drapeaux passent par `deploy/gcp/config.env` (`STAGING_LAW_ENGINE_ENABLED`,
-`STAGING_LAW_LIBRARY_ENABLED`, `STAGING_ORG_DOCUMENTS`, `STAGING_REGULATORY_WATCH`).
+`STAGING_LAW_LIBRARY_ENABLED`, `STAGING_ORG_DOCUMENTS`, `STAGING_REGULATORY_WATCH`, `STAGING_LLM_USAGE`).
 
 **Ne pas activer le moteur Droit en production** tant que :
 - les textes pilotes ne sont pas publiés et validés par un humain ;

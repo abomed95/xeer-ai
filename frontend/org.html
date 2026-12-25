@@ -185,6 +185,12 @@
         <tbody id="invitations"></tbody></table></div>
     </section>
 
+    <section class="panel" id="panel-usage" hidden>
+      <p class="muted" id="usage-note"></p>
+      <div class="scroll"><table><thead><tr><th>Usage</th><th>Appels</th><th class="hide-sm">Jetons entrée</th><th class="hide-sm">Jetons sortie</th></tr></thead>
+        <tbody id="usage"></tbody></table></div>
+    </section>
+
     <section class="panel" id="panel-audit" hidden>
       <div class="scroll"><table><thead><tr><th>Date</th><th>Action</th><th class="hide-sm">Auteur</th><th>Cible</th></tr></thead>
         <tbody id="audit"></tbody></table></div>
@@ -221,6 +227,7 @@
     list.push(["workspace", "Espace"]);
     if (can("org.members.list")) list.push(["members", "Membres"]);
     if (can("org.invitations.manage")) list.push(["invitations", "Invitations"]);
+    if (can("org.usage.view")) list.push(["usage", "Utilisation"]);
     if (can("org.audit.view")) list.push(["audit", "Journal d'audit"]);
     const box = $("tabs");
     box.innerHTML = "";
@@ -238,7 +245,7 @@
   function show(id) {
     document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
     document.querySelectorAll(".panel").forEach((p) => { p.hidden = p.id !== `panel-${id}`; });
-    ({ documents: loadDocs, drafts: loadDrafts, workspace: loadWorkspace, members: loadMembers, invitations: loadInvitations, audit: loadAudit })[id]();
+    ({ documents: loadDocs, drafts: loadDrafts, workspace: loadWorkspace, members: loadMembers, invitations: loadInvitations, usage: loadUsage, audit: loadAudit })[id]();
   }
 
   async function loadDocs() {
@@ -509,6 +516,16 @@
       loadInvitations();
     } catch (e) { alertMsg(e.message); }
   });
+
+  const USAGE_LABELS = { xeer: "Xeer Ciise", law: "Droit de Djibouti", comparison: "Synthèse comparative", contracts: "Analyse de contrats", drafting: "Rédaction" };
+  async function loadUsage() {
+    const d = await XeerAPI.request("/api/org/usage?days=30");
+    const n = (v) => Number(v || 0).toLocaleString("fr-FR");
+    $("usage-note").textContent = `30 derniers jours (depuis le ${d.since}). ${d.note}` + (d.enabled ? "" : " Le suivi n'est pas encore activé sur la plateforme.");
+    $("usage").innerHTML = d.by_engine.length ? d.by_engine.map((b) => `<tr><td>${esc(USAGE_LABELS[b.engine] || b.engine)}</td>
+      <td>${n(b.calls)}</td><td class="hide-sm">${n(b.prompt_tokens)}</td><td class="hide-sm">${n(b.completion_tokens)}</td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">Aucun appel enregistré.</td></tr>`;
+  }
 
   async function loadAudit() {
     const rows = await XeerAPI.request("/api/audit-logs?limit=200");

@@ -51,7 +51,7 @@ def _counts(db_path):
                 for t in ("users", "conversations", "messages", "payments")}
 
 
-HEAD = "0011_corpus_campaigns"
+HEAD = "0012_llm_usage"
 
 
 def _tables(db_path):
@@ -579,3 +579,59 @@ def test_postgresql_0011_campagnes_de_corpus():
         assert migrate.current_revision(url) == HEAD
     finally:
         engine.dispose()
+
+
+def _check_0012(url):
+    from sqlalchemy import create_engine, inspect, text
+
+    migrate.upgrade("0011_corpus_campaigns", url=url)
+    engine = create_engine(url)
+    try:
+        before = set(inspect(engine).get_table_names())
+        migrate.upgrade("head", url=url)
+        engine.dispose()
+        assert {"llm_usage_events", "llm_pricing"} <= set(inspect(engine).get_table_names())
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO llm_usage_events (created_at, engine, provider, model) "
+                              "VALUES ('2026-12-25', 'law', 'vllm', 'm')"))
+            assert conn.execute(text("SELECT status, fallback_used FROM llm_usage_events")
+                                ).one() == ("ok", 0)
+            for sql in ("INSERT INTO llm_usage_events (created_at, engine, provider, model, "
+                        "status) VALUES ('d', 'law', 'p', 'm', 'facturé')",
+                        "INSERT INTO llm_pricing (provider, model, currency, valid_from, "
+                        "created_by, created_at) VALUES ('p', 'm', 'USD', 'd', 'x', 'x')",
+                        "INSERT INTO llm_pricing (provider, model, currency, per_call, valid_from, "
+                        "created_by, created_at) VALUES ('p', 'm', 'USD', -1, 'd', 'x', 'x')"):
+                bad = conn.begin_nested()
+                try:
+                    conn.execute(text(sql))
+                    raise AssertionError("valeur invalide acceptée")
+                except Exception as exc:  # noqa: BLE001
+                    bad.rollback()
+                    assert "check" in str(exc).lower()
+        migrate.downgrade("0011_corpus_campaigns", url=url)
+        engine.dispose()
+        assert set(inspect(engine).get_table_names()) == before
+        migrate.upgrade("head", url=url)
+        assert migrate.current_revision(url) == HEAD
+    finally:
+        engine.dispose()
+
+
+def test_0012_suivi_des_appels_llm(tmp_path):
+    """0012 : deux tables nouvelles, contraintes CHECK, downgrade sans autre effet."""
+    _check_0012(f"sqlite:///{tmp_path / 'usage.db'}")
+
+
+@pytest.mark.skipif(not os.environ.get("XEER_TEST_PG_URL"),
+                    reason="XEER_TEST_PG_URL non défini (base PostgreSQL jetable)")
+def test_postgresql_0012_suivi_des_appels_llm():
+    from sqlalchemy import create_engine, inspect, text
+
+    url = migrate.sqlalchemy_url(database_url=os.environ["XEER_TEST_PG_URL"])
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in inspect(conn).get_table_names():
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+    engine.dispose()
+    _check_0012(url)

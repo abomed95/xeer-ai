@@ -274,6 +274,21 @@ def audit_logs(organization_id: int | None = Query(None), action: str | None = Q
                        before_id=before_id)
 
 
+@router.get("/org/usage")
+def org_usage(days: int = Query(30, ge=1, le=366),
+              ctx: OrgContext = Depends(require("org.usage.view"))):
+    """Appels LLM de l'organisation (volumes et jetons, sans coût : les tarifs de la
+    plateforme ne regardent pas les clients)."""
+    from app.services import llm_usage
+
+    data = llm_usage.summary(days, organization_id=ctx.organization_id, with_costs=False)
+    data.pop("by_organization", None)
+    data.pop("by_model", None)
+    data["note"] = ("Appels aux modèles de langage faits pour votre organisation. Les jetons ne "
+                    "sont connus que pour certains moteurs.")
+    return data
+
+
 @router.post("/audit-logs/events", status_code=204,
              dependencies=[Depends(rate_limit_user("audit_client_event", 60, 60))])
 def client_event(payload: ExportEvent, request: Request, user: dict = Depends(get_current_user)):

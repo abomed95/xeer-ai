@@ -145,14 +145,18 @@ def ask(user: dict, payload: AskRequest, engine_name: str) -> AskResponse:
             )
 
         history = conversations.history_for_llm(conv_id, config.MAX_HISTORY_MESSAGES)
-        result = engine.answer(
-            question, history,
-            UserContext(user_id=user["id"], top_k=payload.top_k,
-                        organization_id=member.organization_id if member else None,
-                        include_org_documents=include_org,
-                        workspace=member.workspace if member else "general",
-                        workspace_filter=payload.workspace_filter),
-        )
+        from app.services import llm_usage
+
+        # Suivi des appels LLM (phase 16) : attribution seulement, aucun texte.
+        with llm_usage.attribute(user["id"], member.organization_id if member else None):
+            result = engine.answer(
+                question, history,
+                UserContext(user_id=user["id"], top_k=payload.top_k,
+                            organization_id=member.organization_id if member else None,
+                            include_org_documents=include_org,
+                            workspace=member.workspace if member else "general",
+                            workspace_filter=payload.workspace_filter),
+            )
     except HTTPException:
         release_question(reservation)
         raise

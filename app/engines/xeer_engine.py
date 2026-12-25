@@ -59,7 +59,15 @@ class XeerEngine(Engine):
 
     def answer(self, query: str, history: list[dict[str, str]],
                user_ctx: UserContext) -> EngineAnswer:
-        text, results = rag.answer_question(query, user_ctx.top_k, history)
+        if config.DEMO_MODE:
+            text, results = rag.answer_question(query, user_ctx.top_k, history)
+        else:
+            # Suivi d'usage (phase 16) AUTOUR du pipeline, inchangé : rag.py ne
+            # renvoie pas les jetons d'OpenAI, ils restent inconnus (NULL).
+            from app.services import llm_usage
+
+            with llm_usage.timed("xeer", "current", config.OPENAI_MODEL):
+                text, results = rag.answer_question(query, user_ctx.top_k, history)
         if not config.DEMO_MODE:
             self._check_live_collection()
         return EngineAnswer(

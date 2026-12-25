@@ -22,6 +22,7 @@ généré.
 
 Quota : 3 appels LLM (Xeer, Droit, synthèse), décomptés comme 3 questions.
 """
+import contextvars
 import logging
 import re
 import unicodedata
@@ -231,8 +232,9 @@ class ComparisonEngine(Engine):
                           workspace=user_ctx.workspace,
                           workspace_filter=user_ctx.workspace_filter)
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="comparison") as pool:
-            f_xeer = pool.submit(self.xeer.answer, query, [], ctx)
-            f_law = pool.submit(self.law.answer, query, [], ctx)
+            # Contexte copié : l'attribution du suivi d'usage suit chaque moteur.
+            f_xeer = pool.submit(contextvars.copy_context().run, self.xeer.answer, query, [], ctx)
+            f_law = pool.submit(contextvars.copy_context().run, self.law.answer, query, [], ctx)
             xeer, law = f_xeer.result(), f_law.result()
 
         titles = BLOCK_TITLES[lang]

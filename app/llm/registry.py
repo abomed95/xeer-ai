@@ -53,6 +53,41 @@ def _settings(engine: str) -> tuple[str, str]:
     raise LLMError(f"Moteur inconnu pour la couche LLM : « {engine} ».")
 
 
+class MeteredProvider(LLMProvider):
+    """Enveloppe de suivi (phase 16) : chaque appel écrit une ligne d'usage.
+
+    Ne change ni les paramètres, ni la réponse, ni les erreurs : l'enregistrement
+    se fait après l'appel et n'échoue jamais vers l'appelant.
+    """
+
+    def __init__(self, inner: LLMProvider, engine: str) -> None:
+        self.inner = inner
+        self.engine = engine
+        self.name = inner.name
+        self.model = inner.model
+        self.max_tokens = inner.max_tokens
+        self.temperature = inner.temperature
+        self.timeout = inner.timeout
+
+    def chat(self, messages, **kwargs):
+        from app.services import llm_usage
+
+        with llm_usage.timed(self.engine, self.inner.name, self.inner.model) as info:
+            response = self.inner.chat(messages, **kwargs)
+            info.update(provider=response.provider, model=response.model or self.inner.model,
+                        prompt_tokens=response.usage.get("prompt_tokens"),
+                        completion_tokens=response.usage.get("completion_tokens"),
+                        fallback_used=response.fallback_used)
+        return response
+
+    def stream(self, messages, **kwargs):
+        from app.services import llm_usage
+
+        # Jetons inconnus en flux (le fournisseur ne les renvoie pas ici).
+        with llm_usage.timed(self.engine, self.inner.name, self.inner.model):
+            yield from self.inner.stream(messages, **kwargs)
+
+
 def get_provider(engine: str) -> LLMProvider:
     with _lock:
         if engine in _cache:
@@ -63,6 +98,9 @@ def get_provider(engine: str) -> LLMProvider:
         if fallback_name == primary_name:
             raise LLMError(f"Le secours du moteur « {engine} » est identique au principal.")
         provider = FallbackProvider(provider, build_provider(fallback_name), engine=engine)
+    if config.LLM_USAGE_ENABLED:
+        # Drapeau coupé : aucun objet ajouté sur le chemin d'appel (rollback trivial).
+        provider = MeteredProvider(provider, engine)
     with _lock:
         _cache.setdefault(engine, provider)
         return _cache[engine]

@@ -75,8 +75,11 @@ async def create_draft(payload: DraftIn, request: Request,
 
     try:
         provider = registry.get_provider("drafting")
-        content, calls = await run_in_threadpool(generate, req, engine=engine,
-                                                 provider=provider)
+        from app.services import llm_usage
+
+        with llm_usage.attribute(ctx.user["id"], ctx.organization_id):
+            content, calls = await run_in_threadpool(generate, req, engine=engine,
+                                                     provider=provider)
         draft = await run_in_threadpool(service.save, ctx.organization_id, content,
                                         provider=provider, llm_calls=calls,
                                         actor=ctx.user["email"])
